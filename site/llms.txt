@@ -7,7 +7,7 @@ The Network is for anyone whose circle keeps growing: founders and investors, bu
 What it does:
 
 - A card for everyone: notes in an Apple Notes-style editor (note, meeting, call, message), plus categories, warmth, tags, activities, home city, how you met and who introduced you.
-- Follow-ups: "tomorrow", "in 2 weeks", "in 3 months" or a date, optionally repeating. The Today screen shows what's due and who you haven't talked to in a while. A daily e-mail digest has one-tap Done and Snooze.
+- Follow-ups: "tomorrow", "in 2 weeks", "in 3 months" or a date, optionally repeating. Home shows what's due and who you haven't talked to in a while. A daily e-mail digest has one-tap Done and Snooze.
 - Search: instant and accent-insensitive, with filters by category, warmth, activity, tag and city, and an A–Z index. Removed people wait in Recently deleted.
 - A MapLibre globe with city clusters, and a graph of who introduced whom.
 - An AI assistant with tools over everything you've written, on your own Anthropic or OpenRouter key.
