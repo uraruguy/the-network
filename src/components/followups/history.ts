@@ -26,6 +26,3 @@ export function historyMeta(e: HistoryFacts, now: number): string[] {
   if (e.via && VIA[e.via]) parts.push(VIA[e.via]!);
   return parts;
 }
-
-/** "1 done", "12 done". */
-export const historyCount = (n: number) => `${n.toLocaleString("en")} done`;

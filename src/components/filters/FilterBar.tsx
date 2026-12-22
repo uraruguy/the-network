@@ -1,23 +1,19 @@
 "use client";
+import "./filters.css";
 import { SlidersHorizontal } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import { SearchField } from "@/components/ui/SearchField";
-import { activeFacetCount, clearFacets, FACETS, facetSelection, selectedValueCount, type Facet, type PeopleFilters } from "@/lib/filters/people-filters";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { clearFacets, FACETS, sameFacets, selectedValueCount, type Facet, type PeopleFilters } from "@/lib/filters/people-filters";
 import type { SortKey } from "@/lib/filters/sort";
-import { spring } from "@/lib/motion";
 import type { PersonIndexRow } from "@/lib/queries/types";
 import { cn } from "@/lib/utils";
 import { FacetPill } from "./FacetPicker";
 import { FacetSheet } from "./FacetSheet";
 import { useFacetOptions } from "./facet-options";
-import { FilterPill } from "./FilterPill";
+import { FilterChips } from "./FilterChips";
+import { FilterContext, type FilterScope } from "./filter-context";
+import { QueryField } from "./QueryField";
 import { SortMenu } from "./SortMenu";
 
-/**
- * Search + facet pills (Category / Warmth / Activities / Tags / City), multi-select with live counts.
- * `variant="map"` is the compact glass-map version used over the globe.
- */
 export type FilterBarProps = {
   filters: PeopleFilters;
   onChange: (next: PeopleFilters) => void;
@@ -26,177 +22,128 @@ export type FilterBarProps = {
   facets?: readonly Facet[];
   showSearch?: boolean;
   variant?: "page" | "map";
-  className?: string;
-  /** Adds a Sort pill first (people list). */
+  /** Adds the sort control beside the search (people list). */
   sort?: SortKey;
   onSortChange?: (sort: SortKey) => void;
   searchPlaceholder?: string;
   searchRef?: Ref<HTMLInputElement>;
-  /** Page variant: stick under the status bar while scrolling (default true). */
-  sticky?: boolean;
-  /** Extra controls at the end of the pill row. */
-  trailing?: ReactNode;
 };
 
-export function FilterBar({
-  filters,
-  onChange,
-  people,
-  facets = FACETS,
-  showSearch,
-  variant = "page",
-  className,
-  sort,
-  onSortChange,
-  searchPlaceholder = "Search people",
-  searchRef,
-  sticky = true,
-  trailing,
-}: FilterBarProps) {
+/**
+ * Search + facets (Category / Warmth / Activities / Tags / City), multi-select with live counts.
+ * Page: sticky; facets are pills from `sm` up, on phones a Filters sheet with the active values as
+ * chips below the field. `variant="map"` is the compact glass version over the globe.
+ */
+export function FilterBar({ filters, onChange, people, facets = FACETS, showSearch, variant = "page", sort, onSortChange, searchPlaceholder = "Search people", searchRef }: FilterBarProps) {
   const map = variant === "map";
-  const withSearch = showSearch ?? !map;
   const options = useFacetOptions(people);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const activeFacets = activeFacetCount(filters);
-  const anyActive = activeFacets > 0;
-  // Pills only move when a selection (their labels, phone visibility) or the sort changes: without
-  // this, Motion would measure every pill on each search keystroke.
-  const pillMotion = {
-    layout: "position" as const,
-    layoutDependency: `${sort ?? ""}|${facets.map((f) => facetSelection(filters, f).join(",")).join("|")}`,
-    transition: spring.snappy,
-  };
 
-  const search = withSearch && (
-    <SearchField
+  // The facets alone, same object while only the search changes: pills and chips stay out of typing.
+  const [selection, setSelection] = useState(filters);
+  if (selection !== filters && !sameFacets(selection, filters)) setSelection(filters);
+
+  const latest = useRef({ filters, onChange });
+  useEffect(() => {
+    latest.current = { filters, onChange };
+  }, [filters, onChange]);
+  const update = useCallback<FilterScope["update"]>((change) => {
+    const next = change(latest.current.filters);
+    // Ahead of the render, so a second change before it doesn't undo the first.
+    latest.current.filters = next;
+    latest.current.onChange(next);
+  }, []);
+  const clearAll = useCallback(() => update((f) => clearFacets(f)), [update]);
+  const scope = useMemo(() => ({ filters, update, people }), [filters, update, people]);
+  const active = selectedValueCount(selection);
+
+  const search = (showSearch ?? true) && (
+    <QueryField
       ref={searchRef}
       value={filters.q}
-      onChange={(q) => onChange({ ...filters, q })}
+      onChange={(q) => update((f) => ({ ...f, q }))}
       placeholder={searchPlaceholder}
       aria-label={searchPlaceholder}
       size={map ? "md" : "lg"}
-      className={map ? "h-9" : undefined}
+      className={map ? "h-9" : "min-w-0 flex-1"}
     />
   );
-
   const pills = (
-    <motion.div
-      layoutScroll
+    <div
       role="toolbar"
       aria-label="Filters"
-      className={cn("no-scrollbar flex items-center overflow-x-auto overscroll-x-contain", map ? "gap-1.5" : "-mx-4 gap-2 px-4 py-1.5 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10")}
+      className={cn("no-scrollbar flex items-center gap-1.5 overflow-x-auto overscroll-x-contain", !map && "-mx-[var(--page-px)] px-[var(--page-px)] pt-2 max-sm:hidden")}
     >
-      {!map && (
-        <motion.div {...pillMotion} className="sm:hidden">
-          <FilterPill
-            icon={<SlidersHorizontal strokeWidth={2.4} aria-hidden />}
-            label={anyActive ? `Filters · ${selectedValueCount(filters)}` : "Filters"}
-            active={anyActive}
-            chevron={false}
-            onClick={() => setSheetOpen(true)}
-            aria-haspopup="dialog"
-          />
-        </motion.div>
+      {facets.map((facet) => (
+        <FacetPill key={facet} facet={facet} options={options[facet]} selection={selection} update={update} />
+      ))}
+      {active > 0 && (
+        <button type="button" onClick={clearAll} className="filter-pill filter-pop hit-44 px-2.5 text-fg-3 hover:text-fg">
+          Clear all
+        </button>
       )}
-      {sort && onSortChange && (
-        <motion.div {...pillMotion}>
-          <SortMenu value={sort} onChange={onSortChange} />
-        </motion.div>
-      )}
-      {!map && sort && <span aria-hidden className="mx-0.5 h-5 w-[0.5px] shrink-0 bg-separator max-sm:hidden" />}
-      {facets.map((facet) => {
-        const on = facetSelection(filters, facet).length > 0;
-        return (
-          // On phones the Filters sheet holds the idle facets; only active ones stay in the row.
-          <motion.div key={facet} {...pillMotion} className={cn(!map && !on && "max-sm:hidden")}>
-            <FacetPill facet={facet} options={options[facet]} filters={filters} onChange={onChange} people={people} />
-          </motion.div>
-        );
-      })}
-      <AnimatePresence initial={false}>
-        {anyActive && (
-          <motion.button
-            key="clear-all"
-            type="button"
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            transition={spring.snappy}
-            onClick={() => onChange(clearFacets(filters))}
-            className="pressable hit-44 h-8 shrink-0 rounded-full px-2.5 text-footnote font-medium whitespace-nowrap text-accent-text hover:bg-accent-soft"
-          >
-            Clear all
-          </motion.button>
-        )}
-      </AnimatePresence>
-      {trailing}
-    </motion.div>
+    </div>
   );
 
   if (map) {
     return (
-      <div className={cn("glass-map flex min-w-0 flex-col", withSearch ? "gap-2 rounded-lg p-2" : "rounded-full p-1.5", className)}>
-        {search}
-        {pills}
-      </div>
+      <FilterContext value={scope}>
+        <div className={cn("glass-map flex min-w-0 flex-col", search ? "gap-2 rounded-lg p-2" : "rounded-full p-1.5")}>
+          {search}
+          {pills}
+        </div>
+      </FilterContext>
     );
   }
 
   return (
-    <>
-      <StickyBar sticky={sticky} className={className}>
-        {search}
-        <div className={withSearch ? "mt-1" : undefined}>{pills}</div>
+    <FilterContext value={scope}>
+      <StickyBar>
+        <div className="flex items-center gap-1">
+          {search}
+          <button
+            type="button"
+            aria-label={active ? `Filters, ${active} active` : "Filters"}
+            aria-haspopup="dialog"
+            onClick={() => setSheetOpen(true)}
+            className={cn("pressable relative ml-1 grid size-11 shrink-0 place-items-center rounded-full outline-offset-2 sm:hidden", active ? "text-accent-text" : "text-fg-2")}
+          >
+            <SlidersHorizontal size={19} strokeWidth={2.1} aria-hidden />
+            {active > 0 && (
+              <span key={active} aria-hidden className="filter-pop absolute top-0.5 right-0.5 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-accent-fill px-1 text-caption2 font-semibold text-accent-fg tabular-nums">
+                {active}
+              </span>
+            )}
+          </button>
+          {sort && onSortChange && <SortMenu value={sort} onChange={onSortChange} />}
+        </div>
+        {pills}
+        <FilterChips facets={facets} selection={selection} options={options} update={update} onClear={clearAll} />
       </StickyBar>
-      <FacetSheet open={sheetOpen} onOpenChange={setSheetOpen} filters={filters} onChange={onChange} people={people} options={options} facets={facets} />
-    </>
+      <FacetSheet open={sheetOpen} onOpenChange={setSheetOpen} active={active > 0} onClear={clearAll} options={options} facets={facets} />
+    </FilterContext>
   );
 }
 
-/**
- * Sticks below the status bar; once content scrolls under it, a translucent material fades in
- * behind it (and the safe area above it), like an iOS navigation bar.
- */
-function StickyBar({ sticky, className, children }: { sticky: boolean; className?: string; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
+/** Sticks below the status bar; once content scrolls under it, canvas-coloured glass fades in behind. */
+function StickyBar({ children }: { children: ReactNode }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const sentinel = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
-    const el = ref.current;
-    if (!el || !sticky) return;
-    let frame = 0;
-    const check = () => {
-      frame = 0;
-      const top = parseFloat(getComputedStyle(el).top) || 0;
-      setStuck(el.getBoundingClientRect().top <= top + 0.5 && window.scrollY > 0);
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(check);
-    };
-    check();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, [sticky]);
-
+    if (!bar.current || !sentinel.current) return;
+    const top = Math.round(parseFloat(getComputedStyle(bar.current).top)) || 0;
+    const io = new IntersectionObserver(([e]) => setStuck(!e!.isIntersecting && e!.boundingClientRect.top <= top), { rootMargin: `${-top}px 0px 0px 0px` });
+    io.observe(sentinel.current);
+    return () => io.disconnect();
+  }, []);
   return (
-    <div
-      ref={ref}
-      data-filter-bar=""
-      data-stuck={stuck || undefined}
-      className={cn("relative z-20 -mx-4 px-4 pt-1 pb-1 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10", sticky && "sticky top-[var(--sat)]", className)}
-    >
-      <div
-        aria-hidden
-        className={cn(
-          "pointer-events-none absolute inset-x-0 top-[calc(-1*var(--sat))] bottom-0 -z-10 bg-surface-4 shadow-[0_0.5px_0_var(--hairline)] [-webkit-backdrop-filter:var(--blur-glass)] [backdrop-filter:var(--blur-glass)] transition-opacity duration-200",
-          stuck ? "opacity-100" : "opacity-0",
-        )}
-      />
-      {children}
-    </div>
+    <>
+      <div ref={sentinel} aria-hidden className="-mb-px h-px" />
+      <div ref={bar} data-filter-bar="" data-stuck={stuck ? "" : undefined} className="sticky top-[var(--sat)] z-20 py-2">
+        <div aria-hidden className="filter-bar-bg" />
+        {children}
+      </div>
+    </>
   );
 }

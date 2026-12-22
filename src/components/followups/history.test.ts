@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { historyCount, historyMeta } from "./history";
+import { historyMeta } from "./history";
 
 const now = new Date(2026, 10, 8, 12).getTime();
 const at = (m: number, d: number, h = 9) => new Date(2026, m, d, h).toISOString();
@@ -24,12 +24,5 @@ describe("historyMeta", () => {
     expect(historyMeta({ completedAt: new Date(2025, 0, 6, 9).toISOString(), dueAt: new Date(2025, 0, 6, 9).toISOString(), recurrence: "none", via: null }, now)).toEqual([
       "Done Mon, 6 Jan 2025",
     ]);
-  });
-});
-
-describe("historyCount", () => {
-  it("counts", () => {
-    expect(historyCount(1)).toBe("1 done");
-    expect(historyCount(1200)).toBe("1,200 done");
   });
 });

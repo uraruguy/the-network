@@ -19,7 +19,7 @@ export function PersonNotesPage({ personId }: { personId: string }) {
         <ChevronLeft size={26} strokeWidth={2.2} aria-hidden />
         {name || "Back"}
       </Link>
-      <PersonNotesSection personId={personId} personName={name} />
+      <PersonNotesSection personId={personId} personName={name} full />
     </div>
   );
 }

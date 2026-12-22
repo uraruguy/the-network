@@ -17,8 +17,13 @@ export function PersonSkeleton() {
         </div>
         <Bar className="mt-4 h-6 w-20" />
         <Bar className="mt-4 h-[69px] w-full lg:max-w-md" />
-        <div className="mt-5 lg:mt-6">
+        <div className="mt-5 lg:mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(264px,32%,336px)] lg:items-start lg:gap-8">
           <PersonBodySkeleton />
+          <div className="surface hidden space-y-6 rounded-lg p-4 lg:block">
+            <Bar className="w-3/5" />
+            <Bar className="w-4/5" />
+            <Bar className="w-2/5" />
+          </div>
         </div>
       </SkeletonRegion>
     </div>

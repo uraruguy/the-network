@@ -34,7 +34,7 @@ const time = (v: string | Date | null | undefined): number | null => {
 
 const WARMTH_RANK = new Map<string, number>(WARMTH.map((w, i) => [w, i]));
 
-type Keyed<T> = { row: T; last: number | null; created: number; next: number | null; rank: number };
+type Keyed<T> = { row: T; last: number | null; created: number; next: number | null };
 
 /** Nulls always last, regardless of direction. */
 const nullsLast = (a: number | null, b: number | null, dir: 1 | -1) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : (a - b) * dir);
@@ -58,27 +58,37 @@ export function comparePeople<T extends PeopleRow>(sort: SortKey): (a: T, b: T) 
   return (a, b) => COMPARE[sort](decorate(a), decorate(b));
 }
 
-function decorate<T extends PeopleRow>(row: T, terms: readonly string[] = []): Keyed<T> {
+function decorate<T extends PeopleRow>(row: T): Keyed<T> {
   return {
     row,
     last: time(row.lastInteractionAt),
     created: time(row.createdAt) ?? 0,
     next: time(row.nextFollowupAt),
-    rank: terms.length ? nameRank(row, terms) : 0,
   };
 }
 
-/**
- * Sorted copy of `rows`. With `query`, rows whose NAME matches better come first
- * (exact → prefix → word prefix → elsewhere, e.g. only the company matched), then `sort`.
- */
-export function sortPeople<T extends PeopleRow>(rows: readonly T[], sort: SortKey, query?: string): T[] {
-  const terms = queryTerms(query ?? "");
+/** Sorted copy of `rows`; with `query`, better name matches first (see `rankByName`), then `sort`. */
+export function sortPeople<T extends PeopleRow>(rows: readonly T[], sort: SortKey, query = ""): readonly T[] {
   const cmp = COMPARE[sort];
-  return rows
-    .map((r) => decorate(r, terms))
-    .sort((a, b) => a.rank - b.rank || cmp(a, b))
-    .map((k) => k.row);
+  return rankByName(
+    rows
+      .map(decorate)
+      .sort(cmp)
+      .map((k) => k.row),
+    query,
+  );
+}
+
+/**
+ * Rows whose NAME matches `query` better first (exact → prefix → word prefix → elsewhere, e.g.
+ * only the company matched), otherwise in the order given: a keystroke re-ranks without re-sorting.
+ */
+export function rankByName<T extends PeopleRow>(rows: readonly T[], query: string): readonly T[] {
+  const terms = queryTerms(query);
+  if (!terms.length) return rows;
+  const ranked: T[][] = [];
+  for (const r of rows) (ranked[nameRank(r, terms)] ??= []).push(r);
+  return ranked.flat();
 }
 
 /** First letter for the A–Z index ("Žan" → "Z", "123" → "#"). */

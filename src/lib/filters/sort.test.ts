@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PeopleRow } from "./people-filters";
-import { comparePeople, indexLetter, parseSort, SORT_KEYS, sortPeople } from "./sort";
+import { comparePeople, indexLetter, parseSort, rankByName, SORT_KEYS, sortPeople } from "./sort";
 
 function person(id: string, over: Partial<PeopleRow> = {}): PeopleRow {
   return {
@@ -31,7 +31,7 @@ const PEOPLE: PeopleRow[] = [
   person("f", { displayName: "Bojan 10", warmth: "active", lastInteractionAt: null, createdAt: "2026-08-01T00:00:00Z" }),
 ];
 
-const ids = (rows: PeopleRow[]) => rows.map((p) => p.id);
+const ids = (rows: readonly PeopleRow[]) => rows.map((p) => p.id);
 
 describe("sortPeople", () => {
   it("recent: latest interaction first, never-contacted last (newest added first, then name)", () => {
@@ -95,5 +95,25 @@ describe("helpers", () => {
     expect(indexLetter("ana")).toBe("A");
     expect(indexLetter("123 Studio")).toBe("#");
     expect(indexLetter("  ")).toBe("#");
+  });
+});
+
+describe("rankByName", () => {
+  const rows = [
+    person("company", { displayName: "Zoe Lee", company: "Marlin" }),
+    person("inside", { displayName: "Tamara Kos" }),
+    person("word", { displayName: "Ana Marković" }),
+    person("prefix", { displayName: "Marko Novak" }),
+    person("exact", { displayName: "Mar" }),
+    person("prefix2", { displayName: "Marija Zupan" }),
+  ];
+
+  it("puts better name matches first and keeps the given order within each", () => {
+    expect(ids(rankByName(rows, "mar"))).toEqual(["exact", "prefix", "prefix2", "word", "inside", "company"]);
+  });
+
+  it("returns the same array without a query, so nothing downstream re-renders", () => {
+    expect(rankByName(rows, "")).toBe(rows);
+    expect(rankByName(rows, "  ")).toBe(rows);
   });
 });

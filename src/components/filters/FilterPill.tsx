@@ -5,56 +5,44 @@ import { cn } from "@/lib/utils";
 
 export type FilterPillProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
   label: ReactNode;
-  icon?: ReactNode;
-  /** Filled accent look ("Activities · 2"). */
+  /** Holds a selection: tinted. */
   active?: boolean;
-  /** Show the disclosure chevron (hidden while active — the clear button takes its place). */
-  chevron?: boolean;
-  /** Shows a trailing ×; pressing it calls this (instead of opening the picker). */
+  /** Shows a trailing × while active; pressing it calls this instead of opening the picker. */
   onClear?: () => void;
   clearLabel?: string;
 };
 
 /**
- * Filter pill: 32px tall (44px hit area), neutral fill when idle, accent when it holds a selection.
- * The main button is the popover trigger (ref + props are forwarded to it); the optional clear
- * button sits beside it inside the same capsule.
+ * Filter pill: 32px tall (44px hit area), neutral when idle, tinted when it holds a selection.
+ * The main button is the popover trigger (ref + props are forwarded to it); the clear button sits
+ * beside it inside the same capsule.
  */
 export const FilterPill = forwardRef<HTMLButtonElement, FilterPillProps>(function FilterPill(
-  { label, icon, active, chevron = true, onClear, clearLabel = "Clear filter", className, type = "button", ...rest },
+  { label, active, onClear, clearLabel = "Clear filter", className, type = "button", ...rest },
   ref,
 ) {
-  const button = (
-    <button
-      ref={ref}
-      type={type}
-      className={cn(
-        "hit-44 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-footnote font-medium whitespace-nowrap outline-offset-2 transition-[background-color,color] duration-150 [&_svg]:size-3.5 [&_svg]:shrink-0",
-        active ? "bg-accent-fill text-accent-fg" : "bg-fill-2 text-fg-2 hover:bg-fill-3 hover:text-fg data-[popup-open]:bg-fill-3 data-[popup-open]:text-fg",
-        // A split capsule dims on press instead of scaling (half a pill shrinking looks broken).
-        active && onClear ? "rounded-r-none pr-1.5 active:opacity-75" : "pressable",
-        className,
-      )}
-      {...rest}
-    >
-      {icon}
-      <span className="max-w-[40vw] truncate sm:max-w-[220px]">{label}</span>
-      {chevron && !(active && onClear) && <ChevronDown strokeWidth={2.6} className="-mr-0.5 opacity-70" aria-hidden />}
-    </button>
-  );
-  // Same tree whether or not the clear button shows: the trigger must not remount while its popover is open.
+  const clearable = active && onClear;
+  // Same tree whether or not × shows: the trigger must not remount while its popover is open.
   return (
-    <span className="inline-flex shrink-0 items-center">
-      {button}
-      {active && onClear && (
+    <span className={cn("filter-pill", active ? "bg-accent-soft text-accent-text" : "bg-fill-1 text-fg-2 has-[[data-popup-open]]:bg-fill-2 [@media(hover:hover)]:hover:bg-fill-2")}>
+      <button
+        ref={ref}
+        type={type}
+        className={cn("hit-44 inline-flex h-8 items-center gap-1 rounded-full pl-3 outline-offset-2", clearable ? "pr-1" : "pr-2.5", className)}
+        {...rest}
+      >
+        <span className="max-w-[40vw] truncate sm:max-w-[220px]">{label}</span>
+        {!clearable && <ChevronDown size={14} strokeWidth={2.4} className="shrink-0 opacity-60" aria-hidden />}
+      </button>
+      {clearable && (
         <button
           type="button"
           aria-label={clearLabel}
           onClick={onClear}
           // Vertical-only hit extension so it never steals presses from the label beside it.
-          className="relative inline-grid h-8 w-8 shrink-0 place-items-center rounded-r-full bg-accent-fill pr-1 text-accent-fg outline-offset-2 before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 hover:brightness-110 active:opacity-75 [&_svg]:size-3.5"
+          className="filter-pop relative grid h-8 w-7 shrink-0 place-items-center rounded-full pr-1 outline-offset-2 before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2"
         >
-          <X strokeWidth={2.8} aria-hidden />
+          <X size={14} strokeWidth={2.6} aria-hidden />
         </button>
       )}
     </span>

@@ -4,22 +4,12 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import { ResponsivePopover } from "@/components/ui/ResponsivePopover";
 import { SearchField } from "@/components/ui/SearchField";
 import { normalizeForSearch } from "@/components/ui/search";
-import { FACET_LABEL, facetCounts, facetSelection, withFacet, type Facet, type PeopleFilters, type PeopleRow } from "@/lib/filters/people-filters";
+import { FACET_LABEL, facetCounts, facetSelection, toggleFacetValue, withFacet, type Facet, type PeopleFilters } from "@/lib/filters/people-filters";
 import { useIsPhone } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { freezeOrder, inOrder, SEARCHABLE, selectionLabel, withMissingSelected, type FacetOption } from "./facet-options";
+import { useFilterScope, type FilterScope } from "./filter-context";
 import { FilterPill } from "./FilterPill";
-
-export type FacetListProps = {
-  facet: Facet;
-  options: readonly FacetOption[];
-  filters: PeopleFilters;
-  onChange: (next: PeopleFilters) => void;
-  people: readonly PeopleRow[];
-  /** Larger rows (phone sheet). */
-  touch?: boolean;
-  className?: string;
-};
 
 const SEARCH_THRESHOLD = 8;
 
@@ -42,7 +32,8 @@ function onListKeyDown(e: KeyboardEvent<HTMLElement>) {
  * Long facets (activities, tags, cities) get a diacritic-insensitive search; their order is
  * frozen when the list opens (selected first, then most people) so rows don't jump while you tick.
  */
-export function FacetList({ facet, options: known, filters, onChange, people, touch, className }: FacetListProps) {
+function FacetList({ facet, options: known, touch }: { facet: Facet; options: readonly FacetOption[]; touch: boolean }) {
+  const { filters, update, people } = useFilterScope();
   const selected = facetSelection(filters, facet);
   const options = useMemo(() => withMissingSelected(facet, known, selected), [facet, known, selected]);
   const counts = useMemo(() => facetCounts(people, filters, facet), [people, filters, facet]);
@@ -54,13 +45,8 @@ export function FacetList({ facet, options: known, filters, onChange, people, to
   const terms = normalizeForSearch(query).split(" ").filter(Boolean);
   const visible = terms.length ? ordered.filter((o) => terms.every((t) => o.search.includes(t))) : ordered;
 
-  const toggle = (value: string) => {
-    const next = selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value];
-    onChange(withFacet(filters, facet, next));
-  };
-
   return (
-    <div className={cn("flex min-h-0 flex-col", className)} onKeyDown={onListKeyDown}>
+    <div className="flex min-h-0 flex-col" onKeyDown={onListKeyDown}>
       {searchable && (
         <SearchField
           value={query}
@@ -85,11 +71,12 @@ export function FacetList({ facet, options: known, filters, onChange, people, to
               role="checkbox"
               aria-checked={on}
               data-facet-row=""
-              onClick={() => toggle(o.value)}
+              onClick={() => update((f) => toggleFacetValue(f, facet, o.value))}
               className={cn(
                 "flex w-full items-center gap-2.5 rounded-xs px-2 text-left outline-none transition-colors duration-100 focus-visible:bg-fill-2 [@media(hover:hover)]:hover:bg-fill-1 active:bg-fill-2",
                 touch ? "h-12 text-body" : "h-9 text-subhead pointer-coarse:h-11",
-                n === 0 && !on && "opacity-50",
+                on && "font-medium",
+                n === 0 && !on && "opacity-45",
               )}
             >
               {o.leading}
@@ -98,9 +85,7 @@ export function FacetList({ facet, options: known, filters, onChange, people, to
                 {o.detail && <span className="text-fg-3"> · {o.detail}</span>}
               </span>
               <span className="shrink-0 text-footnote text-fg-3 tabular-nums">{n}</span>
-              <span className={cn("grid size-5 shrink-0 place-items-center text-accent-text transition-opacity duration-100", on ? "opacity-100" : "opacity-0")}>
-                <Check size={17} strokeWidth={3} aria-hidden />
-              </span>
+              <span className="grid size-5 shrink-0 place-items-center text-accent-text">{on && <Check size={17} strokeWidth={3} aria-hidden className="filter-pop" />}</span>
             </button>
           );
         })}
@@ -112,20 +97,13 @@ export function FacetList({ facet, options: known, filters, onChange, people, to
   );
 }
 
-export type FacetPillProps = {
-  facet: Facet;
-  options: readonly FacetOption[];
-  filters: PeopleFilters;
-  onChange: (next: PeopleFilters) => void;
-  people: readonly PeopleRow[];
-  className?: string;
-};
+type FacetPillProps = { facet: Facet; options: readonly FacetOption[]; selection: PeopleFilters; update: FilterScope["update"] };
 
 /** A facet pill that opens its checklist: anchored popover on desktop, bottom sheet on phones. */
-export function FacetPill({ facet, options, filters, onChange, people, className }: FacetPillProps) {
+export function FacetPill({ facet, options, selection, update }: FacetPillProps) {
   const isPhone = useIsPhone();
   const [open, setOpen] = useState(false);
-  const selected = facetSelection(filters, facet);
+  const selected = facetSelection(selection, facet);
   const label = FACET_LABEL[facet];
   return (
     <ResponsivePopover
@@ -133,30 +111,18 @@ export function FacetPill({ facet, options, filters, onChange, people, className
       onOpenChange={setOpen}
       title={label}
       done="Done"
-      className="w-[min(320px,var(--available-width))] p-2"
+      className="w-[min(300px,var(--available-width))] rounded-md p-2"
       trigger={
         <FilterPill
           label={selectionLabel(label, options, selected)}
           active={selected.length > 0}
-          onClear={() => onChange(withFacet(filters, facet, []))}
+          onClear={() => update((f) => withFacet(f, facet, []))}
           clearLabel={`Clear ${label.toLowerCase()} filter`}
           aria-label={selected.length ? `${label}: ${selected.length} selected` : label}
-          className={className}
         />
       }
     >
-      <FacetList facet={facet} options={options} filters={filters} onChange={onChange} people={people} touch={isPhone} />
-      {selected.length > 0 && !isPhone && (
-        <div className="mt-1 flex justify-end border-t-[0.5px] border-separator px-1 pt-1.5">
-          <button
-            type="button"
-            onClick={() => onChange(withFacet(filters, facet, []))}
-            className="pressable h-8 rounded-full px-3 text-footnote font-medium text-accent-text hover:bg-accent-soft"
-          >
-            Clear
-          </button>
-        </div>
-      )}
+      <FacetList facet={facet} options={options} touch={isPhone} />
     </ResponsivePopover>
   );
 }

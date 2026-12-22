@@ -23,6 +23,7 @@ import { useMergePreview, usePeopleIndex, usePersonWrites, type MergeReport } fr
 import type { PersonDetailApi } from "@/lib/queries/types";
 import { cn } from "@/lib/utils";
 import { cardCounts, filledFields, listJoin, movedRows, movedSummary, nameKey, type MovedKind } from "./duplicates";
+import { firstName } from "./first-name";
 import { PersonPicker, type PersonPick } from "./PersonPicker";
 
 /** A person as the sheet shows them; `createdAt` keeps "Added …" on screen after the merge drops them from the index. */
@@ -53,7 +54,6 @@ const MOVED_ICON: Record<MovedKind, ReactNode> = {
   person_activities: <Users />,
 };
 
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 
 export function MergePersonSheet({ open, onOpenChange, person, other: suggested, onNotDuplicate, onMerged }: MergePersonSheetProps) {

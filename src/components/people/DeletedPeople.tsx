@@ -1,21 +1,26 @@
 "use client";
-import { ArchiveRestore, Check, CheckCircle2, ChevronLeft, ChevronRight, Merge, SearchX, Trash2 } from "lucide-react";
-import Link from "next/link";
+import "./people.css";
+import { ArchiveRestore, ChevronRight, CircleCheck, SearchX, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { Avatar } from "@/components/glass/Avatar";
 import { GlassButton } from "@/components/glass/GlassButton";
+import { PageHeader } from "@/components/shell/PageHeader";
+import { ListSkeleton, SkeletonRegion } from "@/components/skeletons";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { IconButton } from "@/components/ui/IconButton";
 import { SearchField } from "@/components/ui/SearchField";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import { useNow } from "@/lib/clock";
 import type { DeletedPerson } from "@/lib/data/people";
 import { formatRelative } from "@/lib/format";
 import { listReturnHref } from "@/lib/people/list-memory";
 import { useDeletedPeople, usePersonWrites } from "@/lib/queries/people";
-import { fold } from "@/lib/text";
+import { fold as foldText } from "@/lib/text";
 import { cn } from "@/lib/utils";
+import { useFold } from "./list/useFold";
+import { useSelectMode } from "./list/useSelectMode";
+import { CheckCircle } from "./PersonRow";
 import { SelectionBar } from "./SelectionBar";
 
 const noSubscribe = () => () => {};
@@ -36,120 +41,58 @@ export function DeletedPeople() {
   // The list you came from (its filters); "/people" on the server, read after hydration.
   const backHref = useSyncExternalStore(noSubscribe, listReturnHref, () => "/people");
   const [q, setQ] = useState("");
-  const [selecting, setSelecting] = useState(false);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
-  const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
+  const { leaving, fold } = useFold();
 
   const all = useMemo(() => deleted.data ?? [], [deleted.data]);
   const rows = useMemo(() => {
-    const needle = fold(q.trim());
-    return needle ? all.filter((p) => fold([p.displayName, p.headline, p.company].filter(Boolean).join(" ")).includes(needle)) : all;
+    const needle = foldText(q.trim());
+    return needle ? all.filter((p) => foldText([p.displayName, p.headline, p.company].filter(Boolean).join(" ")).includes(needle)) : all;
   }, [all, q]);
-  const restorable = useMemo(() => rows.filter((p) => !p.mergedInto), [rows]);
-  const chosen = useMemo(() => all.filter((p) => selected.has(p.id) && !p.mergedInto).map((p) => p.id), [all, selected]);
+  const restorable = useMemo(() => rows.filter((p) => !p.mergedInto).map((p) => p.id), [rows]);
+  const select = useSelectMode(restorable);
+  const chosen = useMemo(() => all.filter((p) => select.selected.has(p.id) && !p.mergedInto), [all, select.selected]);
 
-  const exitSelect = useCallback(() => {
-    setSelecting(false);
-    setSelected(new Set());
-  }, []);
-
-  useEffect(() => {
-    if (!selecting) return;
-    const root = document.documentElement;
-    root.dataset.selecting = "";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !(e.target as HTMLElement | null)?.closest("input, [role=dialog], [role=alertdialog]") && exitSelect();
-    window.addEventListener("keydown", onKey);
-    return () => {
-      delete root.dataset.selecting;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [selecting, exitSelect]);
-
+  // A failed restore puts the row back; the mutation's own toast explains it.
   const restoreOne = async (p: DeletedPerson) => {
-    setBusy((b) => new Set(b).add(p.id));
     try {
-      await writes.restore(p.id);
+      await fold([p.id], () => writes.restore(p.id));
       toast({ title: `${p.displayName} restored`, action: { label: "Open", onClick: () => router.push(`/people/${p.id}`) } });
-    } catch {
-      setBusy((b) => {
-        const next = new Set(b);
-        next.delete(p.id);
-        return next;
-      });
-    }
+    } catch {}
   };
-
   const restoreChosen = async () => {
-    const ids = chosen;
-    if (!ids.length) return;
-    exitSelect();
+    const people = chosen;
+    const ids = people.map((p) => p.id);
+    select.exit();
     try {
-      const back = await writes.restoreMany(ids);
+      const back = await fold(ids, () => writes.restoreMany(ids));
       const n = back.length || ids.length;
-      toast({ title: n === 1 ? `${all.find((p) => p.id === ids[0])?.displayName ?? "1 person"} restored` : `${n.toLocaleString("en")} people restored` });
-    } catch {
-      // The mutation's own toast explains the failure.
-    }
+      toast({ title: n === 1 ? `${people[0]!.displayName} restored` : `${n.toLocaleString("en")} people restored` });
+    } catch {}
   };
-
-  const toggle = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const allSelected = restorable.length > 0 && restorable.every((p) => selected.has(p.id));
 
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="mb-1 flex h-11 items-center justify-between">
-        <Link
-          href={backHref}
-          transitionTypes={["nav-back"]}
-          className="pressable -ml-1 inline-flex h-11 items-center gap-0.5 rounded-full pr-3 pl-1 text-body text-accent-text hover:bg-accent-soft"
-        >
-          <ChevronLeft size={24} strokeWidth={2.4} aria-hidden />
-          People
-        </Link>
-        {restorable.length > 0 &&
-          (selecting ? (
-            <div className="flex items-center gap-1">
-              <GlassButton variant="plain" onClick={() => setSelected(allSelected ? new Set() : new Set(restorable.map((p) => p.id)))}>
-                {allSelected ? "Deselect all" : "Select all"}
-              </GlassButton>
-              <GlassButton variant="soft" onClick={exitSelect}>
-                Done
-              </GlassButton>
-            </div>
-          ) : (
-            <GlassButton variant="plain" onClick={() => setSelecting(true)}>
-              <CheckCircle2 size={18} strokeWidth={2.2} aria-hidden /> Select
+      <PageHeader
+        back={{ href: backHref, label: "People" }}
+        title="Recently deleted"
+        subtitle="Everyone you remove, with their notes and follow-ups. Restore them anytime."
+        actions={
+          select.selecting ? (
+            <GlassButton variant="plain" onClick={select.exit}>
+              Done
             </GlassButton>
-          ))}
-      </div>
+          ) : (
+            restorable.length > 1 && <IconButton variant="plain" size="lg" label="Select people" title="Select" icon={<CircleCheck strokeWidth={2.1} />} onClick={select.start} />
+          )
+        }
+      />
 
-      <header className="mb-4">
-        <h1 className="text-large-title text-fg">Recently deleted</h1>
-        <p className="mt-1 text-subhead text-balance text-fg-2">
-          People you remove stay here with their notes and follow-ups. Restore anyone, anytime: nothing is erased.
-        </p>
-      </header>
-
-      {all.length >= SEARCH_FROM && <SearchField value={q} onChange={setQ} placeholder="Search deleted people" className="mb-3" />}
+      {all.length >= SEARCH_FROM && <SearchField size="lg" value={q} onChange={setQ} placeholder="Search deleted people" className="mb-3" />}
 
       {deleted.isPending ? (
-        <div className="surface overflow-hidden rounded-lg" role="status" aria-label="Loading">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-3 px-4 py-3">
-              <Skeleton className="size-10 shrink-0 rounded-full" />
-              <div className="min-w-0 flex-1 space-y-2">
-                <Skeleton className="h-3.5 w-2/5 rounded-full" />
-                <Skeleton className="h-3 w-3/5 rounded-full" />
-              </div>
-            </div>
-          ))}
-        </div>
+        <SkeletonRegion>
+          <ListSkeleton rows={4} />
+        </SkeletonRegion>
       ) : deleted.isError && !all.length ? (
         <EmptyState
           icon={<SearchX />}
@@ -162,20 +105,19 @@ export function DeletedPeople() {
           }
         />
       ) : !all.length ? (
-        <EmptyState icon={<Trash2 />} title="Nothing deleted" description="People you remove land here, with their notes and follow-ups, so you can bring them back anytime." />
+        <EmptyState icon={<Trash2 />} title="Nothing deleted" description="People you remove land here, so you can bring them back anytime." />
       ) : !rows.length ? (
         <EmptyState compact icon={<SearchX />} title={`No one matches “${q.trim()}”`} />
       ) : (
         <ul aria-label="Recently deleted people" className="surface overflow-hidden rounded-lg">
           {rows.map((p) => (
-            <li key={p.id} className="group/item">
+            <li key={p.id} className="fold-row group/item" data-leaving={leaving.has(p.id) ? "" : undefined}>
               <DeletedRow
                 p={p}
                 now={now}
-                selecting={selecting}
-                selected={selected.has(p.id)}
-                busy={busy.has(p.id)}
-                onToggle={() => toggle(p.id)}
+                selecting={select.selecting}
+                selected={select.selected.has(p.id)}
+                onToggle={(range) => select.toggle(p.id, range)}
                 onRestore={() => void restoreOne(p)}
                 onOpenMerged={(id) => router.push(`/people/${id}`)}
               />
@@ -184,15 +126,18 @@ export function DeletedPeople() {
         </ul>
       )}
 
-      {selecting && (
+      {select.selecting && (
         <SelectionBar
           count={chosen.length}
           label="people"
+          allSelected={select.allSelected}
+          onAll={select.all}
+          onNone={select.none}
           actionLabel="Restore"
           actionIcon={<ArchiveRestore size={17} strokeWidth={2.2} aria-hidden />}
           variant="primary"
           onAction={() => void restoreChosen()}
-          onCancel={exitSelect}
+          onCancel={select.exit}
         />
       )}
     </div>
@@ -204,7 +149,6 @@ function DeletedRow({
   now,
   selecting,
   selected,
-  busy,
   onToggle,
   onRestore,
   onOpenMerged,
@@ -213,71 +157,49 @@ function DeletedRow({
   now: number;
   selecting: boolean;
   selected: boolean;
-  busy: boolean;
-  onToggle: () => void;
+  onToggle: (range: boolean) => void;
   onRestore: () => void;
   onOpenMerged: (id: string) => void;
 }) {
-  const role = [p.headline, p.company].filter(Boolean).join(", ");
-  const sub = p.mergedInto
-    ? `Merged into ${p.mergedInto.displayName}`
-    : [`Removed ${formatRelative(p.deletedAt, now)}`, p.notesCount ? `${p.notesCount} ${p.notesCount === 1 ? "note" : "notes"}` : null, role || null].filter(Boolean).join(" · ");
+  const work = [p.headline, p.company].filter(Boolean).join(", ");
+  const sub = p.mergedInto ? `Merged into ${p.mergedInto.displayName}` : [`Removed ${formatRelative(p.deletedAt, now)}`, p.notesCount && `${p.notesCount} ${p.notesCount === 1 ? "note" : "notes"}`, work].filter(Boolean).join(" · ");
   const rowClass = cn(
-    "relative flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left",
-    "after:absolute after:right-0 after:bottom-0 after:left-[68px] after:h-[0.5px] after:bg-separator group-last/item:after:hidden",
+    "relative flex h-16 w-full items-center gap-3 pr-4 pl-3.5 text-left",
+    "after:absolute after:right-0 after:bottom-0 after:left-[70px] after:h-[0.5px] after:bg-separator group-last/item:after:hidden",
   );
   const body = (
     <>
-      <Avatar name={p.displayName} src={p.avatarUrl} size={40} className={cn("shrink-0", !selected && "opacity-75 grayscale-[35%]")} />
+      <Avatar name={p.displayName} src={p.avatarUrl} size={44} className={cn("transition-[filter,opacity] duration-200", !selected && "opacity-70 grayscale-[50%]")} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-headline text-fg">{p.displayName}</span>
-        <span className="mt-0.5 flex min-w-0 items-center gap-1 truncate text-footnote text-fg-2">
-          {p.mergedInto && <Merge size={13} strokeWidth={2.2} aria-hidden className="shrink-0 text-fg-3" />}
-          <span className="truncate">{sub}</span>
-        </span>
+        <span className="mt-px block truncate text-subhead text-fg-3">{sub}</span>
       </span>
     </>
   );
 
-  if (selecting && !p.mergedInto) {
+  if (selecting && !p.mergedInto)
     return (
       <button
         type="button"
         role="checkbox"
         aria-checked={selected}
         aria-label={p.displayName}
-        onClick={onToggle}
-        className={cn(rowClass, "pressable transition-colors duration-150", selected ? "bg-accent-soft" : "[@media(hover:hover)]:hover:bg-fill-1")}
+        onClick={(e) => onToggle(e.shiftKey)}
+        className={cn(rowClass, "transition-colors duration-150 outline-none select-none focus-visible:bg-fill-2 active:bg-fill-2", selected ? "bg-accent-soft" : "[@media(hover:hover)]:hover:bg-fill-1")}
       >
-        <span
-          aria-hidden
-          className={cn(
-            "grid size-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition-colors duration-150",
-            selected ? "border-transparent bg-accent-fill text-accent-fg" : "border-fg-4 bg-surface",
-          )}
-        >
-          {selected && <Check size={14} strokeWidth={3} />}
-        </span>
+        <CheckCircle on={selected} />
         {body}
       </button>
     );
-  }
 
   return (
     <div className={rowClass}>
       {body}
       {p.mergedInto ? (
-        <button
-          type="button"
-          onClick={() => onOpenMerged(p.mergedInto!.id)}
-          aria-label={`Open ${p.mergedInto.displayName}`}
-          className="pressable hit-44 -mr-2 grid size-9 shrink-0 place-items-center rounded-full text-fg-3 hover:bg-fill-1"
-        >
-          <ChevronRight size={18} strokeWidth={2.4} aria-hidden />
-        </button>
+        <IconButton variant="plain" label={`Open ${p.mergedInto.displayName}`} icon={<ChevronRight strokeWidth={2.4} />} onClick={() => onOpenMerged(p.mergedInto!.id)} className="-mr-2" />
       ) : (
         !selecting && (
-          <GlassButton variant="soft" size="sm" onClick={onRestore} disabled={busy} aria-label={`Restore ${p.displayName}`}>
+          <GlassButton variant="soft" size="sm" onClick={onRestore} aria-label={`Restore ${p.displayName}`}>
             Restore
           </GlassButton>
         )

@@ -10,6 +10,7 @@ export type SearchFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "valu
   onSubmit?: (value: string) => void;
   /** Escape clears; a second Escape blurs. Default true. */
   clearOnEscape?: boolean;
+  /** `lg`: the main field of a page, on its own card. `md`: inside sheets, popovers and sidebars. */
   size?: "md" | "lg";
   /** Floating variant (glass) for search over maps/imagery. */
   glass?: boolean;
@@ -34,13 +35,13 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
       role="search"
       className={cn(
         "relative flex w-full items-center",
-        size === "lg" ? "h-11" : "h-10",
-        glass ? "glass rounded-full" : "rounded-sm bg-fill-2",
-        "focus-within:shadow-[0_0_0_3px_var(--focus-ring)] transition-shadow duration-150",
+        size === "lg" ? "h-12" : "h-10",
+        glass ? "glass rounded-full" : size === "lg" ? "surface rounded-md focus-within:border-accent" : "rounded-sm bg-fill-2",
+        "transition-[box-shadow,border-color] duration-200 focus-within:shadow-[0_0_0_3px_var(--accent-soft)]",
         className,
       )}
     >
-      <Search size={17} strokeWidth={2.2} aria-hidden className="pointer-events-none absolute left-3 text-fg-3" />
+      <Search size={17} strokeWidth={2.2} aria-hidden className={cn("pointer-events-none absolute text-fg-3", size === "lg" ? "left-4" : "left-3")} />
       <input
         ref={setRef}
         type="search"
@@ -63,7 +64,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
             } else e.currentTarget.blur();
           }
         }}
-        className="h-full w-full min-w-0 appearance-none bg-transparent pr-9 pl-9.5 text-body text-fg outline-none placeholder:text-fg-3 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
+        className={cn("h-full w-full min-w-0 appearance-none bg-transparent pr-9", size === "lg" ? "pl-11" : "pl-9.5", "text-body text-fg outline-none placeholder:text-fg-3 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none")}
         {...rest}
       />
       {value && (
@@ -74,7 +75,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
             onChange("");
             inner.current?.focus();
           }}
-          className="hit-44 absolute right-2.5 grid size-[18px] place-items-center rounded-full bg-fg-4 text-bg transition-opacity hover:opacity-80"
+          className="hit-44 absolute right-3 grid size-5 place-items-center rounded-full bg-fill-3 text-fg-2 hover:text-fg"
         >
           <X size={11} strokeWidth={3} />
         </button>

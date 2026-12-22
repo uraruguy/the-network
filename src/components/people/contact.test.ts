@@ -30,9 +30,10 @@ describe("time zone offsets", () => {
   it("labels the difference", () => {
     expect(offsetLabel(0)).toBeNull();
     expect(offsetLabel(null)).toBeNull();
-    expect(offsetLabel(120)).toBe("2h ahead");
-    expect(offsetLabel(-480)).toBe("8h behind");
-    expect(offsetLabel(330)).toBe("5h 30m ahead");
+    expect(offsetLabel(120)).toBe("+2 h");
+    expect(offsetLabel(-480)).toBe("−8 h");
+    expect(offsetLabel(330)).toBe("+5 h 30");
+    expect(offsetLabel(-45)).toBe("−45 min");
   });
 
   it("computes their offset minus ours (DST-aware)", () => {
