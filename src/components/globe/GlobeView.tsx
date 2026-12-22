@@ -204,7 +204,7 @@ export function GlobeView() {
       <div ref={chrome} aria-hidden className="pointer-events-none invisible absolute inset-x-0 bottom-0 h-[var(--chrome-bottom)]" />
 
       <MapHeader ref={header} title="Globe" subtitle={subtitle}>
-        <FilterBar variant="map" filters={filters} onChange={onFiltersChange} people={people} facets={GLOBE_FACETS} showSearch />
+        <FilterBar variant="map" filters={filters} onChange={onFiltersChange} people={people} facets={GLOBE_FACETS} />
         {withoutCity > 0 && !peoplePending && (
           <Link
             href="/people"

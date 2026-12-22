@@ -24,7 +24,10 @@ export function HomeHero({ children }: { children: ReactNode }) {
   useEffect(() => {
     // With a keyboard at hand, land ready to type; on touch that would pop up the keyboard.
     if (window.matchMedia(MQ.hover).matches) input.current?.focus({ preventScroll: true });
-    return registerSearch(() => input.current?.focus({ preventScroll: true }));
+    return registerSearch(() => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      input.current?.focus({ preventScroll: true });
+    });
   }, []);
 
   return (

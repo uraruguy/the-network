@@ -50,21 +50,17 @@ export function weekHorizon(now: number | Date): Date {
 type Dated = { dueAt: string | Date };
 
 /** Splits open reminders into due (overdue + today) and the rest of the coming week. */
-export function splitReminders<T extends Dated>(rows: readonly T[], now: number | Date): { due: T[]; week: T[]; overdue: number } {
-  const today = startOfDay(now).getTime();
+export function splitReminders<T extends Dated>(rows: readonly T[], now: number | Date): { due: T[]; week: T[] } {
   const tonight = endOfDay(now).getTime();
   const horizon = weekHorizon(now).getTime();
   const due: T[] = [];
   const week: T[] = [];
-  let overdue = 0;
   for (const r of rows) {
     const t = new Date(r.dueAt).getTime();
-    if (t <= tonight) {
-      due.push(r);
-      if (t < today) overdue++;
-    } else if (t <= horizon) week.push(r);
+    if (t <= tonight) due.push(r);
+    else if (t <= horizon) week.push(r);
   }
-  return { due, week, overdue };
+  return { due, week };
 }
 
 export type StatCounts = { overdue: number; dueToday: number; upcoming7d: number };

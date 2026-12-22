@@ -40,7 +40,7 @@ export async function updateProfile(
 export type Stats = { people: number; cities: number; dueToday: number; overdue: number; upcoming7d: number };
 
 /**
- * Headline numbers for the Today screen, with "today" in the owner's timezone — one query.
+ * Headline numbers for Home, with "today" in the owner's timezone — one query.
  * Reminder counts cover open reminders of live people: overdue (before today), due today, and
  * the 7 days after today.
  */

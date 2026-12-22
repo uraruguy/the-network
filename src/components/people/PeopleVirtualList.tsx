@@ -3,6 +3,7 @@ import "./people.css";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { BellPlus, Copy, NotebookPen, UserRound } from "lucide-react";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type Ref, type SyntheticEvent } from "react";
+import { primeKeyboard } from "@/components/notes/keyboard";
 import { ContextMenu } from "@/components/ui/ContextMenu";
 import type { MenuItem } from "@/components/ui/Menu";
 import { toast } from "@/components/ui/Toast";
@@ -69,6 +70,7 @@ export function PeopleVirtualList({ people, view, query, detail, onFollowUp, han
   const swipe = useRowSwipe(!selecting);
   const addNote = (id: string) => {
     rememberListPosition(id);
+    primeKeyboard();
     newNote(id);
   };
 
@@ -115,9 +117,10 @@ export function PeopleVirtualList({ people, view, query, detail, onFollowUp, han
     listRef.current!.toggleAttribute("data-glide", prev.view === view);
     // The offset the virtualizer tracks: asking the window would force a layout on every key.
     if (prev.view === view || !virtualizer.scrollOffset) return;
-    const top = scrollMargin - barInset();
+    // Measured now: this commit may also have changed what is above the list.
+    const top = Math.round(listRef.current!.getBoundingClientRect().top + window.scrollY) - barInset();
     if (virtualizer.scrollOffset > top) window.scrollTo({ top, behavior: "instant" });
-  }, [people, view, scrollMargin, virtualizer]);
+  }, [people, view, virtualizer]);
 
   // Coming back from a profile (back, after an edit, after removing them): the list where you left
   // it, the person you opened in view. Once per mount, after the first measured layout; re-applied
@@ -163,7 +166,7 @@ export function PeopleVirtualList({ people, view, query, detail, onFollowUp, han
     setTarget((id && people.find((p) => p.id === id)) || null);
   };
   const items: MenuItem[] =
-    target && !selecting
+    target
       ? [
         { label: "Open", icon: <UserRound />, onSelect: () => links.open(target.id) },
         { label: "Follow up…", icon: <BellPlus />, onSelect: () => onFollowUp(target) },
@@ -185,7 +188,7 @@ export function PeopleVirtualList({ people, view, query, detail, onFollowUp, han
   const onClick = (e: MouseEvent) => {
     const id = rowId(e);
     if (!id) return;
-    if (swipe.openId) {
+    if (swipe.openId || swipe.dismissed.current) {
       e.preventDefault();
       swipe.close();
     } else if (selecting) onToggle(id, e.shiftKey);
@@ -200,7 +203,7 @@ export function PeopleVirtualList({ people, view, query, detail, onFollowUp, han
   };
 
   return (
-    <ContextMenu items={items} title={target?.displayName} className={cn("block", className)}>
+    <ContextMenu disabled={selecting} items={items} title={target?.displayName} className={cn("block", className)}>
       <ul
         ref={listRef}
         aria-label="People"

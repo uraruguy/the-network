@@ -4,8 +4,10 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 export const SWIPE_WIDTH = 152;
 /** Travel before a gesture counts as a swipe; mostly vertical ones are left to scrolling. */
 const SLOP = 10;
+/** Held this long without moving is a long press (the context menu), not a swipe. */
+const HOLD_MS = 400;
 
-type Drag = { id: string; row: HTMLElement; x: number; y: number; from: number; dx: number; on: boolean };
+type Drag = { id: string; row: HTMLElement; x: number; y: number; at: number; from: number; dx: number; on: boolean };
 
 function slide(row: HTMLElement, x: number, settle: boolean) {
   row.style.transition = settle ? "transform var(--spring-snappy-dur) var(--spring-snappy)" : "none";
@@ -23,6 +25,8 @@ export function useRowSwipe(enabled: boolean) {
   const [openId, setOpenId] = useState<string | null>(null);
   const drag = useRef<Drag | null>(null);
   const open = useRef<HTMLElement | null>(null);
+  /** The touch that put a row back: its click shouldn't open what it landed on. */
+  const dismissed = useRef<Event | null>(null);
 
   const { handlers, close } = useMemo(() => {
     const close = () => {
@@ -42,9 +46,10 @@ export function useRowSwipe(enabled: boolean) {
       close,
       handlers: {
         onPointerDown: (e: PointerEvent) => {
+          if (dismissed.current !== e.nativeEvent) dismissed.current = null;
           const row = (e.target as HTMLElement).closest<HTMLElement>("[data-person-id]");
           if (!enabled || e.pointerType !== "touch" || !row) return;
-          drag.current = { id: row.dataset.personId!, row, x: e.clientX, y: e.clientY, from: row === open.current ? -SWIPE_WIDTH : 0, dx: 0, on: false };
+          drag.current = { id: row.dataset.personId!, row, x: e.clientX, y: e.clientY, at: e.timeStamp, from: row === open.current ? -SWIPE_WIDTH : 0, dx: 0, on: false };
         },
         onPointerMove: (e: PointerEvent) => {
           const d = drag.current;
@@ -52,7 +57,7 @@ export function useRowSwipe(enabled: boolean) {
           const x = e.clientX - d.x;
           if (!d.on) {
             if (Math.abs(x) < SLOP) return;
-            if ((x > 0 && !d.from) || Math.abs(e.clientY - d.y) > Math.abs(x)) return void (drag.current = null);
+            if ((x > 0 && !d.from) || e.timeStamp - d.at > HOLD_MS || Math.abs(e.clientY - d.y) > Math.abs(x)) return void (drag.current = null);
             d.on = true;
             open.current = d.row;
             setOpenId(d.id);
@@ -72,7 +77,10 @@ export function useRowSwipe(enabled: boolean) {
     if (!openId) return;
     const onDown = (e: Event) => {
       const at = e.target as HTMLElement;
-      if (!open.current?.parentElement?.contains(at)) close();
+      if (!open.current?.parentElement?.contains(at)) {
+        dismissed.current = e;
+        close();
+      }
     };
     window.addEventListener("pointerdown", onDown, true);
     window.addEventListener("scroll", close, { passive: true });
@@ -82,5 +90,5 @@ export function useRowSwipe(enabled: boolean) {
     };
   }, [openId, close]);
 
-  return { openId, close, handlers };
+  return { openId, close, dismissed, handlers };
 }

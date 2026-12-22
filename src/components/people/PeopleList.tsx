@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { IconButton, iconButtonVariants } from "@/components/ui/IconButton";
 import { toast } from "@/components/ui/Toast";
 import { activeFacetCount, hrefWithFilters, type PeopleRow } from "@/lib/filters/people-filters";
-import { replaceSearchParams, usePeopleFilters, usePeopleSort } from "@/lib/filters/usePeopleFilters";
+import { usePeopleFilters, usePeopleSort } from "@/lib/filters/usePeopleFilters";
 import { usePersonWrites } from "@/lib/queries/people";
 import { NOTE_SEARCH_MIN, usePeopleList } from "@/lib/queries/people-index";
 import { DuplicateSuggestions } from "./DuplicateSuggestions";
@@ -23,7 +23,7 @@ import { useFold } from "./list/useFold";
 import { useListMemory } from "./list/useListMemory";
 import { useSelectMode } from "./list/useSelectMode";
 import { PeopleVirtualList, type PeopleVirtualListHandle } from "./PeopleVirtualList";
-import { NewPersonSheet } from "./PersonSheet";
+import { openQuickAdd } from "./QuickAddPersonHost";
 import { SelectionBar } from "./SelectionBar";
 
 const count = (n: number) => n.toLocaleString("en");
@@ -38,19 +38,8 @@ export function PeopleList() {
   const { filters, setFilters, clear } = usePeopleFilters();
   const [sort, setSort] = usePeopleSort();
   const list = usePeopleList(filters, sort);
-  const { lastOpenedId, restore } = useListMemory(`/people${params.size ? `?${params}` : ""}`);
-
-  // `?new=1` (from the tab bar / Home) opens the new-person sheet once, then leaves the URL.
-  const wantsNew = params.get("new") === "1";
-  const [newOpen, setNewOpen] = useState(wantsNew);
-  const [sawNew, setSawNew] = useState(wantsNew);
-  if (wantsNew !== sawNew) {
-    setSawNew(wantsNew);
-    if (wantsNew) setNewOpen(true);
-  }
-  useEffect(() => {
-    if (wantsNew) replaceSearchParams((p) => p.delete("new"));
-  }, [wantsNew]);
+  const search = params.toString();
+  const { lastOpenedId, restore } = useListMemory(search ? `/people?${search}` : "/people");
 
   const [followUp, setFollowUp] = useState<{ open: boolean; person: PeopleRow | null }>({ open: false, person: null });
   const openFollowUp = useCallback((person: PeopleRow) => setFollowUp({ open: true, person }), []);
@@ -143,7 +132,7 @@ export function PeopleList() {
           title="Your network starts here"
           description="Add the first person you want to remember."
           action={
-            <GlassButton variant="primary" onClick={() => setNewOpen(true)}>
+            <GlassButton variant="primary" onClick={() => openQuickAdd()}>
               <Plus size={18} strokeWidth={2.6} aria-hidden /> Add a person
             </GlassButton>
           }
@@ -214,7 +203,6 @@ export function PeopleList() {
         />
       )}
 
-      <NewPersonSheet open={newOpen} onClose={() => setNewOpen(false)} />
       <FollowUpSheet
         open={followUp.open}
         onOpenChange={(open) => setFollowUp((f) => ({ ...f, open }))}

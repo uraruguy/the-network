@@ -64,7 +64,7 @@ describe("sortPeople", () => {
       person("prefix1", { displayName: "Ana Horvat", lastInteractionAt: "2026-10-12T00:00:00Z" }),
       person("exact", { displayName: "Ana", lastInteractionAt: "2026-01-01T00:00:00Z" }),
     ];
-    expect(ids(sortPeople(rows, "recent", "ana"))).toEqual(["exact", "prefix1", "prefix2", "word", "inside", "company"]);
+    expect(ids(rankByName(sortPeople(rows, "recent"), "ana"))).toEqual(["exact", "prefix1", "prefix2", "word", "inside", "company"]);
   });
 
   it("does not mutate its input and is deterministic", () => {

@@ -6,7 +6,7 @@ import { makePersister, PERSIST_MAX_WAIT_MS, PERSIST_PAUSE_MS } from "./queryCli
 
 vi.mock("idb-keyval", () => ({ get: vi.fn(), set: vi.fn(async () => {}), del: vi.fn(async () => {}) }));
 
-const snapshot = (n: number) => ({ timestamp: n, buster: "", clientState: { queries: [], mutations: [] } }) as PersistedClient;
+const snapshot = (n: number, mutations: unknown[] = []) => ({ timestamp: n, buster: "", clientState: { queries: [], mutations } }) as unknown as PersistedClient;
 const key = () => window.dispatchEvent(new Event("keydown"));
 
 beforeEach(() => {
@@ -33,6 +33,16 @@ it("writes during constant typing too, within PERSIST_MAX_WAIT_MS", async () => 
     key();
     await vi.advanceTimersByTimeAsync(200);
   }
+  expect(set).toHaveBeenCalledTimes(1);
+});
+
+it("an unsent change is written without waiting for a pause, also when it arrives during one", async () => {
+  const p = makePersister();
+  key();
+  void p.persistClient(snapshot(1));
+  await vi.advanceTimersByTimeAsync(50);
+  void p.persistClient(snapshot(2, [{ state: { status: "pending", isPaused: true } }]));
+  await vi.advanceTimersByTimeAsync(50);
   expect(set).toHaveBeenCalledTimes(1);
 });
 

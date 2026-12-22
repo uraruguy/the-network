@@ -147,8 +147,9 @@ function useOptions(query: string, recents: boolean): { options: Option[]; term:
   const options: Option[] = people.map((person) => ({ kind: "person", id: person.id, href: `/people/${person.id}`, person }));
   if (!term) return { options, term };
   if (rows.length > MAX_PEOPLE) options.push({ kind: "all", id: "all", href: `/people?q=${encodeURIComponent(term)}`, count: rows.length });
-  for (const hit of notes.hits.slice(0, MAX_NOTES)) options.push({ kind: "note", id: hit.id, href: `/people/${hit.personId}/notes/${hit.id}`, hit });
   options.push({ kind: "add", id: "add", name: term });
+  // Last, as they arrive later: nothing above them moves under the highlight.
+  for (const hit of notes.hits.slice(0, MAX_NOTES)) options.push({ kind: "note", id: hit.id, href: `/people/${hit.personId}/notes/${hit.id}`, hit });
   return { options, term };
 }
 

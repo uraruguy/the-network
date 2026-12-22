@@ -96,7 +96,7 @@ export function GraphView() {
       <div ref={chrome} aria-hidden className="pointer-events-none invisible absolute inset-x-0 bottom-0 h-[var(--chrome-bottom)]" />
 
       <MapHeader ref={header} title="Graph" subtitle={subtitle}>
-        <FilterBar variant="map" filters={filters} onChange={setFilters} people={people} showSearch />
+        <FilterBar variant="map" filters={filters} onChange={setFilters} people={people} />
       </MapHeader>
 
       {!isPending && (graph?.nodes.length ?? 0) === 0 && (

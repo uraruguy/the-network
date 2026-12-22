@@ -2,8 +2,7 @@
 import { AlarmClockPlus, CalendarClock, Handshake, Hourglass, MapPin, MessagesSquare, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import { Avatar } from "@/components/glass/Avatar";
-
-const firstName = (name: string) => name.trim().split(/\s+/)[0]!;
+import { firstName } from "@/components/people/first-name";
 
 export type ChatPerson = { id: string; displayName: string; avatarUrl: string | null };
 

@@ -19,7 +19,7 @@ import { TagInput } from "../TagInput";
 import { WarmthPicker } from "../WarmthPicker";
 import type { ComposerValues, PropertyId } from "./properties";
 
-export type EditorProps = {
+type EditorProps = {
   values: ComposerValues;
   onChange: (patch: Partial<ComposerValues>) => void;
   errors: PersonFormErrors;

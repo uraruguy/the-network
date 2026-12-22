@@ -5,7 +5,7 @@ const rad = Math.PI / 180;
 const sin = (deg: number) => Math.sin(deg * rad);
 const cos = (deg: number) => Math.cos(deg * rad);
 
-export type Sky = {
+type Sky = {
   /** The sun is up. */
   day: boolean;
   /** 0 → 1 from sunrise to sunset, or from sunset to sunrise at night. */

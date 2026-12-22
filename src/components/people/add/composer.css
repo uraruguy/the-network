@@ -41,13 +41,7 @@
 }
 .composer-pop {
   display: inline-block;
-  animation: composer-pop var(--spring-pop-dur) var(--spring-pop);
-}
-@keyframes composer-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.7);
-  }
+  animation: ui-pop var(--spring-pop-dur) var(--spring-pop);
 }
 
 /* The textarea grows with its text: a hidden copy in the same grid cell sets the height. */

@@ -62,7 +62,6 @@ export function Composer({ value, onValueChange, onSubmit, placeholder, label, t
         e.preventDefault();
         submit();
       }}
-      // Anywhere on the card that isn't a control puts the cursor in the field.
       onPointerDown={(e) => {
         if ((e.target as Element).closest("a, button, textarea")) return;
         e.preventDefault();
@@ -89,7 +88,7 @@ export function Composer({ value, onValueChange, onSubmit, placeholder, label, t
             onClick={streaming ? onStop : undefined}
             disabled={!streaming && !canSend}
             aria-label={streaming ? "Stop" : "Send"}
-            className={cn("composer-send pressable hit-44 grid size-9 shrink-0 place-items-center rounded-full", streaming ? "bg-fg text-bg" : canSend ? "bg-accent-fill text-accent-fg" : "bg-fill-2 text-fg-4")}
+            className={cn("pressable hit-44 grid size-9 shrink-0 place-items-center rounded-full", streaming ? "bg-fg text-bg" : canSend ? "bg-accent-fill text-accent-fg" : "bg-fill-2 text-fg-4")}
           >
             {streaming ? <Square size={13} fill="currentColor" strokeWidth={0} aria-hidden /> : <ArrowUp size={19} strokeWidth={2.6} aria-hidden />}
           </button>

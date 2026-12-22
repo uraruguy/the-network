@@ -360,6 +360,12 @@
   }
 }
 
+@keyframes ui-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
 @keyframes ui-fade-in {
   from {
     opacity: 0;

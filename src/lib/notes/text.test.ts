@@ -3,7 +3,6 @@ import { Editor, type JSONContent } from "@tiptap/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { noteExtensions } from "./extensions";
 import { noteText } from "./text";
-import { noteSnippet } from "./title";
 
 const editors: Editor[] = [];
 afterEach(() => editors.splice(0).forEach((e) => e.destroy()));
@@ -66,10 +65,5 @@ describe("noteText", () => {
     expect(noteText(docOf({ type: "doc", content: [{ type: "heading", attrs: { level: 1 } }, p()] }))).toBe("");
     expect(noteText(docOf({ type: "doc", content: [p("Hi"), p(), p()] }))).toBe("Hi");
     expect(noteText(null)).toBe("");
-  });
-
-  it("feeds a list snippet that never runs two lines together", () => {
-    const doc = docOf({ type: "doc", content: [h(1, "Lisbon trip"), tasks(task("send him the flat link")), h(2, "Dinner plans")] });
-    expect(noteSnippet({ title: "Lisbon trip", contentText: noteText(doc) })).toBe("send him the flat link");
   });
 });

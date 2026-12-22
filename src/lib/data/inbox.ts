@@ -28,11 +28,6 @@ export async function listInbox(ownerId: string) {
   return defaultDb.query.inboxItems.findMany({ where: and(eq(inboxItems.ownerId, ownerId), inArray(inboxItems.status, ["new", "proposed"])), orderBy: [asc(inboxItems.createdAt)] });
 }
 
-export async function addInbox(ownerId: string, text: string, source = "app") {
-  const [row] = await defaultDb.insert(inboxItems).values({ ownerId, text, source }).returning();
-  return row!;
-}
-
 /** Runs extraction on an inbox item and stores the proposal (people to create/merge, note, follow-ups). */
 export async function triageInbox(ownerId: string, id: string) {
   const it = await defaultDb.query.inboxItems.findFirst({ where: and(eq(inboxItems.ownerId, ownerId), eq(inboxItems.id, id)) });

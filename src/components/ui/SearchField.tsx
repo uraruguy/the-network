@@ -6,22 +6,16 @@ import { cn } from "@/lib/utils";
 export type SearchFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "size"> & {
   value: string;
   onChange: (value: string) => void;
-  /** Called on Enter (keyboard "Search" key). */
-  onSubmit?: (value: string) => void;
-  /** Escape clears; a second Escape blurs. Default true. */
-  clearOnEscape?: boolean;
   /** `lg`: the main field of a page, on its own card. `md`: inside sheets, popovers and sidebars. */
   size?: "md" | "lg";
-  /** Floating variant (glass) for search over maps/imagery. */
-  glass?: boolean;
 };
 
 /**
  * iOS search field: magnifier, translucent fill, custom clear button (the WebKit cancel button
- * is hidden), `enterKeyHint="search"`, 17px text (no zoom on focus).
+ * is hidden), `enterKeyHint="search"`, 17px text (no zoom on focus). Escape clears; a second Escape blurs.
  */
 export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(function SearchField(
-  { value, onChange, onSubmit, clearOnEscape = true, size = "md", glass, className, placeholder = "Search", onKeyDown, ...rest },
+  { value, onChange, size = "md", className, placeholder = "Search", onKeyDown, ...rest },
   forwardedRef,
 ) {
   const inner = useRef<HTMLInputElement | null>(null);
@@ -36,7 +30,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
       className={cn(
         "relative flex w-full items-center",
         size === "lg" ? "h-12" : "h-10",
-        glass ? "glass rounded-full" : size === "lg" ? "surface rounded-md focus-within:border-accent" : "rounded-sm bg-fill-2",
+        size === "lg" ? "surface rounded-md focus-within:border-accent" : "rounded-sm bg-fill-2",
         "transition-[box-shadow,border-color] duration-200 focus-within:shadow-[0_0_0_3px_var(--accent-soft)]",
         className,
       )}
@@ -56,8 +50,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
         onKeyDown={(e) => {
           onKeyDown?.(e);
           if (e.defaultPrevented) return;
-          if (e.key === "Enter") onSubmit?.(value);
-          if (e.key === "Escape" && clearOnEscape) {
+          if (e.key === "Escape") {
             if (value) {
               e.preventDefault();
               onChange("");

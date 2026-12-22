@@ -344,7 +344,7 @@ export async function listNotes(ownerId: string, personId: string, opts: { befor
   };
 }
 
-/** Recently edited notes across everyone (Today screen). */
+/** Recently edited notes across everyone (Home). */
 export async function recentNotes(ownerId: string, limit = 10) {
   return db
     .select({ ...summaryColumns, person: sql<{ id: string; displayName: string; avatarUrl: string | null }>`json_build_object('id', ${people.id}, 'displayName', ${people.displayName}, 'avatarUrl', ${people.avatarUrl})` })

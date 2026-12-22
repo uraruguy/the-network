@@ -89,8 +89,10 @@ export function Combobox<T>(props: ComboboxProps<T>) {
           setLoading(false);
         }
       };
-      if (debounceMs > 0 && q) timer.current = setTimeout(exec, debounceMs);
-      else exec();
+      if (debounceMs > 0 && q) {
+        setLoading(true);
+        timer.current = setTimeout(exec, debounceMs);
+      } else exec();
     },
     [search, debounceMs],
   );
@@ -154,6 +156,11 @@ export function Combobox<T>(props: ComboboxProps<T>) {
         // the sheet" would silently wipe the field. Skip that: the key reaches the sheet instead.
         // (With the popup open, Escape still just closes the popup.)
         if (e.key === "Escape" && e.currentTarget.getAttribute("aria-expanded") !== "true") e.preventBaseUIHandler();
+        // The list still shows the previous query's results: Return would pick the wrong one.
+        if (e.key === "Enter" && loading) {
+          e.preventDefault();
+          e.preventBaseUIHandler();
+        }
       }}
       className="h-8 min-w-24 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-fg-4"
     />

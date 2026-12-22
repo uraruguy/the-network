@@ -14,7 +14,8 @@ import { useReminderWrites, type DoneNote, type ReminderSnapshot } from "@/lib/q
 import type { PersonDetailApi } from "@/lib/queries/types";
 import { cn } from "@/lib/utils";
 import { firstName } from "../first-name";
-import { DeferredMenu, WhenOpened } from "./deferred";
+import { WhenOpened } from "@/components/ui/WhenOpened";
+import { DeferredMenu } from "./deferred";
 import { useToday } from "./useToday";
 
 const FollowUpSheet = lazy(() => import("@/components/followups/FollowUpSheet").then((m) => ({ default: m.FollowUpSheet })));

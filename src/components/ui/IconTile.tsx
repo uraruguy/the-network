@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export type IconTileProps = {
+type IconTileProps = {
   /** Any CSS colour, usually a palette variable: the tile is a tint of it, the icon a deeper shade. */
   color: string;
   size?: number;

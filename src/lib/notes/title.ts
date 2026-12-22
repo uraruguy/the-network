@@ -59,9 +59,6 @@ function plainLine(raw: string): string {
   );
 }
 
-/** A line worth showing: it has at least one letter or digit (not "---", "•", "☐"). */
-const meaningful = (line: string) => /[\p{L}\p{N}]/u.test(line);
-
 /** Title from plain text or markdown: first non-empty line without list/heading markers. */
 export function titleFromText(text: string | null | undefined): string | null {
   if (!text) return null;
@@ -82,20 +79,4 @@ type TitleSource = { title?: string | null; excerpt?: string | null; contentText
 /** The title to show: stored title, else the first line of the text (markers stripped), else "New note". */
 export function displayTitle(note: TitleSource): string {
   return note.title?.trim() || titleFromText(note.excerpt ?? note.contentText) || NEW_NOTE_TITLE;
-}
-
-/**
- * The line to show under the title in a list ("14:32 · <this>"): the first meaningful line after
- * the title. Blank and marker-only lines are skipped and list/heading/checkbox markers stripped;
- * when the text doesn't start with the title (imports keep a separate title) the first line is
- * the snippet. Empty when the note is only a title.
- */
-export function noteSnippet(note: TitleSource, max = 140): string {
-  const text = note.excerpt ?? note.contentText ?? "";
-  const title = collapse(note.title ?? "").replace(/…$/, "");
-  const lines = text.split(/\r?\n/).map(plainLine).filter(meaningful);
-  const first = lines[0];
-  const skipTitle = first !== undefined && (!title || first === title || first.startsWith(title));
-  const line = lines[skipTitle ? 1 : 0] ?? "";
-  return line.length > max ? line.slice(0, max).trimEnd() + "…" : line;
 }

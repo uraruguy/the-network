@@ -116,7 +116,7 @@ export const PropertyChips = memo(function PropertyChips({ ids, values, onChange
                   type="button"
                   aria-label={`Clear ${label.toLowerCase()}`}
                   onClick={() => onChange(clearProperty(id))}
-                  className="pressable relative mr-1 grid size-7 shrink-0 place-items-center rounded-full text-fg-3 hover:bg-fill-2 hover:text-fg"
+                  className="pressable relative mr-1 grid size-7 shrink-0 place-items-center rounded-full text-fg-3 before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 hover:bg-fill-2 hover:text-fg"
                 >
                   <X size={13} strokeWidth={2.6} aria-hidden />
                 </button>

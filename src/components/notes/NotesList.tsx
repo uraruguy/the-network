@@ -2,7 +2,8 @@
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRightLeft, Bell, Pin, PinOff, Trash2 } from "lucide-react";
 import { lazy, useState } from "react";
-import { TargetMenu, WhenOpened } from "@/components/people/profile/deferred";
+import { TargetMenu } from "@/components/people/profile/deferred";
+import { WhenOpened } from "@/components/ui/WhenOpened";
 import { useToday } from "@/components/people/profile/useToday";
 import { toast } from "@/components/ui/Toast";
 import { collapse } from "@/lib/motion";

@@ -61,7 +61,7 @@ export function filterByQuery<T>(items: readonly T[], query: string, toText: (it
     .map((x) => x.item);
 }
 
-export type TextSegment = { text: string; hit: boolean };
+type TextSegment = { text: string; hit: boolean };
 
 /** Splits `text` around the parts `query` matched (each term once, a word start if there is one). */
 export function matchSegments(text: string, query: string): TextSegment[] {

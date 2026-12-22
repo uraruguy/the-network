@@ -14,8 +14,6 @@ export type PageHeaderProps = {
   actions?: ReactNode;
   /** iOS back button in the nav bar; animates with the `nav-back` transition. */
   back?: { href: string; label: string };
-  /** Title shown in the compact bar once the large title scrolls away (default: `title`). */
-  compactTitle?: ReactNode;
   /**
    * `large` (default): iOS large title that collapses into the bar on scroll.
    * `inline`: no large title — the title sits in the bar from the start (detail screens).
@@ -35,7 +33,7 @@ export type PageHeaderProps = {
  * or the bar can only stick within that wrapper). The bar pulls itself up into the shell's top
  * padding so it sits under the status bar / at the top of the content column.
  */
-export function PageHeader({ title, subtitle, actions, back, compactTitle, display = "large", className }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, actions, back, display = "large", className }: PageHeaderProps) {
   const barRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -81,7 +79,7 @@ export function PageHeader({ title, subtitle, actions, back, compactTitle, displ
             <h1 className={cn("page-bar-title truncate text-headline text-fg", className)}>{title}</h1>
           ) : (
             <div className="page-bar-title truncate text-headline text-fg" aria-hidden>
-              {compactTitle ?? title}
+              {title}
             </div>
           )}
           <div className="flex min-w-0 flex-1 basis-0 items-center justify-end gap-2">{actions}</div>

@@ -12,10 +12,10 @@ export const PROPERTIES = ["city", "work", "activities", "categories", "tags", "
 export type PropertyId = (typeof PROPERTIES)[number];
 
 /** A follow-up to create with the person: a local day and what it is about. */
-export type FollowUp = { date: string; message: string };
+type FollowUp = { date: string; message: string };
 export type ComposerValues = PersonFormValues & { followUp: FollowUp | null };
 
-export type Lookups = {
+type Lookups = {
   categories?: readonly { id: string; name: string }[];
   activities?: readonly { id: string; name: string; emoji: string | null }[];
   now?: number;
@@ -85,5 +85,4 @@ const CLEAR: Record<PropertyId, Partial<ComposerValues>> = {
 /** The patch that empties a property (warmth goes back to its default). */
 export const clearProperty = (id: PropertyId): Partial<ComposerValues> => CLEAR[id];
 
-/** True when clearing would change something, i.e. the chip gets its ×. */
 export const isCleared = (id: PropertyId, v: ComposerValues) => Object.entries(CLEAR[id]).every(([k, empty]) => JSON.stringify(v[k as keyof ComposerValues]) === JSON.stringify(empty));

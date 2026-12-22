@@ -206,7 +206,7 @@
   height: 22px;
   border: 1.5px solid var(--fg-4);
   border-radius: var(--r-full);
-  animation: person-check var(--spring-pop-dur) var(--spring-pop);
+  animation: ui-pop var(--spring-pop-dur) var(--spring-pop);
   transition:
     background-color var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out);
@@ -222,13 +222,7 @@
   color: var(--accent-fg);
 }
 .person-check > svg {
-  animation: person-check var(--spring-pop-dur) var(--spring-pop);
-}
-@keyframes person-check {
-  from {
-    opacity: 0;
-    transform: scale(0.5);
-  }
+  animation: ui-pop var(--spring-pop-dur) var(--spring-pop);
 }
 .selection-bar > * {
   animation: selection-in var(--spring-smooth-dur) var(--spring-smooth);
@@ -241,5 +235,5 @@
 }
 .alpha-bubble {
   translate: 0 -50%;
-  animation: person-check var(--spring-snappy-dur) var(--spring-snappy);
+  animation: ui-pop var(--spring-snappy-dur) var(--spring-snappy);
 }

@@ -33,7 +33,6 @@ export function Switch({ checked, defaultChecked, onCheckedChange, disabled, nam
         !label && className,
       )}
     >
-      {/* Pressed, the knob stretches towards where it will go. */}
       <BaseSwitch.Thumb className="block h-[27px] w-[27px] rounded-full bg-white shadow-[0_3px_8px_oklch(0_0_0/0.15),0_1px_1px_oklch(0_0_0/0.16)] transition-[transform,width] duration-[var(--spring-pop-dur)] ease-[var(--spring-pop)] group-active/switch:w-[32px] data-[checked]:translate-x-5 data-[checked]:group-active/switch:translate-x-[15px]" />
     </BaseSwitch.Root>
   );

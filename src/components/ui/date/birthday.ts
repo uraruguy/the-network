@@ -1,4 +1,3 @@
-/** Birthday dates: parsing, storing and wording. Pure. */
 /**
  * Birthdays are stored as a `date` ("yyyy-MM-dd"). An unknown year uses the sentinel year
  * 1604 — the same convention Apple Contacts uses — and is a leap year, so 29 Feb survives.

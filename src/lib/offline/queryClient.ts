@@ -158,7 +158,7 @@ export function makePersister(): Persister & { flush: () => Promise<void> } {
   const key = `the-network-cache-${CACHE_VERSION}`;
   let latest: PersistedClient | null = null;
   let dirty = false;
-  let scheduled = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let lastWrite = -Infinity;
   let waitingSince = 0;
   const flush = async () => {
@@ -171,24 +171,21 @@ export function makePersister(): Persister & { flush: () => Promise<void> } {
       dirty = true; // e.g. storage full: the next save or flush tries again
     }
   };
-  const write = () => {
-    scheduled = false;
-    void flush();
-  };
   const writeInPause = () => {
-    const wait = Math.max(lastWrite + PERSIST_THROTTLE_MS, Math.min(lastInput + PERSIST_PAUSE_MS, waitingSince + PERSIST_MAX_WAIT_MS)) - Date.now();
-    if (wait > 0) setTimeout(writeInPause, wait);
-    else whenIdle(write, 1000);
+    // Unsent changes exist nowhere else: they don't wait for a pause.
+    const pause = latest?.clientState.mutations.length ? 0 : Math.min(lastInput + PERSIST_PAUSE_MS, waitingSince + PERSIST_MAX_WAIT_MS);
+    const wait = Math.max(lastWrite + PERSIST_THROTTLE_MS, pause) - Date.now();
+    if (wait > 0) timer = setTimeout(writeInPause, wait);
+    else whenIdle(() => void flush(), 1000);
   };
   flushActive = flush;
   return {
     persistClient: (client) => {
       latest = client;
+      if (!dirty) waitingSince = Date.now();
       dirty = true;
-      if (scheduled) return;
-      scheduled = true;
-      waitingSince = Date.now();
-      setTimeout(writeInPause, 0);
+      clearTimeout(timer);
+      timer = setTimeout(writeInPause, 0);
     },
     restoreClient: async () => {
       await afterHydration();

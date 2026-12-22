@@ -36,7 +36,7 @@ describe("design token contrast (WCAG)", () => {
   });
   it("body text on canvas, both themes ≥ 7:1", () => {
     expect(contrastRatio("oklch(0.22 0.015 215)", "oklch(0.975 0.003 210)")).toBeGreaterThanOrEqual(7);
-    expect(contrastRatio("oklch(0.97 0.005 200)", "oklch(0.16 0.012 215)")).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio("oklch(0.97 0.005 200)", "oklch(0.145 0.007 215)")).toBeGreaterThanOrEqual(7);
   });
   it("secondary text fg-2 ≥ 4.5:1 in both themes", () => {
     expect(contrastRatio("oklch(0.42 0.015 215)", "oklch(0.975 0.003 210)")).toBeGreaterThanOrEqual(4.5);

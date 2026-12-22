@@ -67,16 +67,12 @@ function decorate<T extends PeopleRow>(row: T): Keyed<T> {
   };
 }
 
-/** Sorted copy of `rows`; with `query`, better name matches first (see `rankByName`), then `sort`. */
-export function sortPeople<T extends PeopleRow>(rows: readonly T[], sort: SortKey, query = ""): readonly T[] {
-  const cmp = COMPARE[sort];
-  return rankByName(
-    rows
-      .map(decorate)
-      .sort(cmp)
-      .map((k) => k.row),
-    query,
-  );
+/** Sorted copy of `rows`. */
+export function sortPeople<T extends PeopleRow>(rows: readonly T[], sort: SortKey): readonly T[] {
+  return rows
+    .map(decorate)
+    .sort(COMPARE[sort])
+    .map((k) => k.row);
 }
 
 /**

@@ -20,7 +20,6 @@ export type FilterBarProps = {
   /** Rows the counts are computed from (the full index, not the filtered result). */
   people: readonly PersonIndexRow[];
   facets?: readonly Facet[];
-  showSearch?: boolean;
   variant?: "page" | "map";
   /** Adds the sort control beside the search (people list). */
   sort?: SortKey;
@@ -34,7 +33,7 @@ export type FilterBarProps = {
  * Page: sticky; facets are pills from `sm` up, on phones a Filters sheet with the active values as
  * chips below the field. `variant="map"` is the compact glass version over the globe.
  */
-export function FilterBar({ filters, onChange, people, facets = FACETS, showSearch, variant = "page", sort, onSortChange, searchPlaceholder = "Search people", searchRef }: FilterBarProps) {
+export function FilterBar({ filters, onChange, people, facets = FACETS, variant = "page", sort, onSortChange, searchPlaceholder = "Search people", searchRef }: FilterBarProps) {
   const map = variant === "map";
   const options = useFacetOptions(people);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -57,7 +56,7 @@ export function FilterBar({ filters, onChange, people, facets = FACETS, showSear
   const scope = useMemo(() => ({ filters, update, people }), [filters, update, people]);
   const active = selectedValueCount(selection);
 
-  const search = (showSearch ?? true) && (
+  const search = (
     <QueryField
       ref={searchRef}
       value={filters.q}
@@ -88,7 +87,7 @@ export function FilterBar({ filters, onChange, people, facets = FACETS, showSear
   if (map) {
     return (
       <FilterContext value={scope}>
-        <div className={cn("glass-map flex min-w-0 flex-col", search ? "gap-2 rounded-lg p-2" : "rounded-full p-1.5")}>
+        <div className="glass-map flex min-w-0 flex-col gap-2 rounded-lg p-2">
           {search}
           {pills}
         </div>

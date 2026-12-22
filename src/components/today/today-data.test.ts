@@ -22,10 +22,9 @@ describe("splitReminders", () => {
       { id: "day7", dueAt: at(2026, 10, 24, 20).toISOString() },
       { id: "day8", dueAt: at(2026, 10, 25, 9).toISOString() },
     ];
-    const { due, week, overdue } = splitReminders(rows, NOW);
+    const { due, week } = splitReminders(rows, NOW);
     expect(due.map((r) => r.id)).toEqual(["old", "today-late"]);
     expect(week.map((r) => r.id)).toEqual(["tomorrow", "day7"]);
-    expect(overdue).toBe(1);
   });
 
   it("uses a horizon at the end of the 7th day", () => {

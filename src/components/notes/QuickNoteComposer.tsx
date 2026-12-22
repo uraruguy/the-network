@@ -10,8 +10,7 @@ import { Kbd } from "@/components/ui/Kbd";
 import { ToggleChip } from "@/components/ui/ToggleChip";
 import type { NoteKind } from "@/lib/constants";
 import { collapse } from "@/lib/motion";
-import { plainTextToMarkdown } from "@/lib/notes/paste";
-import { titleFromText } from "@/lib/notes/title";
+import { noteFromText } from "@/lib/notes/from-text";
 import { saveNote, useNewNote } from "@/lib/queries/notes";
 import { cn } from "@/lib/utils";
 import { keepFocus, primeKeyboard } from "./keyboard";
@@ -64,7 +63,7 @@ export function QuickNoteComposer({ personId, personName }: { personId: string; 
     saveNote(
       qc,
       crypto.randomUUID(),
-      { personId, title: titleFromText(t), contentJson: null, contentMd: plainTextToMarkdown(t, { titleFirstLine: true }), contentText: t, kind, occurredAt: new Date().toISOString() },
+      { personId, ...noteFromText(t), contentJson: null, kind, occurredAt: new Date().toISOString() },
       { isNew: true, sync: true },
     );
     reset();
@@ -74,7 +73,7 @@ export function QuickNoteComposer({ personId, personName }: { personId: string; 
   const openInEditor = () => {
     primeKeyboard();
     const t = text.trim();
-    newNote(personId, t ? { kind, title: titleFromText(t), contentMd: plainTextToMarkdown(t, { titleFirstLine: true }), contentText: t } : { kind });
+    newNote(personId, t ? { kind, ...noteFromText(t) } : { kind });
     reset();
   };
 

@@ -16,13 +16,7 @@
   opacity: 0.75;
 }
 .filter-pop {
-  animation: filter-pop var(--spring-pop-dur) var(--spring-pop);
-}
-@keyframes filter-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.4);
-  }
+  animation: ui-pop var(--spring-pop-dur) var(--spring-pop);
 }
 /* Canvas-coloured glass that fades out below the bar; only while content is under it. */
 .filter-bar-bg {

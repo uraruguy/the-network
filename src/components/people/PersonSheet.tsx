@@ -4,8 +4,6 @@ import type { PersonDetailApi } from "@/lib/queries/types";
 import { ComposerSheet } from "./add/ComposerSheet";
 import { personToFormValues, toPersonPatch } from "./PersonForm";
 
-export { NewPersonSheet, QuickAddPersonSheet } from "./QuickAddPersonSheet";
-
 /**
  * Edit a person in the same composer that adds one. Saves only what changed — optimistically,
  * so the profile updates under the closing sheet and the request syncs in the background.

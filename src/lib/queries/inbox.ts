@@ -12,7 +12,7 @@ export const inboxKeys = {
   all: ["inbox"] as const,
 };
 
-export const INBOX_MUT = {
+const INBOX_MUT = {
   action: ["inbox", "action"] as const,
 };
 
@@ -24,11 +24,10 @@ const POLL_IDLE_MS = 60_000;
  * Open inbox items (new + proposed), oldest first. Polls only while a component using it is
  * mounted and the page is visible (TanStack pauses intervals in background tabs).
  */
-export function useInbox(opts: { enabled?: boolean } = {}) {
+export function useInbox() {
   return useQuery({
     queryKey: inboxKeys.all,
     queryFn: () => api.get<InboxRow[]>("/api/inbox/owner"),
-    enabled: opts.enabled ?? true,
     refetchInterval: (q) => (q.state.data?.some((i) => i.status === "new") ? POLL_BUSY_MS : POLL_IDLE_MS),
     refetchIntervalInBackground: false,
   });

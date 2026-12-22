@@ -4,8 +4,6 @@ import { cn } from "@/lib/utils";
 import { Select } from "../Select";
 import { daysIn, MONTHS, parseBirthday, serializeBirthday, type BirthdayParts } from "./birthday";
 
-export { formatBirthday, NO_YEAR, parseBirthday, serializeBirthday, type BirthdayParts } from "./birthday";
-
 export type BirthdayPickerProps = {
   /** "yyyy-MM-dd" (year 1604 = unknown) or null. */
   value: string | null;
