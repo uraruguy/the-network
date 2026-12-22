@@ -63,6 +63,22 @@ export function searchText(p: Row): string {
   return h;
 }
 
+const names = new WeakMap<object, string>();
+
+/**
+ * How well `terms` match the person's name (lower is better): 0 the whole name, 1 its start,
+ * 2 every term starts a word, 3 anywhere in it, 4 not the name (only the role, company or city).
+ */
+export function nameRank(p: Row, terms: readonly string[]): number {
+  let name = names.get(p);
+  if (name === undefined) names.set(p, (name = normalizeForSearch(p.displayName)));
+  const q = terms.join(" ");
+  if (name === q) return 0;
+  if (name.startsWith(q)) return 1;
+  if (!terms.every((t) => name.includes(t))) return 4;
+  return terms.every((t) => ` ${name}`.includes(` ${t}`)) ? 2 : 3;
+}
+
 /** Normalized search terms of a query ("Žan  K" → ["zan", "k"]). */
 export function queryTerms(q: string): string[] {
   return normalizeForSearch(q).split(" ").filter(Boolean);

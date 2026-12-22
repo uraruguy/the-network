@@ -1,0 +1,58 @@
+/* People search: the field, its results and the ⌘K palette. */
+.people-search-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 58px;
+  padding-inline: 18px 16px;
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+.people-search-field.surface:focus-within {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 4px var(--accent-soft),
+    var(--shadow-e2);
+}
+.search-results {
+  animation: search-in var(--spring-snappy-dur) var(--spring-snappy);
+}
+.search-idle {
+  animation: search-in var(--dur-slow) var(--ease-out);
+}
+.search-glider {
+  position: absolute;
+  top: 0;
+  inset-inline: 6px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    height var(--dur-fast) var(--ease-out);
+}
+.search-palette {
+  position: fixed;
+  z-index: var(--z-overlay);
+  top: max(12vh, calc(var(--sat) + 12px));
+  left: 50%;
+  width: min(calc(100vw - 24px), 620px);
+  max-height: 76dvh;
+  overflow-y: auto;
+  transform: translateX(-50%);
+  transform-origin: 50% 0;
+  transition:
+    transform var(--spring-snappy-dur) var(--spring-snappy),
+    opacity var(--dur-fast) var(--ease-out);
+}
+.search-palette[data-starting-style],
+.search-palette[data-ending-style] {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-8px) scale(0.97);
+}
+@keyframes search-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

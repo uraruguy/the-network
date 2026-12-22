@@ -1,98 +1,36 @@
 "use client";
 import Link from "next/link";
-import { useMutationState } from "@tanstack/react-query";
-import { ArrowRight, Check, CloudOff, Repeat, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, Repeat, Sparkles, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { Composer } from "@/components/composer/Composer";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { NAV_FORWARD } from "@/components/shell/transitions";
 import { IconButton } from "@/components/ui/IconButton";
 import { RelativeTime } from "@/components/ui/RelativeTime";
-import { Spinner } from "@/components/ui/Spinner";
-import { toast } from "@/components/ui/Toast";
-import { ApiError } from "@/lib/api";
 import { fadeScale } from "@/lib/motion";
 import { useCacheReady } from "@/lib/offline/useCacheReady";
-import { INBOX_MUT, useCapture, useInbox, useInboxAction, type InboxRow } from "@/lib/queries/inbox";
+import { useInbox, useInboxAction, type InboxRow } from "@/lib/queries/inbox";
 import { cn } from "@/lib/utils";
+import { Section } from "./Section";
 
-/**
- * Quick capture: type who you met like a text message; the AI works out who it's about and
- * proposes people + follow-ups, which land in the inbox below for one-tap approval.
- */
-export function Capture() {
-  const capture = useCapture();
-  const { data: items = [] } = useInbox();
-  const pending = useMutationState({
-    filters: { mutationKey: INBOX_MUT.capture, status: "pending" },
-    select: (m) => ({ id: m.mutationId, text: String(m.state.variables ?? ""), paused: m.state.isPaused }),
-  });
-
-  const submit = (text: string) =>
-    capture.mutateAsync(text).catch((e: unknown) => {
-      // The server saved the text before it failed (it shows up in the inbox): don't offer it again.
-      if (e instanceof ApiError) {
-        toast.error("Couldn't work that out", { description: e.message });
-        return;
-      }
-      toast.error("Couldn't save that", { description: "Check your connection — your text is back in the field." });
-      throw e;
-    });
-
+/** Notes sent in from outside the app (iPhone Shortcut, share sheet), waiting for one-tap approval. */
+export function Inbox() {
+  const { data } = useInbox();
   // Inbox items come from the restored cache: never during hydration (see useCacheReady).
-  const ready = useCacheReady();
-  const count = ready ? items.length + pending.length : 0;
+  const items = useCacheReady() ? (data ?? []) : [];
+  if (!items.length) return null;
 
   return (
-    <section aria-label="Quick capture">
-      <Composer
-        leading={<Sparkles size={18} strokeWidth={2.2} />}
-        placeholder="Who did you meet? Jot it down…"
-        label="Quick capture"
-        sendLabel="Capture"
-        hint="⌘↩ to capture · the AI files it for you"
-        onSubmit={submit}
-      />
-
-      {count > 0 && (
-        <div className="mt-4 space-y-2.5">
-          <h2 className="flex items-baseline gap-2 px-1 text-headline text-fg">
-            Inbox <span className="text-subhead font-medium text-fg-3 tabular-nums">{count}</span>
-          </h2>
-          <AnimatePresence initial={false} mode="popLayout">
-            {pending.map((p) => (
-              <motion.div key={`pending-${p.id}`} layout variants={fadeScale} initial="initial" animate="animate" exit="exit">
-                <PendingCard text={p.text} paused={p.paused} />
-              </motion.div>
-            ))}
-            {items.map((it) => (
-              <motion.div key={it.id} layout variants={fadeScale} initial="initial" animate="animate" exit="exit">
-                <InboxCard item={it} />
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function PendingCard({ text, paused }: { text: string; paused: boolean }) {
-  return (
-    <div className="surface rounded-lg p-4" aria-busy>
-      <p className="line-clamp-4 text-subhead whitespace-pre-wrap text-fg">{text}</p>
-      <p className="mt-2 flex items-center gap-2 text-footnote text-fg-3">
-        {paused ? (
-          <>
-            <CloudOff size={14} aria-hidden /> Waiting for a connection
-          </>
-        ) : (
-          <>
-            <Spinner size={14} /> Working out who this is about…
-          </>
-        )}
-      </p>
-    </div>
+    <Section id="inbox" title="Inbox" count={items.length} className="mt-8">
+      <div className="space-y-2.5">
+        <AnimatePresence initial={false} mode="popLayout">
+          {items.map((it) => (
+            <motion.div key={it.id} layout variants={fadeScale} initial="initial" animate="animate" exit="exit">
+              <InboxCard item={it} />
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </Section>
   );
 }
 

@@ -53,6 +53,7 @@ import { useOnIdle } from "@/lib/idle";
 import { Mounted } from "@/lib/mounted";
 import { displayTitle } from "@/lib/notes/title";
 import { listReturnHref } from "@/lib/people/list-memory";
+import { useRecordVisit } from "@/lib/people/recent";
 import { useNewNote } from "@/lib/queries/notes";
 import { useCategories, usePersonProfile, usePersonWrites } from "@/lib/queries/people";
 import { useCacheReady } from "@/lib/offline/useCacheReady";
@@ -126,6 +127,7 @@ export function PersonDetail({ id }: { id: string }) {
   const now = useNow();
   const writes = usePersonWrites();
   const startNote = useNewNote();
+  useRecordVisit(id);
   const { person, preview, notFound } = usePersonProfile(id);
   const { data: categories } = useCategories();
   const { data: activities } = useActivities();

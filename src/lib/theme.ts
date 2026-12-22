@@ -18,8 +18,8 @@ const MEDIA = "(prefers-color-scheme: dark)";
 
 /** `<meta name="theme-color">` per theme — the canvas colour (--bg) as hex for Safari. */
 export const THEME_COLOR: Record<ResolvedTheme, string> = {
-  light: oklchToHex(0.985, 0.004, 200),
-  dark: oklchToHex(0.16, 0.012, 215),
+  light: oklchToHex(0.975, 0.003, 210),
+  dark: oklchToHex(0.145, 0.007, 215),
 };
 
 const listeners = new Set<() => void>();

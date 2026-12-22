@@ -7,7 +7,7 @@ type Props = { name: string; src?: string | null; size?: number; className?: str
 
 /**
  * Round avatar: photo when available (lazy, async-decoded, fixed box → no layout shift),
- * otherwise initials on a muted gradient whose hue is derived from the name.
+ * otherwise initials on a soft tint whose hue is derived from the name.
  */
 export function Avatar({ name, src, size = 40, className }: Props) {
   const [failed, setFailed] = useState<string | null>(null);
@@ -35,11 +35,12 @@ export function Avatar({ name, src, size = 40, className }: Props) {
         <span
           role="img"
           aria-label={name}
-          className="grid h-full w-full place-items-center font-semibold text-white select-none"
+          className="grid h-full w-full place-items-center font-semibold select-none"
           style={{
             fontSize: Math.round(size * 0.4),
             letterSpacing: "-0.01em",
-            background: `linear-gradient(145deg, oklch(var(--avatar-l1) var(--avatar-c) ${hue}), oklch(var(--avatar-l2) var(--avatar-c) ${(hue + 18) % 360}))`,
+            color: `oklch(var(--avatar-fg-l) var(--avatar-fg-c) ${hue})`,
+            background: `linear-gradient(160deg, oklch(var(--avatar-l1) var(--avatar-c) ${hue}), oklch(var(--avatar-l2) var(--avatar-c) ${hue}))`,
           }}
         >
           {initials(name)}

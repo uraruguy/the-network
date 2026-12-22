@@ -1,6 +1,7 @@
 "use client";
 import type { QueryClient } from "@tanstack/react-query";
 import { makePersister } from "@/lib/offline/queryClient";
+import { clearRecentPeople } from "@/lib/people/recent";
 
 /**
  * Deliberate sign-out: ends the session and removes every private copy this browser holds.
@@ -27,9 +28,11 @@ export async function signOutEverywhere(queryClient?: QueryClient): Promise<void
     .then(({ supabaseBrowser }) => supabaseBrowser().auth.signOut({ scope: "local" }))
     .catch(() => {});
   clearSupabaseCookies();
-  // 3. Queries in memory (cancels in-flight fetches, drops paused offline mutations).
+  // 3. Queries in memory (cancels in-flight fetches, drops paused offline mutations) and the
+  //    ids of recently opened people.
   queryClient?.getMutationCache().clear();
   queryClient?.clear();
+  clearRecentPeople();
   // 4. The persisted offline cache in IndexedDB. Removing the key empties it now; deleting the
   //    database also catches a throttled write the cache provider may still have in flight (it
   //    can land after the removal). The delete runs once this page's connection closes, and

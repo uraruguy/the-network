@@ -13,6 +13,15 @@ export function greeting(now: number | Date, name?: string | null): string {
   return first ? `${g}, ${first}` : g;
 }
 
+/** First names, with a last initial where two of them are the same ("Ana K.", "Ana P."). */
+export function shortNames(names: readonly string[]): string[] {
+  const parts = names.map((n) => n.trim().split(/\s+/));
+  return parts.map(([first = "", ...rest], i) => {
+    const last = rest.at(-1);
+    return last && parts.some((p, j) => j !== i && p[0] === first) ? `${first} ${last[0]}.` : first;
+  });
+}
+
 export function startOfDay(t: number | Date): Date {
   const d = new Date(t);
   d.setHours(0, 0, 0, 0);

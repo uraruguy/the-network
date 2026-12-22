@@ -1,27 +1,25 @@
 "use client";
-import { Capture } from "./Capture";
+import "./home.css";
 import { FollowUps } from "./FollowUps";
-import { Reconnect } from "./Reconnect";
+import { HomeHero } from "./HomeHero";
+import { Inbox } from "./Inbox";
 import { RecentNotes } from "./RecentNotes";
-import { StatTiles } from "./StatTiles";
-import { TodayHeader } from "./TodayHeader";
+import { RecentPeople } from "./RecentPeople";
+import { Reconnect } from "./Reconnect";
 
 /**
- * Today: greeting, quick capture (+ inbox), headline numbers, what's due, the week ahead,
- * people worth reconnecting with and recent notes. Two columns from xl.
+ * Home: find someone (search, then whoever you had open last), what's due, people worth
+ * reconnecting with and recent notes. Two columns from xl.
  *
  * Every section renders its own skeleton until `useQueryReady()` (hydrated + cache restored + data),
  * so the server render, hydration and a cold start all show the same layout.
  */
 export function TodayView() {
   return (
-    <>
-      <TodayHeader />
-      <Capture />
-      <div className="mt-6">
-        <StatTiles />
-      </div>
-      <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:gap-10">
+    <HomeHero>
+      <RecentPeople />
+      <Inbox />
+      <div className="mt-8 grid gap-8 lg:mt-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:gap-10">
         <div className="min-w-0">
           <FollowUps />
         </div>
@@ -30,6 +28,6 @@ export function TodayView() {
           <RecentNotes />
         </div>
       </div>
-    </>
+    </HomeHero>
   );
 }

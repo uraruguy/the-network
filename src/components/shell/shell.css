@@ -69,15 +69,16 @@
 .sidebar {
   view-transition-name: sidebar;
 }
-/* Active pill: one element, moved with transforms (44px rows + 4px gap). */
+/* Active pill: one element, moved with transforms (40px rows + 4px gap). */
 .nav-pill {
   position: absolute;
   inset-inline: 0;
   top: 0;
-  height: 44px;
+  height: 40px;
   border-radius: var(--r-sm);
-  background: var(--accent-soft);
-  transform: translateY(calc(var(--i, 0) * 48px));
+  background: var(--surface-1);
+  box-shadow: var(--shadow-e1);
+  transform: translateY(calc(var(--i, 0) * 44px));
   transition:
     transform var(--spring-smooth-dur) var(--spring-smooth),
     opacity var(--dur-fast) var(--ease-out);
@@ -109,7 +110,7 @@
   top: 4px;
   bottom: 4px;
   left: 4px;
-  width: calc((100% - 8px) / var(--n, 5));
+  width: calc((100% - 8px) / var(--n, 4));
   border-radius: var(--r-full);
   background: var(--accent-soft);
   transform: translateX(calc(var(--i, 0) * 100%));

@@ -9,6 +9,7 @@ import { FilterBar } from "@/components/filters/FilterBar";
 import { FollowUpSheet } from "@/components/followups/FollowUpSheet";
 import { confirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Snippet } from "@/components/ui/Highlight";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/Spinner";
@@ -442,28 +443,10 @@ function NoteHitRow({ hit, avatarUrl }: { hit: NoteSearchHit; avatarUrl: string 
           <RelativeTime date={hit.occurredAt} format={compactAgo} className="shrink-0 text-footnote text-fg-3 tabular-nums" />
         </span>
         <span className="mt-0.5 line-clamp-2 text-footnote text-fg-2">
-          <Highlighted text={hit.snippet} />
+          <Snippet text={hit.snippet} />
         </span>
       </span>
     </Link>
-  );
-}
-
-/** Renders `**match**` fragments from the search snippet as <mark>. */
-function Highlighted({ text }: { text: string }) {
-  const parts = text.split("**");
-  return (
-    <>
-      {parts.map((part, i) =>
-        i % 2 === 1 ? (
-          <mark key={i} className="bg-accent-soft font-semibold text-fg [box-decoration-break:clone]">
-            {part}
-          </mark>
-        ) : (
-          part
-        ),
-      )}
-    </>
   );
 }
 

@@ -60,3 +60,31 @@ export function filterByQuery<T>(items: readonly T[], query: string, toText: (it
     .sort((a, b) => a.r - b.r || a.i - b.i)
     .map((x) => x.item);
 }
+
+export type TextSegment = { text: string; hit: boolean };
+
+/** Splits `text` around the parts `query` matched (each term once, a word start if there is one). */
+export function matchSegments(text: string, query: string): TextSegment[] {
+  const chars = [...text];
+  const hit = new Array<boolean>(chars.length).fill(false);
+  // Folding can change lengths ("æ" → "ae"): `at` maps each folded letter back to its character.
+  let folded = "";
+  const at: number[] = [];
+  chars.forEach((ch, i) => {
+    const f = /\s/.test(ch) ? " " : normalizeForSearch(ch);
+    folded += f;
+    for (let k = 0; k < f.length; k++) at.push(i);
+  });
+  for (const term of normalizeForSearch(query).split(" ").filter(Boolean)) {
+    const word = ` ${folded}`.indexOf(` ${term}`);
+    const start = word >= 0 ? word : folded.indexOf(term);
+    if (start >= 0) for (let k = start; k < start + term.length; k++) hit[at[k]!] = true;
+  }
+  const out: TextSegment[] = [];
+  chars.forEach((ch, i) => {
+    const last = out.at(-1);
+    if (last?.hit === hit[i]) last.text += ch;
+    else out.push({ text: ch, hit: hit[i]! });
+  });
+  return out;
+}
