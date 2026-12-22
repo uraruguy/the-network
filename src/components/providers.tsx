@@ -1,8 +1,8 @@
 "use client";
-import { IsRestoringProvider, onlineManager, useIsRestoring } from "@tanstack/react-query";
+import { onlineManager } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { MotionConfig } from "motion/react";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { flushPersistedCache, makePersistOptions, makeQueryClient } from "@/lib/offline/queryClient";
 import { registerChatMutations } from "@/lib/queries/chat";
 import { registerInboxMutations } from "@/lib/queries/inbox";
@@ -57,15 +57,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
     >
       <MotionConfig reducedMotion="user" transition={spring.smooth}>
         <ThemeSync />
-        <DeferredRestore>{children}</DeferredRestore>
+        {children}
         <ToastHost />
         <ConfirmHost />
       </MotionConfig>
     </PersistQueryClientProvider>
   );
-}
-
-/** Every screen switches from skeleton to data when the restore ends: deferred, so that render yields to taps and frames. */
-function DeferredRestore({ children }: { children: React.ReactNode }) {
-  return <IsRestoringProvider value={useDeferredValue(useIsRestoring())}>{children}</IsRestoringProvider>;
 }
