@@ -25,6 +25,10 @@ export function usePersonLinks(onOpen: (id: string) => void) {
       last.current = id;
       router.prefetch(`/people/${id}`, FULL);
     };
+    /** The page shells only (no data in them, cached by the router), so a tap doesn't wait for the network. */
+    const warmPages = (ids: readonly string[]) => {
+      if (navigator.onLine) for (const id of ids) router.prefetch(`/people/${id}`, FULL);
+    };
     const prefetch = (id: string) => {
       prefetchPage(id);
       prefetchPerson(qc, id);
@@ -35,6 +39,6 @@ export function usePersonLinks(onOpen: (id: string) => void) {
       onOpen(id);
       router.push(`/people/${id}`, { transitionTypes: NAV_FORWARD });
     };
-    return { prefetchPage, prefetch, open };
+    return { prefetchPage, prefetch, open, warmPages };
   }, [router, qc, onOpen]);
 }

@@ -313,9 +313,8 @@
 
   /* ---------- Skeleton ---------- */
   .ui-skeleton {
-    background-image: linear-gradient(90deg, var(--fill-2) 0%, var(--fill-1) 40%, var(--fill-2) 80%);
-    background-size: 220% 100%;
-    animation: ui-shimmer 1.6s var(--ease-in-out) infinite;
+    background: var(--fill-2);
+    animation: ui-pulse 1s var(--ease-in-out) infinite alternate;
   }
   /* Delay + fade so a fast cache restore never flashes placeholders. */
   .ui-skeleton-reveal {
@@ -342,12 +341,9 @@
   }
 }
 
-@keyframes ui-shimmer {
-  from {
-    background-position: 130% 0;
-  }
+@keyframes ui-pulse {
   to {
-    background-position: -30% 0;
+    opacity: 0.5;
   }
 }
 

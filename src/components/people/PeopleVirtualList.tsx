@@ -15,6 +15,8 @@ import { usePersonLinks } from "./list/usePersonLinks";
 import { SWIPE_WIDTH, useRowSwipe } from "./list/useRowSwipe";
 import { PERSON_ROW_HEIGHT, PersonRow, type RowDetail } from "./PersonRow";
 
+/** The list has been still this long: the people on screen get their pages fetched ahead. */
+const WARM_MS = 500;
 /** How long the "you were here" glow stays on the row you came back to. */
 const RETURN_GLOW_MS = 1600;
 
@@ -96,6 +98,12 @@ export function PeopleVirtualList({ people, view, query, detail, onFollowUp, han
     scrollMargin,
     getItemKey: (i) => people[i]!.id,
   });
+
+  const { startIndex = 0, endIndex = -1 } = virtualizer.range ?? {};
+  useEffect(() => {
+    const t = setTimeout(() => links.warmPages(people.slice(startIndex, endIndex + 1).map((p) => p.id)), WARM_MS);
+    return () => clearTimeout(t);
+  }, [links, people, startIndex, endIndex]);
 
   // Rows glide only when someone left or joined (set before the browser styles this commit). A new
   // search, filter or order is instead read from its first row, not from wherever the old one was.

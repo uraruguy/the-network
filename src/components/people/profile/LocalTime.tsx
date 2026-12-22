@@ -27,14 +27,16 @@ export function LocalTime({ location: l, children }: { location: IndexLocation; 
 
 function SunArc({ day, progress }: { day: boolean; progress: number }) {
   return (
-    <svg viewBox="0 0 64 36" aria-hidden className="sun-arc w-14 shrink-0 lg:w-24" data-day={day ? "" : undefined} style={{ "--p": progress } as CSSProperties}>
-      <path className="sun-track" d="M8 32a24 24 0 0 1 48 0" pathLength={1} />
-      <path className="sun-trail" d="M8 32a24 24 0 0 1 48 0" pathLength={1} />
-      <path className="sun-horizon" d="M2 32h60" />
-      <g className="sun-body">
+    <span aria-hidden className="sun-arc w-14 shrink-0 lg:w-24" data-day={day ? "" : undefined} style={{ "--p": progress } as CSSProperties}>
+      <svg viewBox="0 0 64 36">
+        <path className="sun-track" d="M8 32a24 24 0 0 1 48 0" />
+        <path className="sun-trail" d="M8 32a24 24 0 0 1 48 0" pathLength={1} />
+        <path className="sun-track" d="M2 32h60" />
+      </svg>
+      <svg viewBox="0 0 64 36" className="sun-body">
         <circle className="sun-glow" cx="8" cy="32" r="8" />
         <circle cx="8" cy="32" r="4.5" />
-      </g>
-    </svg>
+      </svg>
+    </span>
   );
 }

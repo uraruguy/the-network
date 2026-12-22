@@ -2,7 +2,7 @@
 import "./profile/profile.css";
 import { Bell, ClipboardPaste, Merge, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { lazy, useEffect, useEffectEvent, useRef, useState } from "react";
+import { lazy, useDeferredValue, useEffect, useEffectEvent, useRef, useState } from "react";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { FollowUpHistory } from "@/components/followups/FollowUpHistory";
 import { primeKeyboard } from "@/components/notes/keyboard";
@@ -14,6 +14,7 @@ import type { MenuItem } from "@/components/ui/Menu";
 import { toast } from "@/components/ui/Toast";
 import { useOnIdle } from "@/lib/idle";
 import { useCacheReady } from "@/lib/offline/useCacheReady";
+import { cameBack } from "@/lib/navigation";
 import { listReturnHref } from "@/lib/people/list-memory";
 import { useRecordVisit } from "@/lib/people/recent";
 import { useNewNote } from "@/lib/queries/notes";
@@ -53,6 +54,10 @@ export function PersonDetail({ id }: { id: string }) {
   useRecordVisit(id);
   const { person, preview, notFound } = usePersonProfile(id);
   const { data: categories } = useCategories();
+  // Opening someone shows the hero at once and their notes and details a moment later, so the tap
+  // never waits for the whole page. Going back needs the full height for the scroll position.
+  const [whole] = useState(cameBack);
+  const showBody = useDeferredValue(!!person, whole && !!person);
   const [sheet, setSheet] = useState<SheetName | null>(deepLink ? "followUp" : null);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -135,7 +140,7 @@ export function PersonDetail({ id }: { id: string }) {
       <Dock personId={id} name={name} links={links} onNote={newNote} onFollowUp={() => setSheet("followUp")} onEdit={edit} />
 
       <div className="profile-body">
-        {person ? (
+        {person && showBody ? (
           <>
             <div className="min-w-0">
               <FollowUps person={person} />
