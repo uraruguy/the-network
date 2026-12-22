@@ -10,6 +10,18 @@ import { menuItem, popupScroll, popupSurface } from "./styles";
 // Diacritic-insensitive matching helpers — use them inside your `search` function.
 export { filterByQuery, matchesQuery, matchRank, normalizeForSearch } from "./search";
 
+/**
+ * Collision padding for popups anchored in a sheet: on phones the keyboard (`--kb-inset`, see the
+ * shell's useKeyboardInset) covers the bottom of the layout viewport, so a list must open upwards
+ * when it would end up underneath.
+ */
+export const aboveKeyboard = () => ({
+  top: 12,
+  left: 12,
+  right: 12,
+  bottom: 12 + (typeof document === "undefined" ? 0 : parseFloat(document.documentElement.style.getPropertyValue("--kb-inset")) || 0),
+});
+
 type CreateItem = { __create: string };
 const isCreate = (x: unknown): x is CreateItem => typeof x === "object" && x !== null && "__create" in x;
 
@@ -43,7 +55,8 @@ export type ComboboxProps<T> =
 /**
  * Searchable picker with async-safe results (stale responses are dropped), optional multi-select
  * chips and "create new" — for people, cities, tags. Filtering is up to `search`; use the
- * exported `filterByQuery` for diacritic-insensitive local matching.
+ * exported `filterByQuery` for diacritic-insensitive local matching. The first result is
+ * highlighted, so typing and Return picks it.
  */
 export function Combobox<T>(props: ComboboxProps<T>) {
   const { search, renderItem, getKey, creatable, onCreate, placeholder, emptyText = "No results", debounceMs = 0, disabled, autoFocus, invalid, id, className } = props;
@@ -169,6 +182,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
       itemToStringLabel={toLabel}
       isItemEqualToValue={(a, b) => toKey(a) === toKey(b)}
       filter={null}
+      autoHighlight
       disabled={disabled}
       id={id}
     >
@@ -208,7 +222,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
         )}
       </BaseCombobox.InputGroup>
       <BaseCombobox.Portal>
-        <BaseCombobox.Positioner className="ui-positioner" align="start" sideOffset={6} collisionPadding={12}>
+        <BaseCombobox.Positioner className="ui-positioner" align="start" sideOffset={6} collisionPadding={aboveKeyboard()}>
           <BaseCombobox.Popup aria-busy={loading || undefined} className={cn(popupSurface, "w-[var(--anchor-width)] max-w-[var(--available-width)]")}>
             <BaseCombobox.Empty className="px-3 py-5 text-center text-subhead text-fg-3 empty:hidden">
               {loading ? "Searching…" : emptyText}

@@ -59,7 +59,7 @@ export function CityPicker({ value, onChange, placeholder = "City", autoFocus, d
       value={selected}
       onChange={(item) => onChange(item?.location ?? null)}
       search={search}
-      debounceMs={140}
+      debounceMs={90}
       getKey={(i) => i.key}
       getLabel={(i) => cityLabel(i.location)}
       placeholder={placeholder}

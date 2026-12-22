@@ -1,23 +1,21 @@
 "use client";
-import { ChevronDown } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { GlassInput } from "@/components/glass/GlassInput";
-import { Field } from "@/components/ui/Field";
-import { Sheet } from "@/components/ui/Sheet";
-import { collapse } from "@/lib/motion";
-import { usePersonWrites } from "@/lib/queries/people";
-import { ActivityPicker } from "./ActivityPicker";
-import { CityPicker } from "./CityPicker";
-import { confirmDiscard, emptyPerson, FormSection, isPersonDirty, PersonFormFields, toPersonInput, validatePerson, type PersonFormErrors, type PersonFormValues } from "./PersonForm";
+import { useEffect, useMemo, useRef } from "react";
+import { digestTime, toDueAt } from "@/components/followups/recurrence";
+import { plainTextToMarkdown } from "@/lib/notes/paste";
+import { titleFromText } from "@/lib/notes/title";
+import { useProfile } from "@/lib/queries/misc";
+import { saveNote } from "@/lib/queries/notes";
+import { usePeopleIndex, usePersonWrites } from "@/lib/queries/people";
+import { useReminderWrites } from "@/lib/queries/reminders";
+import { ComposerSheet } from "./add/ComposerSheet";
+import type { ComposerValues } from "./add/properties";
+import { existingMatch } from "./duplicates";
+import { emptyPerson, toPersonInput } from "./PersonForm";
 import { joinQuickAdd, useQuickAddHosted } from "./QuickAddPersonHost";
 
 export { openQuickAdd, QuickAddPersonHost } from "./QuickAddPersonHost";
-
-/* ------------------------------------------------------------------ */
-/*  The sheet                                                          */
-/* ------------------------------------------------------------------ */
 
 export type QuickAddPersonSheetProps = {
   open: boolean;
@@ -29,125 +27,53 @@ export type QuickAddPersonSheetProps = {
 };
 
 /**
- * Add someone in seconds: name, where they live, what you do together. "More details" unfolds
- * the full form in place. The person exists instantly (optimistic, offline-safe) and their
- * profile opens right away.
+ * Meet someone, write it down, done: a name, what to remember (their first note) and any other
+ * detail as a chip. The person exists instantly (optimistic, offline-safe); the note and the
+ * follow-up queue behind the person's create (lib/queries/write-order), so they sync in order.
  */
 export function QuickAddPersonSheet({ open, onOpenChange, initialName = "", onCreated }: QuickAddPersonSheetProps) {
   const router = useRouter();
-  const writes = usePersonWrites();
-  const [values, setValues] = useState<PersonFormValues>(emptyPerson);
-  const [errors, setErrors] = useState<PersonFormErrors>({});
-  const [more, setMore] = useState(false);
-  const nameRef = useRef<HTMLInputElement>(null);
-  const done = useRef(false);
-
-  const [wasOpen, setWasOpen] = useState(false);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setValues({ ...emptyPerson, displayName: initialName });
-      setErrors({});
-      setMore(false);
-    }
-  }
+  const qc = useQueryClient();
+  const people = usePersonWrites();
+  const reminders = useReminderWrites();
+  const { data: profile } = useProfile();
+  // Mounted closed long before it opens: fold the names for the "already in your network" hint now, not on a keystroke.
+  const { data: index } = usePeopleIndex();
   useEffect(() => {
-    if (open) done.current = false;
-  }, [open]);
+    if (!index) return;
+    const t = setTimeout(() => existingMatch(index, "warm up"), 2000);
+    return () => clearTimeout(t);
+  }, [index]);
+  const initial = useMemo<ComposerValues>(() => ({ ...emptyPerson, displayName: initialName, followUp: null }), [initialName]);
 
-  const base = { ...emptyPerson, displayName: initialName };
-  const dirty = open && isPersonDirty(base, values);
-
-  const change = (patch: Partial<PersonFormValues>) => {
-    setValues((v) => ({ ...v, ...patch }));
-    if (patch.displayName !== undefined && errors.displayName) setErrors((e) => ({ ...e, displayName: undefined }));
-  };
-
-  const create = () => {
-    const errs = validatePerson(values);
-    if (Object.keys(errs).length) {
-      setErrors(errs);
-      if (errs.displayName) nameRef.current?.focus();
-      else setMore(true);
-      return false;
+  const create = (v: ComposerValues, note: string) => {
+    const personId = people.create(toPersonInput(v));
+    if (note) {
+      const body = { personId, title: titleFromText(note), contentJson: null, contentMd: plainTextToMarkdown(note, { titleFirstLine: true }), contentText: note, kind: "note" as const, occurredAt: new Date().toISOString() };
+      void saveNote(qc, crypto.randomUUID(), body, { isNew: true, sync: true });
     }
-    const id = writes.create(toPersonInput(values));
-    done.current = true;
-    if (onCreated) onCreated(id);
-    else router.push(`/people/${id}`);
-  };
-
-  const requestOpenChange = (next: boolean) => {
-    if (next) return onOpenChange(true);
-    if (done.current) return onOpenChange(false);
-    void confirmDiscard(dirty).then((ok) => ok && onOpenChange(false));
-  };
-
-  /** Return in the name field adds the person (other fields keep Return for themselves). */
-  const onNameKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-    e.preventDefault();
-    if (create() !== false) onOpenChange(false);
+    if (v.followUp) {
+      const dueAt = toDueAt(v.followUp.date, digestTime(profile?.digestHour));
+      reminders.create({ personId, noteId: null, dueAt, message: v.followUp.message.trim() || null, recurrence: "none", recurrenceDays: null });
+    }
+    if (onCreated) onCreated(personId);
+    else router.push(`/people/${personId}`);
   };
 
   return (
-    <Sheet
+    <ComposerSheet
       open={open}
-      onOpenChange={requestOpenChange}
+      onOpenChange={onOpenChange}
+      mode="add"
       title="New person"
-      size={more ? "large" : "auto"}
-      width={580}
-      cancel
-      done="Add"
-      doneDisabled={!values.displayName.trim()}
-      onDone={create}
-      dismissible={!dirty}
-      initialFocus={nameRef}
-    >
-      <form noValidate onSubmit={(e) => e.preventDefault()} className="space-y-6 pt-2">
-        <FormSection>
-          <Field label="Name" required error={errors.displayName}>
-            <GlassInput
-              ref={nameRef}
-              value={values.displayName}
-              onChange={(e) => change({ displayName: e.target.value })}
-              placeholder="Full name"
-              autoComplete="off"
-              autoCapitalize="words"
-              enterKeyHint="done"
-              maxLength={200}
-              onKeyDown={onNameKey}
-            />
-          </Field>
-          <Field label="Lives in">
-            <CityPicker value={values.homeLocation} onChange={(homeLocation) => change({ homeLocation })} placeholder="Search a city" />
-          </Field>
-        </FormSection>
-        <FormSection title="Do together">
-          <ActivityPicker value={values.activityIds} onChange={(activityIds) => change({ activityIds })} />
-        </FormSection>
-
-        <AnimatePresence initial={false} mode="popLayout">
-          {more ? (
-            <motion.div key="more" variants={collapse} initial="initial" animate="animate" exit="exit" className="overflow-hidden">
-              <PersonFormFields values={values} onChange={change} errors={errors} hideName />
-            </motion.div>
-          ) : (
-            <motion.div key="toggle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <button
-                type="button"
-                onClick={() => setMore(true)}
-                aria-expanded={more}
-                className="pressable mx-auto flex h-11 items-center gap-1.5 rounded-full px-4 text-subhead font-medium text-accent-text hover:bg-accent-soft"
-              >
-                More details
-                <ChevronDown size={16} strokeWidth={2.4} aria-hidden />
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </form>
-    </Sheet>
+      submitLabel="Add"
+      initial={initial}
+      onSubmit={create}
+      onOpenExisting={(id) => {
+        onOpenChange(false);
+        router.push(`/people/${id}`);
+      }}
+    />
   );
 }
 

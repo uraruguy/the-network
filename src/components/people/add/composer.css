@@ -1,0 +1,118 @@
+/* The person composer: live avatar, growing note, property chips and their panel. */
+@property --composer-hue {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 200;
+}
+
+/* Phones: the sheet ends where the keyboard begins, so name, note and chips stay in view. */
+.ui-sheet.composer-sheet {
+  padding-bottom: var(--kb-inset, 0px);
+  transition:
+    transform var(--spring-sheet-dur) var(--spring-sheet),
+    padding-bottom var(--dur-base) var(--ease-out);
+}
+
+.composer-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  user-select: none;
+  color: oklch(var(--avatar-fg-l) var(--avatar-fg-c) var(--composer-hue));
+  background: linear-gradient(160deg, oklch(var(--avatar-l1) var(--avatar-c) var(--composer-hue)), oklch(var(--avatar-l2) var(--avatar-c) var(--composer-hue)));
+  box-shadow: 0 0 0 0.5px var(--hairline);
+  transition:
+    --composer-hue 500ms var(--ease-out),
+    box-shadow var(--spring-pop-dur) var(--spring-pop);
+}
+.composer-avatar[data-empty] {
+  color: var(--fg-4);
+  background: var(--fill-2);
+}
+.composer-avatar[data-done] {
+  color: var(--accent-fg);
+  background: var(--accent-fill);
+  box-shadow: 0 0 0 6px var(--accent-soft);
+}
+.composer-pop {
+  display: inline-block;
+  animation: composer-pop var(--spring-pop-dur) var(--spring-pop);
+}
+@keyframes composer-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+/* The textarea grows with its text: a hidden copy in the same grid cell sets the height. */
+.composer-note {
+  display: grid;
+}
+.composer-note::after {
+  content: attr(data-value) " ";
+  visibility: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.composer-note > textarea,
+.composer-note::after {
+  grid-area: 1 / 1 / 2 / 2;
+  min-height: 3.25rem;
+  font: inherit;
+}
+
+.composer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Holds the chips' place for the frame before they mount (three rows; five on a phone). */
+.composer-chips-space {
+  height: 124px;
+}
+@media (max-width: 639.98px) {
+  .composer-chips-space {
+    height: 212px;
+  }
+}
+.composer-chip {
+  animation: composer-chip-in var(--spring-smooth-dur) var(--spring-smooth) backwards;
+  animation-delay: calc(40ms + var(--i, 0) * 16ms);
+}
+@keyframes composer-chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+/* Phones: one scrolling line while a property is open, leaving the room to its editor. */
+@media (max-width: 639.98px) {
+  .composer-chips[data-open] {
+    flex-wrap: nowrap;
+    margin-inline: -16px;
+    padding: 4px 16px;
+    margin-block: -4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+.composer-fold {
+  overflow: hidden;
+  transition: height var(--spring-smooth-dur) var(--spring-smooth);
+}
+.composer-panel {
+  animation: composer-panel-in var(--dur-base) var(--ease-out);
+}
+@keyframes composer-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}

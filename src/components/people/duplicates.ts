@@ -1,20 +1,19 @@
 /**
- * Duplicate people: spotting likely duplicates in the index, and the wording of a merge preview
+ * Duplicate people: spotting likely duplicates in the index (and while a new name is typed), and the wording of a merge preview
  * (from mergePeople's report). Pure; unit-tested in duplicates.test.ts.
  */
 import type { MergeReport } from "@/lib/queries/people";
 import { fold } from "@/lib/text";
 
 /** "Marko  Marković" and "marković, marko" → "marko markovic": case, accents, punctuation and word order don't count. */
-export function nameKey(name: string): string {
-  return fold(name)
+export const nameKey = (name: string): string => nameWords(name).sort().join(" ");
+
+const nameWords = (name: string) =>
+  fold(name)
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
     .split(" ")
-    .filter(Boolean)
-    .sort()
-    .join(" ");
-}
+    .filter(Boolean);
 
 /** Stable id of one duplicate group (its member ids), for "Not the same person". Changes when someone joins it. */
 export const groupKey = (group: readonly { id: string }[]) =>
@@ -44,6 +43,31 @@ export function likelyDuplicates<T extends Dupe>(people: readonly T[], dismissed
     .filter(([, g]) => g.length > 1 && !dismissed.has(groupKey(g)))
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([, g]) => [...g].sort((a, b) => time(a.createdAt) - time(b.createdAt) || a.id.localeCompare(b.id)));
+}
+
+/** Folded, sorted words per display name: folding 1,500 names is too slow to repeat per keystroke. */
+const words = new Map<string, string[]>();
+
+/**
+ * The person a name being typed most likely already is: the same name in any order, or, from the
+ * second word on, every typed word is one of theirs with the last still being typed ("yam han" →
+ * Hanako Yamada). A lone first name matches nobody: too many share it.
+ */
+export function existingMatch<T extends { displayName: string }>(people: readonly T[], typed: string): T | null {
+  const terms = nameWords(typed);
+  const key = [...terms].sort().join(" ");
+  if (key.length < 3) return null;
+  let best: T | null = null;
+  for (const p of people) {
+    let w = words.get(p.displayName);
+    if (!w) words.set(p.displayName, (w = nameWords(p.displayName).sort()));
+    if (w.length === terms.length && w.join(" ") === key) return p;
+    if (terms.length < 2 || (best && best.displayName.length <= p.displayName.length)) continue;
+    const rest = [...w];
+    const whole = terms.slice(0, -1).every((t) => rest.includes(t) && rest.splice(rest.indexOf(t), 1));
+    if (whole && rest.some((x) => x.startsWith(terms.at(-1)!))) best = p;
+  }
+  return best;
 }
 
 /** What a merge moves, in the order the preview lists it. Keys are mergePeople's `moved` counters. */
