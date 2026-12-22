@@ -20,6 +20,8 @@ export function useKeyboardInset() {
       frame = requestAnimationFrame(() => {
         const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
         const open = inset > KEYBOARD_MIN;
+        // Writing to <html> restyles the whole page: only when the keyboard opens, moves or closes.
+        if (!open && !root.hasAttribute("data-keyboard")) return;
         root.style.setProperty("--kb-inset", `${open ? inset : 0}px`);
         root.toggleAttribute("data-keyboard", open);
       });
