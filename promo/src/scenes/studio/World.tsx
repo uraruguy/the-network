@@ -17,7 +17,7 @@ type TitleSpec = { at: number; out: number; kicker?: string; tick?: KickerTick; 
 const A = (text: string): Seg => ({ text, accent: true });
 const T = (text: string): Seg => ({ text });
 
-/** First frame with two follow-ups left: the kicker ticks with the Due tile. */
+/** First frame with two follow-ups left: the kicker ticks with Home's counts. */
 const DUE_DROP = (() => {
   let f = 0;
   while (dueAt(f) === 3) f++;
@@ -26,7 +26,7 @@ const DUE_DROP = (() => {
 
 /** Titles in the top band. Kickers carry information, not nav labels. */
 const TITLES: TitleSpec[] = [
-  { at: -60, out: 98, lines: [[T("Everyone you've met.")], [T("…and who "), A("introduced you.")]], size: 96, top: 30 },
+  { at: -60, out: 90, lines: [[T("Everyone you've met.")], [T("…and who "), A("introduced you.")]], size: 96, top: 30 },
   { at: 122, out: 350, kicker: "3 due today", tick: { text: "2 due today", at: DUE_DROP - 4 }, lines: [[T("Follow-ups that "), A("find you.")]] },
   { at: 362, out: 650, kicker: "1 note → 4 people", lines: [[T("Paste anything. AI "), A("files it.")]] },
   { at: 664, out: 798, kicker: "286 people · 79 cities", lines: [[T("Type a city. "), A("Get your people.")]] },

@@ -2,38 +2,17 @@ import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { EASE, SPRINGS, clamp01, progress, springAt } from "../../kit/motion";
 import { B } from "./beats";
 import { project, type Pose } from "./camera";
-
-/** An element's box in screen points, measured from the layout (transform-free). */
-export type Box = { x: number; y: number; w: number; h: number };
-export type Anchors = Record<string, Box>;
-
-/** Sums offsets up to `root`, so positions ignore every transform (camera, scroll). */
-export function measureAnchors(root: HTMLElement): Anchors {
-  const out: Anchors = {};
-  root.querySelectorAll<HTMLElement>("[data-anchor]").forEach((el) => {
-    let x = 0;
-    let y = 0;
-    let n: HTMLElement | null = el;
-    while (n && n !== root) {
-      x += n.offsetLeft;
-      y += n.offsetTop;
-      n = n.offsetParent as HTMLElement | null;
-    }
-    out[el.dataset.anchor!] = { x: x + root.offsetLeft, y: y + root.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
-  });
-  return out;
-}
+import type { Anchors } from "./measure";
 
 const CALLOUTS = [
-  { id: "followups", at: B.calloutA, out: 784, label: "Follow-ups find you", value: "Daily e-mail digest · Done or Snooze in one tap" },
-  // Held ~1.2 s; its fade-out ends by f894, before the People list slides in at f896.
-  { id: "older", at: B.calloutB, out: 878, label: "Bring your notes", value: "Years of Apple Notes, filed by AI" },
+  { id: "followUp", at: B.calloutA, out: 800, label: "Follow-ups find you", value: "Daily e-mail digest · Done or Snooze in one tap" },
+  { id: "note", at: B.calloutB, out: 878, label: "Bring your notes", value: "Years of Apple Notes, filed by AI" },
 ] as const;
 
 const BOX_Y = 1168;
 
 /**
- * Scene 3: two lower-third callouts on John's card, each with a leader line up into the section
+ * Scene 3: two lower-third callouts on Anna's page, each with a leader line up into the section
  * it explains. They say what the screen can't (the digest, the import), never repeat it.
  */
 export function Callouts({ cam, anchors, scroll }: { cam: (f: number) => Pose; anchors: Anchors; scroll: (f: number) => number }) {

@@ -1,19 +1,21 @@
-import { Globe2, MessageCircle, Settings, Share2, Sun, Users } from "lucide-react";
+import { Globe2, Share2 } from "lucide-react";
 import { AbsoluteFill } from "remotion";
 import { IPhone, PHONE_H, PHONE_W } from "../../devices/IPhone";
 import { EASE, SPRINGS, clamp01, mix, springAt, tween } from "../../kit/motion";
 import { Globe } from "../../ui/common/Globe";
 import { DigestEmail } from "../../ui/desktop/DigestEmail";
+import { FilterPill, SearchField } from "../../ui/desktop/parts";
 import { Terminal, type TermLine } from "../../ui/desktop/Terminal";
+import { HomeIndicator, TabBar } from "../../ui/phone/parts";
 import { camAt, project } from "./camera";
 import { CAM } from "./camKeys";
 import { FLIP, main } from "./timeline";
 import { BAND } from "./WindowLayer";
-import { GLOBE, PIN_NUDGE, arcsAt, globeRotate } from "./WindowContent";
+import { GLOBE, PASTE_KEY, PIN_NUDGE, arcsAt, globeRotate } from "./WindowContent";
 
 const bandMask = `linear-gradient(to bottom, transparent 0px, transparent ${BAND}px, black ${BAND + 30}px)`;
 
-/* ---------- Digest e-mail (Today) ---------- */
+/* ---------- Digest e-mail (Home) ---------- */
 
 /** Card-space position of Hanako's Done button (under the 44 px label row). */
 const DONE = { x: 97, y: 44 + 288 };
@@ -64,7 +66,7 @@ export function EmailOverlay({ frame }: { frame: number }) {
   );
 }
 
-/* ---------- ⌘V keycap (Import trigger) ---------- */
+/* ---------- ⌘V keycap (pastes the note into the sheet) ---------- */
 
 function Key({ k }: { k: string }) {
   return (
@@ -75,13 +77,13 @@ function Key({ k }: { k: string }) {
 }
 
 export function PasteKeys({ frame }: { frame: number }) {
-  if (frame < 338 || frame > 370) return null;
-  // Opaque, in/out by scale only, over the empty margin left of the Due list.
-  const a = Math.max(0, springAt(frame, 338, SPRINGS.pop) - tween(frame, [360, 370], [0, 1], EASE.in));
-  const press = Math.max(0, 1 - Math.abs(frame - 354) / 5);
+  if (frame < 370 || frame > 404) return null;
+  // Opaque, in/out by scale only, beside the sheet.
+  const a = Math.max(0, springAt(frame, 370, SPRINGS.pop) - tween(frame, [394, 403], [0, 1], EASE.in));
+  const press = Math.max(0, 1 - Math.abs(frame - PASTE_KEY) / 5);
   if (a <= 0.01) return null;
   return (
-    <div style={{ position: "absolute", left: 209, top: 620, transform: `translate(-50%, -50%) scale(${0.85 * a})`, display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: "22px 24px 18px", borderRadius: 40, background: "#ffffff", boxShadow: "0 0 0 1px rgba(10,40,50,0.08), 0 30px 70px -20px rgba(0,30,40,0.5)" }}>
+    <div style={{ position: "absolute", left: 330, top: 640, transform: `translate(-50%, -50%) scale(${0.85 * a})`, display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: "22px 24px 18px", borderRadius: 40, background: "#ffffff", boxShadow: "0 0 0 1px rgba(10,40,50,0.08), 0 30px 70px -20px rgba(0,30,40,0.5)" }}>
       <span style={{ display: "flex", gap: 16 }}>
         {["⌘", "V"].map((k) => (
           <span key={k} style={{ transform: `translateY(${press * 5}px)` }}>
@@ -138,10 +140,9 @@ export function BigGlobe({ frame }: { frame: number }) {
 const PHONE_NUDGE: Record<string, [number, number]> = { ...PIN_NUDGE, Toronto: [6, -18], "New York City": [-4, 9] };
 
 function PhoneGlobe({ frame }: { frame: number }) {
-  const tabs = [Sun, Users, Globe2, MessageCircle, Settings];
   return (
     <div className="absolute inset-0">
-      <Globe width={PHONE_W} height={PHONE_H} radius={186} center={[PHONE_W / 2, 470]} rotate={globeRotate(frame)} theme="dark" home="Lisbon" focus="Lisbon" uiScale={0.85} arcs={arcsAt(frame)} clusterAngle={0.115} nudge={PHONE_NUDGE} />
+      <Globe width={PHONE_W} height={PHONE_H} radius={190} center={[PHONE_W / 2, 510]} rotate={globeRotate(frame)} theme="dark" home="Lisbon" focus="Lisbon" uiScale={0.85} arcs={arcsAt(frame)} clusterAngle={0.115} nudge={PHONE_NUDGE} />
       <div className="absolute inset-x-0 top-0 px-3" style={{ paddingTop: 60 }}>
         <div className="flex items-start justify-between gap-2">
           <div className="glass-map specular rounded-lg px-4 py-2">
@@ -150,30 +151,26 @@ function PhoneGlobe({ frame }: { frame: number }) {
           </div>
           <div className="glass-map specular rounded-full p-1">
             <span className="flex h-9 items-center rounded-full bg-fill-2 p-0.5">
-              <span className="grid h-full w-10 place-items-center rounded-full bg-segment-thumb text-fg [&_svg]:size-4">
-                <Globe2 />
+              <span className="grid h-full w-11 place-items-center rounded-full bg-segment-thumb text-fg">
+                <Globe2 size={16} />
               </span>
-              <span className="grid h-full w-10 place-items-center text-fg-2 [&_svg]:size-4">
-                <Share2 />
+              <span className="grid h-full w-11 place-items-center text-fg-2">
+                <Share2 size={16} />
               </span>
             </span>
           </div>
         </div>
-      </div>
-      <div className="absolute inset-x-0 bottom-0 px-4" style={{ paddingBottom: 18 }}>
-        <div className="glass-thick specular relative mx-auto flex h-[62px] items-stretch rounded-full p-1">
-          <span className="absolute top-1 bottom-1 left-1 rounded-full bg-accent-soft" style={{ width: "calc((100% - 8px) / 5)", transform: "translateX(200%)" }} />
-          {tabs.map((Icon, i) => {
-            const label = ["Today", "People", "Globe", "Chat", "Settings"][i]!;
-            return (
-              <span key={label} className="relative z-[1] flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full" style={{ color: i === 2 ? "var(--accent-text)" : "var(--fg-3)" }}>
-                <Icon size={22} strokeWidth={i === 2 ? 2.3 : 1.9} />
-                <span className="text-caption2 font-medium">{label}</span>
-              </span>
-            );
-          })}
+        <div className="glass-map mt-2 flex flex-col gap-2 overflow-hidden rounded-lg p-2">
+          <SearchField placeholder="Search people" size="md" />
+          <div className="flex gap-1.5">
+            {["Category", "Warmth", "Activities", "Tags"].map((f) => (
+              <FilterPill key={f} label={f} />
+            ))}
+          </div>
         </div>
       </div>
+      <TabBar active={2} />
+      <HomeIndicator dark />
     </div>
   );
 }

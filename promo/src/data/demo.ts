@@ -10,7 +10,6 @@ export const TODAY_LABEL = "Friday 30 October";
 export const STATS = { people: 285, cities: 79, due: 3 };
 
 export type Warmth = "inner" | "active" | "dormant" | "archive";
-export const WARMTH_LABEL: Record<Warmth, string> = { inner: "Close", active: "Active", dormant: "Dormant", archive: "Archive" };
 export const WARMTH_VAR: Record<Warmth, string> = {
   inner: "var(--warm-inner)",
   active: "var(--warm-active)",
@@ -74,38 +73,6 @@ export const THIS_WEEK: FollowUp[] = [
   { name: "Ola Nordmann", text: "Congratulate on the new role", when: "Sun, 1 Nov" },
 ];
 export const RECONNECT = ["Anna Kowalska", "Juan Pérez", "Hong Gil-dong", "Matti Meikäläinen"];
-
-export type NoteKind = "note" | "meeting" | "call" | "message";
-export type Note = { kind: NoteKind; title: string; body?: string; time: string; day: string };
-
-/** Hanako Yamada's card (docs/screenshots/person.jpg), with richer notes behind it. */
-export const HANAKO_CARD = {
-  ...HANAKO,
-  categories: [
-    { name: "Design", color: "var(--palette-violet)" },
-    { name: "Clients", color: "var(--palette-teal)" },
-  ],
-  tags: ["design community", "conference speakers"],
-  activities: ["☕", "🎨", "✈️"],
-  metAt: "Design conference, Tokyo",
-  introducedBy: "Max Mustermann",
-  notes: [
-    { kind: "call", title: "Call: she's in Berlin 12–15 May for a client workshop", time: "13:15", day: "Today" },
-    { kind: "meeting", title: "Coffee at Fuglen after the design conference", body: "Wants to move Studio Mono to a 4-day week. Loves the Lisbon studio idea.", time: "09:40", day: "Today" },
-    { kind: "message", title: "Sent the type specimen she asked for", time: "Tue", day: "This week" },
-  ] satisfies Note[],
-};
-
-/** What the quick capture box turns into (Capture.tsx → AI filing). */
-export const CAPTURE = {
-  text: "Coffee with John Doe. He's moving to Lisbon in March and wants an intro to Marie. Padel rematch in 2 weeks!",
-  filed: [
-    { icon: "note", label: "Note", target: "John Doe" },
-    { icon: "city", label: "Moving to", target: "Lisbon" },
-    { icon: "bell", label: "Follow-up", target: "in 2 weeks" },
-    { icon: "link", label: "Intro", target: "Marie Dupont" },
-  ],
-};
 
 /** The assistant's showcase question and its tool-backed answer. */
 export const ASK = {

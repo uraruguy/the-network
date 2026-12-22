@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { ArrowUp, ChevronDown, Search, Sparkles, Zap } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 
 export const cn = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(" ");
 
@@ -10,57 +10,25 @@ export const cn = (...xs: (string | false | null | undefined)[]) => xs.filter(Bo
 
 const BUTTON_VARIANT = {
   primary: "bg-accent-fill text-accent-fg specular elevation-e1",
-  glass: "glass specular text-fg",
-  surface: "surface text-fg",
   soft: "bg-accent-soft text-accent-text",
-  plain: "text-accent-text",
   ghost: "text-fg-2 font-medium",
-} as const;
-const BUTTON_SIZE = {
-  sm: "h-8 px-3.5 text-footnote font-semibold rounded-full",
-  md: "h-11 px-5 text-subhead rounded-full",
-  lg: "h-[50px] px-6 text-headline rounded-full",
-  icon: "h-11 w-11 rounded-full",
 } as const;
 
 export function Button({
-  variant = "glass",
-  size = "md",
+  variant,
   className,
   style,
   children,
 }: {
-  variant?: keyof typeof BUTTON_VARIANT;
-  size?: keyof typeof BUTTON_SIZE;
+  variant: keyof typeof BUTTON_VARIANT;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
 }) {
   return (
     <span
-      className={cn("relative inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap select-none", BUTTON_VARIANT[variant], BUTTON_SIZE[size], className)}
+      className={cn("relative inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-subhead font-semibold whitespace-nowrap", BUTTON_VARIANT[variant], className)}
       style={style}
-    >
-      {children}
-    </span>
-  );
-}
-
-/** glass/Chip.tsx */
-export function Chip({ color, active, size = "md", className, style, children }: { color?: string; active?: boolean; size?: "sm" | "md"; className?: string; style?: CSSProperties; children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full font-medium whitespace-nowrap",
-        size === "sm" ? "h-6 px-2.5 text-caption" : "h-8 px-3 text-footnote",
-        !color && (active ? "bg-accent-fill text-accent-fg" : "bg-fill-2 text-fg-2"),
-        className,
-      )}
-      style={
-        color
-          ? { background: active ? color : `color-mix(in oklab, ${color} 16%, transparent)`, color: active ? "white" : `color-mix(in oklab, ${color} 62%, var(--fg))`, ...style }
-          : style
-      }
     >
       {children}
     </span>
@@ -88,133 +56,92 @@ export function ToggleChip({ pressed, size = "md", icon, color, children, style 
   );
 }
 
-/** filters/FilterPill.tsx */
-export function FilterPill({ icon, label, active, chevron = true }: { icon?: ReactNode; label: string; active?: boolean; chevron?: boolean }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-footnote font-medium whitespace-nowrap [&_svg]:size-3.5 [&_svg]:shrink-0",
-        active ? "bg-accent-fill text-accent-fg" : "bg-fill-2 text-fg-2",
-      )}
-    >
-      {icon}
-      <span>{label}</span>
-      {chevron && <ChevronDown strokeWidth={2.6} className="-mr-0.5 opacity-70" />}
-    </span>
-  );
-}
-
-/** ui/SearchField.tsx (size lg, not glass) with a live caret. */
-export function SearchField({ value, placeholder, focused, caret, glass, size = "lg" }: { value: string; placeholder: string; focused?: boolean; caret?: boolean; glass?: boolean; size?: "md" | "lg" }) {
-  return (
-    <div
-      className={cn("relative flex w-full items-center", size === "lg" ? "h-11" : "h-9", glass ? "glass rounded-full" : "rounded-sm bg-fill-2")}
-      style={focused ? { boxShadow: "0 0 0 3px var(--focus-ring)" } : undefined}
-    >
-      <Search size={17} strokeWidth={2.2} className="pointer-events-none absolute left-3 text-fg-3" />
-      <div className="flex h-full w-full min-w-0 items-center pr-9 pl-[38px] text-body">
-        {value ? <span className="text-fg">{value}</span> : <span className="text-fg-3">{placeholder}</span>}
-        {caret && <Caret />}
-      </div>
-    </div>
-  );
-}
-
 /** A text caret that blinks on a 1 s cycle (pass the frame to keep it deterministic). */
 export function Caret({ on = true, className }: { on?: boolean; className?: string }) {
   return <span className={cn("ml-px inline-block h-[1.15em] w-[2px] translate-y-[1px] rounded-full bg-accent align-middle", className)} style={{ opacity: on ? 1 : 0 }} />;
 }
 
-/** ui/InsetGroup.tsx */
-export function InsetGroup({ header, headerAction, footer, children, className }: { header?: string; headerAction?: ReactNode; footer?: string; children: ReactNode; className?: string }) {
+/** ui/Kbd.tsx */
+export function Kbd({ children }: { children: ReactNode }) {
+  return <kbd className="inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-xs border-[0.5px] border-hairline-strong bg-fill-1 px-1 font-sans text-caption2 font-semibold text-fg-3">{children}</kbd>;
+}
+
+/** The round clear button inside search fields. */
+export function ClearButton({ size = 20 }: { size?: number }) {
   return (
-    <section className={cn("space-y-1.5", className)}>
-      {(header || headerAction) && (
-        <div className="flex items-end justify-between gap-3 px-4">
-          {header && <h3 className="text-footnote font-medium tracking-[0.02em] text-fg-3 uppercase">{header}</h3>}
-          {headerAction && <div className="text-footnote">{headerAction}</div>}
-        </div>
-      )}
-      <div className="surface overflow-hidden rounded-lg">{children}</div>
-      {footer && <p className="px-4 text-footnote text-fg-3">{footer}</p>}
-    </section>
+    <span className="grid shrink-0 place-items-center rounded-full bg-fill-3 text-fg-2" style={{ width: size, height: size }}>
+      <X size={size * 0.58} strokeWidth={2.8} />
+    </span>
   );
 }
 
-/** ui/ListRow.tsx */
-export function ListRow({ label, description, icon, leading, value, chevron, last }: { label: ReactNode; description?: ReactNode; icon?: ReactNode; leading?: ReactNode; value?: ReactNode; chevron?: boolean; last?: boolean }) {
+/** filters/FilterPill.tsx */
+export function FilterPill({ label }: { label: string }) {
+  return (
+    <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-fill-1 pr-2.5 pl-3 text-footnote font-medium whitespace-nowrap text-fg-2">
+      {label}
+      <ChevronDown size={14} strokeWidth={2.4} className="opacity-60" />
+    </span>
+  );
+}
+
+/** ui/SearchField.tsx: `lg` is the People page's white field, `md` the one on the map card. */
+export function SearchField({ value = "", placeholder, focused, caret, size = "lg" }: { value?: string; placeholder: string; focused?: boolean; caret?: boolean; size?: "md" | "lg" }) {
   return (
     <div
-      className={cn(
-        "relative flex min-h-11 items-center gap-3 px-4",
-        !last && "after:absolute after:right-0 after:bottom-0 after:left-4 after:h-[0.5px] after:bg-separator",
-      )}
+      className={cn("relative flex w-full items-center gap-2.5 text-body", size === "lg" ? "surface h-12 rounded-md pr-3.5 pl-4" : "h-9 rounded-sm bg-fill-2 px-3")}
+      style={focused ? { borderColor: "var(--accent)", boxShadow: "0 0 0 3px var(--accent-soft)" } : undefined}
     >
-      {leading}
-      {icon && <span className="grid size-[30px] shrink-0 place-items-center text-accent-text [&_svg]:size-5">{icon}</span>}
-      <span className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-2.5">
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-body text-fg">{label}</span>
-          {description && <span className="mt-0.5 block truncate text-footnote text-fg-3">{description}</span>}
-        </span>
-        {value && <span className="max-w-[50%] shrink-0 truncate text-body text-fg-3">{value}</span>}
-        {chevron && (
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="-mr-1 shrink-0 text-fg-4">
-            <path d="m9 18 6-6-6-6" />
-          </svg>
-        )}
-      </span>
-    </div>
-  );
-}
-
-/** composer/Composer.tsx: glass message field + round send button (+ optional accessory). */
-export function Composer({
-  value,
-  placeholder,
-  leading,
-  caret,
-  canSend,
-  accessory,
-  pressed,
-}: {
-  value: string;
-  placeholder: string;
-  leading?: ReactNode;
-  caret?: boolean;
-  canSend?: boolean;
-  accessory?: ReactNode;
-  pressed?: number;
-}) {
-  return (
-    <div className={cn("glass-thick specular flex items-end gap-2 rounded-xl p-1.5", leading ? "pl-3.5" : "pl-4")}>
-      {leading && <span className="grid h-9 shrink-0 place-items-center text-accent-text">{leading}</span>}
-      <div className="min-h-9 flex-1 self-center py-[7px] text-body">
-        {value ? <span className="text-fg">{value}</span> : <span className="text-fg-4">{placeholder}</span>}
+      <Search size={17} strokeWidth={2.2} className="shrink-0 text-fg-3" />
+      <span className={cn("min-w-0 flex-1 truncate", value ? "text-fg" : "text-fg-3")}>
+        {value || placeholder}
         {caret && <Caret />}
-      </div>
-      {accessory}
-      <span
-        className={cn("grid size-9 shrink-0 place-items-center rounded-full", canSend ? "bg-accent-fill text-accent-fg specular" : "bg-fill-2 text-fg-4")}
-        style={{ transform: `scale(${1 - 0.1 * (pressed ?? 0)})` }}
-      >
-        <ArrowUp size={19} strokeWidth={2.6} />
       </span>
+      {value && <ClearButton />}
     </div>
   );
 }
 
-/** SegmentedControl (sm) as the chat composer's model picker uses it. */
-export function ModelPicker() {
+/** ui/SegmentedControl.tsx, first segment selected. */
+export function Segmented({ options, size = "md" }: { options: { label: string; icon?: ReactNode }[]; size?: "sm" | "md" }) {
   return (
-    <span className="mb-0.5 inline-flex h-8 items-center rounded-full bg-fill-2 p-0.5 text-caption font-medium">
-      <span className="inline-flex h-full items-center gap-1 rounded-full bg-segment-thumb px-2.5 text-fg shadow-e1 [&_svg]:size-3.5">
-        <Sparkles /> Smart
-      </span>
-      <span className="inline-flex h-full items-center gap-1 px-2.5 text-fg-2 [&_svg]:size-3.5">
-        <Zap /> Fast
-      </span>
+    <span className={cn("inline-flex items-center rounded-full bg-fill-2 p-0.5 font-medium", size === "sm" ? "h-8 text-footnote" : "h-9 text-subhead")}>
+      {options.map((o, i) => (
+        <span key={o.label} className={cn("inline-flex h-full items-center gap-1.5 rounded-full px-3 [&_svg]:size-[15px]", i === 0 ? "bg-segment-thumb text-fg shadow-e1" : "text-fg-2")}>
+          {o.icon}
+          {o.label}
+        </span>
+      ))}
     </span>
+  );
+}
+
+/** ui/IconTile.tsx */
+export function IconTile({ color, size = 30, className, children }: { color: string; size?: number; className?: string; children: ReactNode }) {
+  return (
+    <span
+      className={cn("grid shrink-0 place-items-center [&_svg]:size-[58%]", className ?? "rounded-xs")}
+      style={{ width: size, height: size, background: `color-mix(in oklab, ${color} 20%, transparent)`, color: `color-mix(in oklab, ${color} 62%, var(--fg))` }}
+    >
+      {children}
+    </span>
+  );
+}
+
+const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Accent-insensitive "contains", as the app's search matches. */
+export const contains = (text: string, q: string) => norm(text).includes(norm(q));
+
+/** Search hits inside a label (Highlight in the app). */
+export function Highlight({ text, q }: { text: string; q: string }) {
+  const i = q ? norm(text).indexOf(norm(q)) : -1;
+  if (i < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, i)}
+      <span className="font-semibold text-accent-text">{text.slice(i, i + q.length)}</span>
+      {text.slice(i + q.length)}
+    </>
   );
 }
 

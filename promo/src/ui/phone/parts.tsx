@@ -1,13 +1,14 @@
 import type { CSSProperties, ReactNode } from "react";
-import { Check, Globe2, MessageCircle, Settings, Sun, Undo2, Users, type LucideIcon } from "lucide-react";
+import { Check, Globe2, House, MessageCircle, Plus, Undo2, Users, type LucideIcon } from "lucide-react";
 import { PHONE_H, PHONE_W } from "../../devices/IPhone";
 import { clamp01, mix } from "../../kit/motion";
 
 /** iPhone Pro safe areas, as the app sees them (env(safe-area-inset-*)). */
 export const SAT = 56;
 export const SAB = 34;
-/** Height of the floating tab bar incl. its safe-area padding (--chrome-bottom). */
-export const CHROME_BOTTOM = 64 + SAB;
+/** Space the page leaves for the floating tab bar (--page-pb) and its top edge from the bottom. */
+export const PAGE_PB = 84 + SAB;
+const CHROME_BOTTOM = 62 + SAB;
 
 /** Root of a phone screen: the app's CSS variables for a 402×874 pt viewport. */
 export function Screen({ children, style }: { children: ReactNode; style?: CSSProperties }) {
@@ -20,11 +21,6 @@ export function Screen({ children, style }: { children: ReactNode; style?: CSSPr
           width: PHONE_W,
           height: PHONE_H,
           overflow: "hidden",
-          "--sat": `${SAT}px`,
-          "--sab": `${SAB}px`,
-          "--page-px": "16px",
-          "--page-pt": `${12 + SAT}px`,
-          "--chrome-bottom": `${CHROME_BOTTOM}px`,
           // Backdrop blur can't render under the camera's filter/mask, so glass gets a near-opaque fill.
           "--surface-3": "oklch(0.99 0.003 200 / 0.94)",
           "--surface-4": "oklch(0.99 0.003 200 / 0.96)",
@@ -37,68 +33,39 @@ export function Screen({ children, style }: { children: ReactNode; style?: CSSPr
   );
 }
 
-/** The app's ambient wash (.app-bg), sized for the phone viewport instead of vmax of the video. */
+/** The app's canvas (.app-bg), sized for the phone viewport instead of vmax of the video. */
 export function AppBg() {
-  const vmax = PHONE_H;
-  return (
-    <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: "var(--bg)", pointerEvents: "none" }}>
-      <div
-        style={{
-          position: "absolute",
-          width: 0.8 * vmax,
-          height: 0.8 * vmax,
-          left: -0.28 * vmax,
-          top: -0.36 * vmax,
-          borderRadius: 9999,
-          background: "radial-gradient(closest-side, var(--accent-200), transparent)",
-          opacity: 0.35,
-        }}
-      />
-      <div
-        style={{
-          position: "absolute",
-          width: 0.6 * vmax,
-          height: 0.6 * vmax,
-          right: -0.24 * vmax,
-          bottom: -0.3 * vmax,
-          borderRadius: 9999,
-          background: "radial-gradient(closest-side, var(--accent-100), transparent)",
-          opacity: 0.3,
-        }}
-      />
-    </div>
-  );
+  return <div className="absolute inset-0" style={{ background: `radial-gradient(${0.7 * PHONE_H}px 320px at 50% -80px, var(--glow), transparent) no-repeat, var(--bg)` }} />;
 }
 
-const NAV: { label: string; icon: LucideIcon }[] = [
-  { label: "Today", icon: Sun },
+const TABS: { label: string; icon: LucideIcon }[] = [
+  { label: "Home", icon: House },
   { label: "People", icon: Users },
   { label: "Globe", icon: Globe2 },
   { label: "Chat", icon: MessageCircle },
-  { label: "Settings", icon: Settings },
 ];
 
 /**
- * The floating glass tab bar (AppShell TabBar + shell.css .tab-pill). `active` may be fractional
- * while the pill slides between tabs; the highlighted label follows the nearest tab.
+ * The floating tab bar and its add button (AppShell TabBar + shell.css .tab-pill). `active` may be
+ * fractional while the pill slides; the highlighted label follows the nearest tab. `press` 0→1
+ * dips the add button.
  */
-export function TabBar({ active, y = 0 }: { active: number; y?: number }) {
+export function TabBar({ active, y = 0, press = 0 }: { active: number; y?: number; press?: number }) {
   const on = Math.round(active);
   return (
-    <nav className="absolute inset-x-0 bottom-0 z-30 px-4" style={{ paddingBottom: SAB, transform: `translateY(${y}px)` }}>
-      <div className="glass-thick specular relative mx-auto flex h-[62px] max-w-[440px] items-stretch rounded-full p-1">
-        <span
-          aria-hidden
-          className="absolute top-1 bottom-1 left-1 rounded-full bg-accent-soft"
-          style={{ width: "calc((100% - 8px) / 5)", transform: `translateX(${active * 100}%)` }}
-        />
-        {NAV.map((item, i) => (
-          <span key={item.label} className={`relative z-[1] flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full ${i === on ? "text-accent-text" : "text-fg-3"}`}>
-            <item.icon size={22} strokeWidth={i === on ? 2.3 : 1.9} aria-hidden />
+    <nav className="absolute inset-x-0 bottom-0 z-30 flex gap-2.5 px-4" style={{ paddingBottom: SAB, transform: `translateY(${y}px)` }}>
+      <div className="glass-thick specular relative flex h-[62px] flex-1 items-stretch rounded-full p-1">
+        <span className="absolute top-1 bottom-1 left-1 rounded-full bg-accent-soft" style={{ width: "calc((100% - 8px) / 4)", transform: `translateX(${active * 100}%)` }} />
+        {TABS.map((item, i) => (
+          <span key={item.label} className={`relative z-[1] flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full ${i === on ? "text-accent-text" : "text-fg-2"}`}>
+            <item.icon size={22} strokeWidth={i === on ? 2.3 : 1.9} />
             <span className="text-caption2 font-medium">{item.label}</span>
           </span>
         ))}
       </div>
+      <span className="specular elevation-e3 grid size-[62px] shrink-0 place-items-center rounded-full bg-accent-fill text-accent-fg" style={{ transform: `scale(${1 - 0.08 * press})` }}>
+        <Plus size={26} strokeWidth={2.4} />
+      </span>
     </nav>
   );
 }
@@ -152,39 +119,12 @@ export function CheckCircle({ t, size = 24 }: { t: number; size?: number }) {
   );
 }
 
-/** Display chip (glass/Chip.tsx). */
-export function Chip({ children, color, size = "md", className = "" }: { children: ReactNode; color?: string; size?: "sm" | "md"; className?: string }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full font-medium whitespace-nowrap ${size === "sm" ? "h-6 px-2.5 text-caption" : "h-8 px-3 text-footnote"} ${color ? "" : "bg-fill-2 text-fg-2"} ${className}`}
-      style={color ? { background: `color-mix(in oklab, ${color} 16%, transparent)`, color: `color-mix(in oklab, ${color} 62%, var(--fg))` } : undefined}
-    >
-      {children}
-    </span>
-  );
-}
-
-/** Grouped list with an uppercase header (ui/InsetGroup.tsx). */
-export function InsetGroup({ header, action, children }: { header?: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="space-y-1.5">
-      {(header || action) && (
-        <div className="flex items-end justify-between gap-3 px-4">
-          {header && <h3 className="text-footnote font-medium tracking-[0.02em] text-fg-3 uppercase">{header}</h3>}
-          {action && <div className="text-footnote">{action}</div>}
-        </div>
-      )}
-      <div className="surface overflow-hidden rounded-lg">{children}</div>
-    </section>
-  );
-}
-
 /** The undo toast (ui/Toast.tsx) at the toast viewport above the tab bar. `t` 0→1 enters. */
 export function UndoToast({ t, title, who, description }: { t: number; title: string; who: string; description?: string }) {
   return (
     <div
       className="absolute inset-x-0 z-40 mx-auto"
-      style={{ bottom: CHROME_BOTTOM + 4, width: PHONE_W - 24, opacity: clamp01(t * 1.6), transform: `translateY(${(1 - t) * 26}px) scale(${0.94 + 0.06 * t})` }}
+      style={{ bottom: CHROME_BOTTOM + 12, width: PHONE_W - 24, opacity: clamp01(t * 1.6), transform: `translateY(${(1 - t) * 26}px) scale(${0.94 + 0.06 * t})` }}
     >
       <div className="specular rounded-xl text-fg" style={{ background: "oklch(0.995 0.002 200 / 0.97)", border: "0.5px solid var(--hairline)", boxShadow: "inset 0 1px 0 var(--highlight), var(--shadow-e3)" }}>
         <div className="flex min-h-[52px] items-center gap-3 py-2 pr-2 pl-4">
@@ -255,8 +195,4 @@ export function Caret({ frame, visible = true, height = 22 }: { frame: number; v
   if (!visible) return null;
   const on = Math.floor(frame / 16) % 2 === 0;
   return <span style={{ display: "inline-block", width: 2, height, marginLeft: 1, marginBottom: -4, borderRadius: 1, background: "var(--accent)", opacity: on ? 1 : 0 }} />;
-}
-
-export function Flag({ children }: { children: ReactNode }) {
-  return <span aria-hidden>{children}</span>;
 }

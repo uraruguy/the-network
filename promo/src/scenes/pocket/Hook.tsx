@@ -14,7 +14,7 @@ const F = 470;
 const MEMORIES = [
   { name: "Janez Novak", note: "Met at Web Summit", x: 250, y: 560 },
   { name: "Marie Dupont", note: "Lives in Lisbon", x: 800, y: 700 },
-  { name: "Anna Kowalska", note: "Owes you an intro", x: 300, y: 880 },
+  { name: "Juan Pérez", note: "Owes you an intro", x: 300, y: 880 },
   { name: "John Doe", note: "Padel on Sundays", x: 770, y: 1060 },
   { name: "Hanako Yamada", note: "Introduced by Max", x: 790, y: 505 },
 ];

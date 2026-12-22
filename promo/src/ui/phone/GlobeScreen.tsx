@@ -1,13 +1,15 @@
-import { ChevronDown, Globe2, Home, Info, MapPinOff, Minus, Plus, Search, Share2 } from "lucide-react";
+import { ChevronDown, Globe2, House, Info, Minus, Plus, Route, Search, Share2, type LucideIcon } from "lucide-react";
+import { Fragment } from "react";
 import { STATS } from "../../data/demo";
 import { Globe, type GlobeArc } from "../common/Globe";
-import { HomeIndicator, SAT, Screen, TabBar } from "./parts";
+import { PAGE_PB, SAT, Screen } from "./parts";
 import { PHONE_W } from "../../devices/IPhone";
 
 /** Where the in-phone globe sits (screen pt), so a scene can lift it out of the phone exactly. */
 export const PHONE_GLOBE = { cx: PHONE_W / 2, cy: 512, r: 218 };
 
-export type GlobeScreenProps = {
+type GlobeScreenProps = {
+  people?: number;
   rotate: [number, number];
   reveal?: number;
   /** Hide the in-phone globe (a canvas-level globe has taken its place). */
@@ -16,7 +18,6 @@ export type GlobeScreenProps = {
   globeOpacity?: number;
   /** 0→1: the map chrome fades away (the globe is about to break out). */
   chromeOut?: number;
-  tab?: number;
   /** Shared with the canvas globe so both cluster identically (arc destinations seed clusters). */
   arcs?: GlobeArc[];
   clusterAngle?: number;
@@ -24,8 +25,8 @@ export type GlobeScreenProps = {
   hideLabels?: string[];
 };
 
-/** The Globe tab on a phone (GlobeView: MapHeader, ViewSwitch, map FilterBar, controls), faithful to docs/screenshots/globe.jpg. */
-export function GlobeScreen({ rotate, reveal = 1, globeHidden = false, globeOpacity = 1, chromeOut = 0, tab = 2, arcs, clusterAngle, raise, hideLabels }: GlobeScreenProps) {
+/** The Globe tab on a phone (GlobeView: MapHeader, ViewSwitch, map FilterBar, controls). */
+export function GlobeScreen({ people = STATS.people, rotate, reveal = 1, globeHidden = false, globeOpacity = 1, chromeOut = 0, arcs, clusterAngle, raise, hideLabels }: GlobeScreenProps) {
   const c = 1 - chromeOut;
   return (
     <Screen style={{ background: "var(--bg)" }}>
@@ -38,7 +39,7 @@ export function GlobeScreen({ rotate, reveal = 1, globeHidden = false, globeOpac
           <div className="glass-map specular min-w-0 rounded-lg px-4 py-2">
             <h1 className="text-title3 leading-tight text-fg">Globe</h1>
             <p className="truncate text-footnote text-fg-2 tabular-nums">
-              {STATS.people} people · {STATS.cities} cities
+              {people} people · {STATS.cities} cities
             </p>
           </div>
           <div className="glass-map specular flex rounded-full p-1">
@@ -50,7 +51,7 @@ export function GlobeScreen({ rotate, reveal = 1, globeHidden = false, globeOpac
             </span>
           </div>
         </div>
-        <div className="mt-2 flex flex-col items-start gap-2">
+        <div className="mt-2">
           <div className="glass-map flex w-full min-w-0 flex-col gap-2 rounded-lg p-2">
             <div className="relative flex h-9 w-full items-center rounded-sm bg-fill-2">
               <Search size={17} strokeWidth={2.2} className="absolute left-3 text-fg-3" />
@@ -65,36 +66,30 @@ export function GlobeScreen({ rotate, reveal = 1, globeHidden = false, globeOpac
               ))}
             </div>
           </div>
-          <span className="glass-map inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-footnote font-medium text-fg-2">
-            <MapPinOff size={14} strokeWidth={2.2} /> 11 people without a city
-          </span>
         </div>
       </div>
-      <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ bottom: 98 + 36, opacity: c }}>
-        <div className="glass-map specular flex flex-col rounded-full">
-          <span className="grid h-11 w-11 place-items-center text-fg-2">
-            <Plus size={20} />
-          </span>
-          <span className="mx-2.5 h-[0.5px] bg-separator" />
-          <span className="grid h-11 w-11 place-items-center text-fg-2">
-            <Minus size={20} />
-          </span>
-        </div>
-        <div className="glass-map specular flex flex-col rounded-full">
-          <span className="grid h-11 w-11 place-items-center text-fg-3">
-            <Home size={19} />
-          </span>
-          <span className="mx-2.5 h-[0.5px] bg-separator" />
-          <span className="grid h-11 w-11 place-items-center text-fg-2">
-            <Globe2 size={19} />
-          </span>
-        </div>
+      <div className="absolute right-3 z-10 flex flex-col gap-2.5" style={{ bottom: PAGE_PB + 6, opacity: c }}>
+        <Capsule icons={[Plus, Minus]} />
+        <Capsule icons={[House, Globe2, Route]} />
       </div>
-      <div className="absolute left-2 z-10 inline-flex items-center gap-1.5 rounded-full px-1.5 text-caption2 text-fg-3" style={{ bottom: 98 + 6, opacity: c * 0.9 }}>
-        <Info size={13} /> OpenFreeMap © OpenMapTiles Data from OpenStreetMap
+      <div className="glass-map absolute left-3 z-10 inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-caption2 text-fg-3" style={{ bottom: PAGE_PB + 6, opacity: c }}>
+        <Info size={13} /> OpenFreeMap © OpenMapTiles
       </div>
-      {tab >= 0 && <TabBar active={tab} />}
-      {tab >= 0 && <HomeIndicator />}
     </Screen>
+  );
+}
+
+function Capsule({ icons }: { icons: LucideIcon[] }) {
+  return (
+    <div className="glass-map specular flex flex-col items-center rounded-full p-0.5">
+      {icons.map((Icon, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span className="h-[0.5px] w-6 bg-separator" />}
+          <span className="grid size-11 place-items-center text-fg-2">
+            <Icon size={20} />
+          </span>
+        </Fragment>
+      ))}
+    </div>
   );
 }

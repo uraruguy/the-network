@@ -1,12 +1,21 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { continueRender, delayRender } from "remotion";
-import { Bell, ClipboardPaste, MapPin, Sparkles, UserPlus } from "lucide-react";
+import { Check, ClipboardPaste, MapPin, Sparkles, UserPlus } from "lucide-react";
 import { Avatar } from "../../kit/Avatar";
-import { Button, CATEGORY, Spinner, ToggleChip } from "./parts";
+import { mix } from "../../kit/motion";
+import { COUNT_AT } from "./Home";
+import { SIDEBAR_W } from "./Shell";
+import { Button, CATEGORY, Caret, Spinner, Switch, ToggleChip } from "./parts";
 
 /** The pasted note, as runs; `hl` runs are what the AI picks out (`p` = index of the person). */
-export type Run = { t: string; hl?: "person" | "place" | "date"; p?: number };
-export const NOTE: Run[][] = [
+type Run = { t: string; hl?: keyof typeof HL_COLOR; p?: number };
+const HL_COLOR = {
+  person: "color-mix(in oklab, var(--accent) 26%, transparent)",
+  place: "color-mix(in oklab, var(--palette-sky) 30%, transparent)",
+  date: "color-mix(in oklab, var(--palette-amber) 38%, transparent)",
+} as const;
+const HL_TEXT = { person: "var(--accent-strong)", place: "color-mix(in oklab, var(--palette-sky) 70%, var(--fg))", date: "color-mix(in oklab, var(--palette-amber) 55%, var(--fg))" } as const;
+const NOTE: Run[][] = [
   [{ t: "Web Summit " }, { t: "Lisbon", hl: "place" }, { t: ", day 2 ☕" }],
   [{ t: "Met " }, { t: "Anna Kowalska", hl: "person", p: 0 }, { t: ", product designer at Figma." }],
   [{ t: "Climbs on Thursdays." }],
@@ -16,45 +25,47 @@ export const NOTE: Run[][] = [
 ];
 export const HL_COUNT = NOTE.flat().filter((r) => r.hl).length;
 
-const HL_COLOR = {
-  person: "color-mix(in oklab, var(--accent) 26%, transparent)",
-  place: "color-mix(in oklab, var(--palette-sky) 30%, transparent)",
-  date: "color-mix(in oklab, var(--palette-amber) 38%, transparent)",
-} as const;
-const HL_TEXT = { person: "var(--accent-strong)", place: "color-mix(in oklab, var(--palette-sky) 70%, var(--fg))", date: "color-mix(in oklab, var(--palette-amber) 55%, var(--fg))" } as const;
-
-type Proposal = { name: string; facts: string; city?: string; match?: boolean; followUp?: string; cat: keyof typeof CATEGORY };
+type Proposal = { name: string; facts: string; city?: string; known?: boolean; followUp?: string; cat: keyof typeof CATEGORY };
 export const PROPOSALS: Proposal[] = [
-  { name: "Anna Kowalska", facts: "Product designer", city: "Lisbon", cat: "friend" },
-  { name: "Juan Pérez", facts: "Founder", city: "Lisbon", match: true, cat: "founder" },
-  { name: "Sven Svensson", facts: "Investor", match: true, cat: "investor" },
-  { name: "Jan Jansen", facts: "Journalist", city: "Paris", match: true, followUp: "next week", cat: "acquaint" },
+  { name: "Anna Kowalska", facts: "Product designer · Figma", city: "Lisbon", cat: "friend" },
+  { name: "Juan Pérez", facts: "Founder", city: "Lisbon", known: true, cat: "founder" },
+  { name: "Sven Svensson", facts: "Investor", known: true, cat: "investor" },
+  { name: "Jan Jansen", facts: "Journalist", city: "Paris", known: true, followUp: "Send the draft · next week", cat: "acquaint" },
 ];
 
 export type ImportState = {
-  /** 0..1: the sheet slides up into place (opaque; nothing shows through it). */
+  /** 0..1: the sheet scales in; `out` takes it away after Save. */
   open: number;
-  /** 0..1: the sheet slides down out of the window after Save. */
   out: number;
-  /** 0..1: the dim + blur behind the sheet (held until the sheet is gone). */
-  dim: number;
+  /** The note is in the field (⌘V). */
+  pasted: boolean;
+  caret: boolean;
+  findPress: number;
+  reading: boolean;
   /** Per highlighted run (scan order), 0..1. */
   hl: number[];
-  reading: boolean;
-  /** Per person: the name chip's flight from the text to its card (0..1). */
+  /** Per person: the name's flight from the text to its "File the note under" chip. */
   lift: number[];
-  /** The note step fades out (0..1) before the cards arrive: the two steps never overlap. */
+  /** The note step fades out, then the review step rises in. */
   text: number;
-  /** The cards rise in (0..1) once the note step is gone. */
-  cards: number;
+  review: number;
+  /** 0..1: the review scrolls from the first card to the last. */
+  scroll: number;
   savePress: number;
-  /** Per person: the avatar's flight from its card into the People tile (0..1). */
+  /** Per person: the avatar's flight from Save into Home's people count. */
   file: number[];
   frame: number;
 };
 
-type Box = { x: number; y: number; w: number; h: number };
-type Measure = { spans: Box[]; names: Box[]; avatars: Box[] };
+const SHEET = { x: 420, y: 67.5, w: 600, h: 765 };
+const FOOTER_Y = SHEET.y + SHEET.h - 38;
+/** Viewport centres of the footer's primary buttons. */
+export const FIND_BUTTON = { x: 926, y: FOOTER_Y };
+export const SAVE_BUTTON = { x: 908, y: FOOTER_Y };
+/** The people count in Home's greeting. */
+const COUNT = { x: SIDEBAR_W + COUNT_AT.x + 38, y: COUNT_AT.y + 10 };
+
+type Box = { x: number; y: number };
 
 /** Layout offset of `el` inside `root` (transform-agnostic: offsetLeft/Top chain). */
 function offsetIn(el: HTMLElement, root: HTMLElement): Box {
@@ -66,240 +77,242 @@ function offsetIn(el: HTMLElement, root: HTMLElement): Box {
     y += n.offsetTop;
     n = n.offsetParent as HTMLElement | null;
   }
-  return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+  return { x, y };
 }
 
-const arc = (a: Box, b: Box, t: number, lift = 70) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - Math.sin(Math.PI * t) * lift });
-const tween01 = (t: number, a: number, b: number) => Math.min(1, Math.max(0, (t - a) / (b - a)));
-/** Quadratic Bézier from a to b through control point c. */
-const via = (a: Box, c: { x: number; y: number }, b: Box, t: number) => {
-  const u = 1 - t;
-  return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y };
-};
+const arc = (a: Box, b: Box, t: number, lift: number) => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t) - Math.sin(Math.PI * t) * lift });
 
-/** Content-area position of the People tile's number (Today: main 106, 277). */
-const TILE = { x: 236 + 106, y: 277 - 10 };
+function NoteStep({ s }: { s: ImportState }) {
+  let k = 0;
+  return (
+    <div className="space-y-3 px-5 pt-1" style={{ opacity: 1 - s.text }}>
+      <p className="text-subhead text-fg-2">Claude finds the people in it. You confirm who’s who before anything is saved.</p>
+      <div className="space-y-1.5">
+        <span className="block px-1 text-footnote font-medium text-fg-2">Note</span>
+        <div className="rounded-sm border-[0.5px] bg-surface-2 px-4 py-3 text-body text-fg" style={{ height: 246, borderColor: "var(--accent)", boxShadow: "0 0 0 3px var(--focus-ring)" }}>
+          {!s.pasted && (
+            <span className="text-fg-4">
+              <Caret on={s.caret} />
+              Coffee with Ana — she’s moving to Lisbon, wants an intro to…
+            </span>
+          )}
+          {s.pasted &&
+            NOTE.map((line, li) => (
+              <div key={li} style={{ marginBottom: 3 }}>
+                {line.map((r, ri) => {
+                  if (!r.hl) return <span key={ri}>{r.t}</span>;
+                  const p = s.hl[k++] ?? 0;
+                  const gone = r.p !== undefined && (s.lift[r.p] ?? 0) > 0.02;
+                  return (
+                    <span
+                      key={ri}
+                      data-span={r.p !== undefined ? "" : undefined}
+                      className="relative rounded-[5px]"
+                      style={{ padding: "1px 2px", margin: "0 -2px", fontWeight: p > 0.5 ? 600 : undefined, color: p > 0.5 ? HL_TEXT[r.hl] : undefined, opacity: gone ? 0.25 : 1 }}
+                    >
+                      <span className="absolute inset-0 rounded-[5px]" style={{ background: HL_COLOR[r.hl], transformOrigin: "left center", transform: `scaleX(${p})` }} />
+                      <span className="relative">{r.t}</span>
+                    </span>
+                  );
+                })}
+              </div>
+            ))}
+        </div>
+      </div>
+      {s.reading ? (
+        <p className="flex items-center gap-2 text-subhead text-fg-2">
+          <Spinner size={16} frame={s.frame} /> Reading the note…
+        </p>
+      ) : (
+        <p className="text-footnote text-fg-3">The text is sent to the AI provider to extract people; nothing is stored until you save.</p>
+      )}
+    </div>
+  );
+}
+
+function PersonCard({ p, filed }: { p: Proposal; filed: boolean }) {
+  return (
+    <article className="surface rounded-lg p-3.5">
+      <div className="flex items-start gap-3">
+        <Avatar name={p.name} size={40} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="flex-1 text-headline text-fg">{p.name}</span>
+            {filed && <span className="rounded-full bg-accent-soft px-2 text-caption font-semibold text-accent-text">Filed here</span>}
+          </div>
+          <p className="mt-0.5 flex items-center gap-x-2 text-footnote text-fg-3">
+            {p.facts}
+            {p.city && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin size={12} strokeWidth={2.2} /> {p.city}
+              </span>
+            )}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        <ToggleChip size="sm" pressed={!p.known} icon={<UserPlus />}>
+          New person
+        </ToggleChip>
+        {p.known && (
+          <ToggleChip size="sm" pressed>
+            = {p.name}
+          </ToggleChip>
+        )}
+        <ToggleChip size="sm">Someone else…</ToggleChip>
+        <ToggleChip size="sm">Skip</ToggleChip>
+      </div>
+      <div className="mt-3 space-y-2">
+        <div className="flex flex-wrap gap-1.5">
+          {Object.entries(CATEGORY).map(([slug, c]) => (
+            <ToggleChip key={slug} size="sm" color={c.color} pressed={p.cat === slug}>
+              {c.name}
+            </ToggleChip>
+          ))}
+        </div>
+        {p.followUp && (
+          <div className="flex min-h-12 items-center justify-between gap-4 py-2">
+            <span>
+              <span className="block text-body text-fg">Create follow-up</span>
+              <span className="mt-0.5 block text-footnote text-fg-3">{p.followUp}</span>
+            </span>
+            <Switch on={1} />
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function ReviewStep({ s, overflow }: { s: ImportState; overflow: number }) {
+  return (
+    <div data-review="" className="absolute inset-x-0 top-0 space-y-4 px-5 pt-1 pb-5" style={{ visibility: s.review > 0 ? "visible" : "hidden", opacity: s.review, transform: `translateY(${(1 - s.review) * 16 - s.scroll * overflow}px)` }}>
+      <div className="space-y-1.5">
+        <span className="block px-1 text-footnote font-medium text-fg-2">Title</span>
+        <div className="flex h-11 items-center rounded-sm border-[0.5px] border-hairline bg-surface-2 px-4 text-body text-fg shadow-e1">Web Summit Lisbon, day 2</div>
+      </div>
+      <div className="space-y-1.5">
+        <p className="px-1 text-footnote font-medium text-fg-2">File the note under</p>
+        <div className="flex flex-wrap gap-1.5">
+          {PROPOSALS.map((p, i) => (
+            <ToggleChip key={p.name} pressed={i === 0} icon={i === 0 && <Check strokeWidth={3} />}>
+              <span data-chip="" style={{ opacity: (s.lift[i] ?? 0) >= 1 ? 1 : 0 }}>
+                {p.name}
+              </span>
+            </ToggleChip>
+          ))}
+        </div>
+      </div>
+      <div className="space-y-3">
+        {PROPOSALS.map((p, i) => (
+          <PersonCard key={p.name} p={p} filed={i === 0} />
+        ))}
+      </div>
+      <p className="text-footnote text-fg-3">Extracted with the fast model. Existing people only get blanks filled — nothing is overwritten.</p>
+    </div>
+  );
+}
 
 /**
- * QuickImportSheet as the desktop dialog (600 wide) over a white, blurred window.
- * It opens with the note already pasted; the AI pass highlights it; the people's names lift out
- * of the text into their proposal cards; Save files them (avatars fly into the People tile).
+ * QuickImportSheet over the Import page. The note is pasted, the AI pass marks the people in it,
+ * their names lift out of the text into the review's chips, the review scrolls through the cards,
+ * and Save sends the four avatars into Home's people count.
  */
 export function ImportSheet({ s }: { s: ImportState }) {
   const root = useRef<HTMLDivElement>(null);
-  const [m, setM] = useState<Measure | null>(null);
+  const [m, setM] = useState<{ spans: Box[]; chips: Box[]; overflow: number } | null>(null);
   const [handle] = useState(() => delayRender("measure import sheet"));
   useLayoutEffect(() => {
     let live = true;
     document.fonts.ready.then(() => {
       const r = root.current;
       if (!live || !r) return;
-      const all = (sel: string) => Array.from(r.querySelectorAll<HTMLElement>(sel)).map((el) => offsetIn(el, r));
-      setM({ spans: all("[data-person-span]"), names: all("[data-card-name]"), avatars: all("[data-card-avatar]") });
+      const all = (sel: string) => Array.from(r.querySelectorAll<HTMLElement>(sel));
+      const review = all("[data-review]")[0]!;
+      setM({ spans: all("[data-span]").map((el) => offsetIn(el, r)), chips: all("[data-chip]").map((el) => offsetIn(el, r)), overflow: review.offsetHeight - review.parentElement!.offsetHeight });
       continueRender(handle);
     });
     return () => {
       live = false;
     };
-  }, [handle]);
+  }, [handle, s.pasted]);
 
-  const closing = s.file.some((f) => f > 0);
-  let k = 0;
+  const shown = s.open * (1 - s.out);
   return (
     <div ref={root} className="absolute inset-0 z-50">
-      <div className="absolute inset-0" style={{ background: "color-mix(in oklab, var(--bg) 55%, transparent)", backdropFilter: "blur(8px) saturate(1.2)", WebkitBackdropFilter: "blur(8px) saturate(1.2)", opacity: s.dim }} />
-      <div className="absolute inset-0 grid place-items-center" style={{ padding: "24px 16px" }}>
-        <div
-          className="surface specular elevation-e4 relative flex flex-col overflow-hidden text-fg"
-          style={{ width: 600, height: 765, borderRadius: 28, backgroundColor: "var(--surface-solid)", transform: `translateY(${(1 - s.open) * 860 + s.out * 900}px)` }}
-        >
-          <div className="relative shrink-0 px-3 pt-3 pb-1">
-            <div className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-              <span className="inline-flex h-11 items-center justify-self-start rounded-full px-2 text-body text-accent-text">Cancel</span>
-              <span className="text-center text-headline text-fg">Paste a note</span>
-              <span />
-            </div>
-          </div>
-          <div className="relative min-h-0 flex-1 px-5 pb-5">
-            <div className="space-y-3 pt-1" style={{ opacity: 1 - s.text }}>
-              <p className="text-subhead text-fg-2">Claude finds the people in it. You confirm who’s who before anything is saved.</p>
-              <div className="space-y-1.5">
-                <span className="block px-1 text-footnote font-medium text-fg-2">Note</span>
-                <div className="relative w-full rounded-sm border-[0.5px] bg-surface-2 px-4 py-3 shadow-e1" style={{ borderColor: "var(--accent)", boxShadow: "0 0 0 3px var(--focus-ring)", height: 236 }}>
-                  <div className="text-body text-fg">
-                    {NOTE.map((line, li) => (
-                      <div key={li} style={{ minHeight: 22, marginBottom: li === 0 ? 6 : 2 }}>
-                        {line.map((r, ri) => {
-                          if (!r.hl) return <span key={ri}>{r.t}</span>;
-                          const p = s.hl[k++] ?? 0;
-                          const gone = r.p !== undefined && (s.lift[r.p] ?? 0) > 0.02;
-                          return (
-                            <span
-                              key={ri}
-                              data-person-span={r.p !== undefined ? "" : undefined}
-                              className="relative rounded-[5px]"
-                              style={{ padding: "1px 2px", margin: "0 -2px", fontWeight: p > 0.5 ? 600 : undefined, color: p > 0.5 ? HL_TEXT[r.hl] : undefined, opacity: gone ? 0.25 : 1 }}
-                            >
-                              <span className="absolute inset-0 rounded-[5px]" style={{ background: HL_COLOR[r.hl], transformOrigin: "left center", transform: `scaleX(${p})` }} />
-                              <span className="relative">{r.t}</span>
-                            </span>
-                          );
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <p className="flex h-5 items-center gap-2 text-subhead text-fg-2">
-                {s.reading && (
-                  <>
-                    <Spinner size={16} frame={s.frame} /> Reading the note…
-                  </>
-                )}
-              </p>
-            </div>
-            <div
-              className="absolute inset-x-0 top-0 bottom-0 px-5 pt-1"
-              style={{
-                visibility: s.cards > 0 ? "visible" : "hidden",
-                opacity: s.cards,
-                transform: `translateY(${(1 - s.cards) * 16}px)`,
-              }}
-            >
-              <div className="space-y-1.5 pb-3">
-                <p className="px-1 text-footnote font-medium text-fg-2">File the note under</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {PROPOSALS.map((p, i) => (
-                    <ToggleChip key={p.name} pressed={i === 0}>
-                      {p.name}
-                    </ToggleChip>
-                  ))}
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {PROPOSALS.map((p, i) => (
-                  <article key={p.name} className="surface rounded-lg p-3" style={{ opacity: closing ? 1 - (s.file[i] ?? 0) * 0.6 : 1 }}>
-                    <div className="flex items-start gap-2.5">
-                      <span data-card-avatar="" style={{ opacity: (s.file[i] ?? 0) > 0.01 ? 0.15 : 1 }}>
-                        <Avatar name={p.name} size={36} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div data-card-name="" className="inline-block truncate text-headline text-fg" style={{ opacity: (s.lift[i] ?? 0) >= 1 ? 1 : 0 }}>
-                          {p.name}
-                        </div>
-                        <p className="mt-0.5 flex items-center gap-1.5 truncate text-footnote text-fg-3">
-                          {p.facts}
-                          {p.city && (
-                            <span className="inline-flex items-center gap-0.5">
-                              <MapPin size={11} strokeWidth={2.2} /> {p.city}
-                            </span>
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      {p.match ? (
-                        <ToggleChip size="sm" pressed>
-                          = {p.name.split(" ")[0]}
-                        </ToggleChip>
-                      ) : (
-                        <ToggleChip size="sm" pressed icon={<UserPlus />}>
-                          New person
-                        </ToggleChip>
-                      )}
-                      {p.followUp && (
-                        <ToggleChip size="sm" icon={<Bell />}>
-                          Follow-up · {p.followUp}
-                        </ToggleChip>
-                      )}
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {(["friend", "founder", "investor", "acquaint"] as const).map((c) => (
-                        <ToggleChip key={c} size="sm" color={CATEGORY[c].color} pressed={p.cat === c}>
-                          {CATEGORY[c].name}
-                        </ToggleChip>
-                      ))}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div className="shrink-0 border-t-[0.5px] border-separator px-5 pt-3 pb-4">
-            {s.cards < 0.5 ? (
-              <div className="flex items-center gap-2">
+      <div className="absolute inset-0" style={{ background: "var(--backdrop)", opacity: shown }} />
+      <div
+        className="specular elevation-e4 absolute flex flex-col overflow-hidden border-[0.5px] border-hairline text-fg"
+        style={{ left: SHEET.x, top: SHEET.y, width: SHEET.w, height: SHEET.h, borderRadius: 28, background: "oklch(0.963 0.006 205)", opacity: Math.min(1, shown * 1.4), transform: `translateY(${(1 - shown) * 8}px) scale(${0.96 + 0.04 * shown})` }}
+      >
+        <div className="grid shrink-0 grid-cols-3 items-center px-3 pt-3 pb-1">
+          <span className="flex h-11 items-center px-2 text-body text-accent-text">Cancel</span>
+          <span className="text-center text-headline text-fg">Paste a note</span>
+        </div>
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+          <NoteStep s={s} />
+          <ReviewStep s={s} overflow={m?.overflow ?? 0} />
+        </div>
+        {!s.reading && (
+          <div className="flex shrink-0 items-center justify-between border-t-[0.5px] border-separator px-5 pt-3 pb-4">
+            {s.review < 0.5 ? (
+              <>
                 <Button variant="ghost">
                   <ClipboardPaste size={18} /> Paste from clipboard
                 </Button>
-                <span className="ml-auto">
-                  <Button variant="primary">{s.reading ? <Spinner size={18} frame={s.frame} /> : <Sparkles size={18} />} Find people</Button>
-                </span>
-              </div>
+                <Button variant="primary" style={{ opacity: s.pasted ? 1 : 0.45, transform: `scale(${1 - 0.05 * s.findPress})` }}>
+                  <Sparkles size={18} /> Find people
+                </Button>
+              </>
             ) : (
-              <div className="flex items-center gap-2">
+              <>
                 <Button variant="ghost">Edit text</Button>
-                <span className="ml-auto" style={{ transform: `scale(${1 - 0.06 * s.savePress})` }}>
-                  <Button variant="primary">Save note · 4 people</Button>
-                </span>
-              </div>
+                <Button variant="primary" style={{ transform: `scale(${1 - 0.05 * s.savePress})` }}>
+                  Save note · 4 people
+                </Button>
+              </>
             )}
           </div>
-        </div>
+        )}
       </div>
       {m &&
         PROPOSALS.map((p, i) => {
           const t = s.lift[i] ?? 0;
-          const span = m.spans[i];
-          const b = m.names[i];
-          if (!span || !b || t <= 0 || t >= 1) return null;
-          // The span's text sits inside 2 px / 1 px padding.
-          const a = { ...span, x: span.x + 2, y: span.y + 1 };
-          // Lower-row cards are reached through the gutters (between the columns, then the rows),
-          // so no name flies across another card.
-          const col1 = m.avatars[1];
-          const row1 = m.avatars[2];
-          const gutter = col1 && row1 ? { x: col1.x - 14, y: row1.y - 14 } : { x: b.x, y: b.y };
-          const at = i === 0 ? arc(a, b, t, 40) : i === 1 ? via(a, { x: gutter.x, y: a.y }, b, t) : via(a, gutter, b, t);
-          const bump = Math.sin(Math.PI * t);
-          // A lifted token while in the air (opaque, so it never smears over card text); it melts
-          // into the card's own title in the last frames, at the exact same position and type.
-          const pill = 1 - tween01(t, 0.72, 1);
+          const from = m.spans[i];
+          const to = m.chips[i];
+          if (!from || !to || t <= 0 || t >= 1) return null;
+          const at = arc({ x: from.x + 2, y: from.y + 1 }, to, t, 26);
+          const air = Math.min(1, (1 - t) / 0.25);
           return (
             <span
-              key={`lift-${p.name}`}
-              className="absolute text-headline whitespace-nowrap"
+              key={p.name}
+              className="absolute text-footnote font-medium whitespace-nowrap"
               style={{
-                left: at.x - 8,
-                top: at.y - 4,
-                padding: "4px 8px",
-                borderRadius: 10,
-                background: `color-mix(in oklab, var(--surface-solid) ${pill * 100}%, transparent)`,
-                boxShadow: `0 ${10 * bump}px ${26 * bump}px -8px rgba(0,60,70,${0.45 * pill}), 0 0 0 ${pill}px var(--hairline)`,
-                color: t > 0.5 ? "var(--fg)" : "var(--accent-strong)",
-                transformOrigin: "8px 50%",
-                transform: `scale(${1 + bump * 0.16})`,
-                zIndex: 60,
+                left: at.x - 10,
+                top: at.y - 5,
+                padding: "5px 10px",
+                borderRadius: 14,
+                background: `color-mix(in oklab, var(--surface-solid) ${air * 100}%, transparent)`,
+                boxShadow: `0 10px 26px -8px rgba(0,60,70,${0.4 * air})`,
+                color: `color-mix(in oklab, ${i === 0 ? "var(--accent-fg)" : "var(--fg-2)"} ${(1 - air) * 100}%, var(--accent-strong))`,
+                transformOrigin: "10px 50%",
+                transform: `scale(${mix(17 / 13, 1, t) + 0.25 * Math.sin(Math.PI * t)})`,
               }}
             >
               {p.name}
             </span>
           );
         })}
-      {m &&
-        PROPOSALS.map((p, i) => {
-          const t = s.file[i] ?? 0;
-          const a = m.avatars[i];
-          if (!a || t <= 0 || t >= 1) return null;
-          const at = arc(a, { ...TILE, w: 36, h: 36 }, t, 140);
-          return (
-            <span key={`file-${p.name}`} className="absolute" style={{ left: at.x, top: at.y, transform: `scale(${1 - 0.45 * t})`, opacity: t > 0.9 ? (1 - t) * 10 : 1, zIndex: 60, filter: "drop-shadow(0 8px 14px rgba(0,60,70,0.3))" }}>
-              <Avatar name={p.name} size={36} />
-            </span>
-          );
-        })}
+      {PROPOSALS.map((p, i) => {
+        const t = s.file[i] ?? 0;
+        if (t <= 0 || t >= 1) return null;
+        const at = arc({ x: SAVE_BUTTON.x - 90 + i * 34, y: SAVE_BUTTON.y - 36 }, COUNT, t, 90);
+        return (
+          <span key={p.name} className="absolute" style={{ left: at.x - 26, top: at.y - 26, transform: `scale(${Math.min(1, t * 8) * (1 - 0.45 * t)})`, opacity: Math.min(1, (1 - t) * 8), filter: "drop-shadow(0 8px 14px rgba(0,60,70,0.3))" }}>
+            <Avatar name={p.name} size={52} />
+          </span>
+        );
+      })}
     </div>
   );
 }
-
-/** Window-space centre of the footer's primary button (dialog centred in the 1440×900 viewport, under the 38 pt title bar). */
-export const IMPORT = { primary: { x: 420 + 600 - 20 - 75, y: 38 + 67 + 765 - 16 - 22 } };
