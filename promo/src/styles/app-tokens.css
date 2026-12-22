@@ -7,7 +7,7 @@
 /* ==================================================================== */
 /*  The Network — design tokens                                          */
 /*                                                                       */
-/*  Muted turquoise on a cool white canvas; deep slate-teal in dark.     */
+/*  Turquoise, sparingly, on a cool white canvas; near-black in dark.      */
 /*  All colours are OKLCH with deliberately low chroma. Token NAMES from */
 /*  v1 (--accent, --bg, --fg-2, --glass, --warm-*, …) keep working.      */
 /*                                                                       */
@@ -43,9 +43,9 @@
   --focus-ring: oklch(0.67 0.1 194 / 0.55);
 
   /* ---- Neutrals: cool-tinted ----------------------------------------- */
-  --bg: oklch(0.985 0.004 200);
-  --bg-2: oklch(0.965 0.006 200);
-  --bg-3: oklch(0.94 0.008 205);
+  --bg: oklch(0.975 0.003 210);
+  --bg-2: oklch(0.955 0.004 210);
+  --bg-3: oklch(0.93 0.006 210);
   --fg: oklch(0.22 0.015 215);
   --fg-2: oklch(0.42 0.015 215);
   --fg-3: oklch(0.56 0.014 215); /* ≥4.4:1 on --bg */
@@ -57,14 +57,14 @@
      e2  surface-2 / glass + shadow-e2     — raised controls, floating chrome
      e3  glass-thick + shadow-e3           — popovers, menus, toasts
      e4  glass-thick + shadow-e4           — sheets, dialogs                 */
-  --surface-1: oklch(1 0 0 / 0.78);
-  --surface-2: oklch(1 0 0 / 0.94);
+  --surface-1: oklch(1 0 0);
+  --surface-2: oklch(0.992 0.002 210);
   --surface-3: oklch(0.99 0.003 200 / 0.66); /* glass fill (blurred) */
   --surface-4: oklch(0.99 0.003 200 / 0.82); /* glass-thick fill (blurred) */
   --surface-solid: oklch(1 0 0);
   --surface-map: oklch(0.99 0.003 200 / 0.9); /* glass-map while the map moves (no blur) */
 
-  --hairline: oklch(0.35 0.02 215 / 0.1);
+  --hairline: oklch(0.35 0.02 215 / 0.08);
   --hairline-strong: oklch(0.35 0.02 215 / 0.18);
   --separator: oklch(0.35 0.02 215 / 0.12);
   --highlight: oklch(1 0 0 / 0.8); /* inset top edge of a lit surface */
@@ -75,11 +75,12 @@
   --fill-3: oklch(0.5 0.02 215 / 0.16);
   --segment-thumb: oklch(1 0 0); /* selected segment / raised control knob */
 
-  --shadow-e1: 0 0.5px 1px oklch(0.3 0.03 220 / 0.05), 0 1px 3px oklch(0.3 0.03 220 / 0.05);
+  --shadow-e1: 0 1px 2px oklch(0.3 0.03 220 / 0.04), 0 4px 12px -4px oklch(0.3 0.03 220 / 0.05);
   --shadow-e2: 0 1px 2px oklch(0.3 0.03 220 / 0.05), 0 6px 16px -6px oklch(0.3 0.03 220 / 0.12);
   --shadow-e3: 0 2px 6px oklch(0.3 0.03 220 / 0.06), 0 14px 36px -10px oklch(0.3 0.03 220 / 0.18);
   --shadow-e4: 0 4px 12px oklch(0.3 0.03 220 / 0.07), 0 28px 72px -18px oklch(0.3 0.03 220 / 0.26);
   --backdrop: oklch(0.2 0.02 220 / 0.24);
+  --glow: oklch(0.83 0.075 194 / 0.16);
 
   --blur-glass: blur(20px) saturate(1.7);
   --blur-thick: blur(30px) saturate(1.8);
@@ -136,10 +137,12 @@
   --palette-lime: oklch(0.74 0.1 128);
   --palette-green: oklch(0.68 0.1 158);
 
-  /* Avatar fallback gradient lightness/chroma (hue comes from the name) */
-  --avatar-l1: 0.78;
-  --avatar-l2: 0.64;
-  --avatar-c: 0.085;
+  /* Avatar fallback: a soft tint with initials in the same hue (which comes from the name) */
+  --avatar-l1: 0.95;
+  --avatar-l2: 0.895;
+  --avatar-c: 0.05;
+  --avatar-fg-l: 0.43;
+  --avatar-fg-c: 0.09;
 
   /* ---- Geometry --------------------------------------------------------
      Concentric radii: an inner element's radius = outer radius − the padding
@@ -213,19 +216,19 @@
   --accent-fg: oklch(0.2 0.03 210);
   --focus-ring: oklch(0.75 0.095 194 / 0.6);
 
-  --bg: oklch(0.16 0.012 215);
-  --bg-2: oklch(0.19 0.013 215);
-  --bg-3: oklch(0.23 0.014 215);
+  --bg: oklch(0.145 0.007 215);
+  --bg-2: oklch(0.18 0.008 215);
+  --bg-3: oklch(0.22 0.01 215);
   --fg: oklch(0.97 0.005 200);
   --fg-2: oklch(0.82 0.012 205);
   --fg-3: oklch(0.66 0.014 210);
   --fg-4: oklch(0.48 0.014 212);
 
-  --surface-1: oklch(0.22 0.013 215 / 0.8);
-  --surface-2: oklch(0.26 0.014 215 / 0.92);
+  --surface-1: oklch(0.205 0.009 215);
+  --surface-2: oklch(0.235 0.01 215);
   --surface-3: oklch(0.22 0.013 215 / 0.62);
   --surface-4: oklch(0.25 0.014 215 / 0.8);
-  --surface-solid: oklch(0.21 0.013 215);
+  --surface-solid: oklch(0.205 0.009 215);
   --surface-map: oklch(0.22 0.013 215 / 0.92);
 
   --hairline: oklch(1 0 0 / 0.08);
@@ -243,6 +246,7 @@
   --shadow-e3: 0 2px 8px oklch(0 0 0 / 0.4), 0 18px 44px -10px oklch(0 0 0 / 0.55);
   --shadow-e4: 0 4px 14px oklch(0 0 0 / 0.45), 0 32px 80px -18px oklch(0 0 0 / 0.65);
   --backdrop: oklch(0 0 0 / 0.5);
+  --glow: oklch(0.5 0.08 198 / 0.16);
 
   --specular-top: oklch(1 0 0 / 0.1);
   --specular-edge: oklch(1 0 0 / 0.05);
@@ -280,9 +284,11 @@
   --palette-lime: oklch(0.78 0.1 128);
   --palette-green: oklch(0.73 0.1 158);
 
-  --avatar-l1: 0.66;
-  --avatar-l2: 0.52;
-  --avatar-c: 0.08;
+  --avatar-l1: 0.39;
+  --avatar-l2: 0.32;
+  --avatar-c: 0.055;
+  --avatar-fg-l: 0.88;
+  --avatar-fg-c: 0.07;
 }
 
 /* Accessibility: system "Reduce transparency" → opaque surfaces, no blur. */
@@ -482,44 +488,15 @@
   }
 }
 
-/* Ambient background: a faint turquoise wash that glass surfaces pick up. */
+/* Ambient background: a neutral canvas with one faint turquoise glow behind the page title. */
 .app-bg {
   position: fixed;
   inset: 0;
   z-index: -1;
-  overflow: hidden;
   pointer-events: none;
-  background: var(--bg);
-}
-.app-bg::before,
-.app-bg::after {
-  content: "";
-  position: absolute;
-  border-radius: 9999px;
-}
-.app-bg::before {
-  width: 80vmax;
-  height: 80vmax;
-  left: -28vmax;
-  top: -36vmax;
-  background: radial-gradient(closest-side, var(--accent-200), transparent);
-  opacity: 0.35;
-}
-.app-bg::after {
-  width: 60vmax;
-  height: 60vmax;
-  right: -24vmax;
-  bottom: -30vmax;
-  background: radial-gradient(closest-side, var(--accent-100), transparent);
-  opacity: 0.3;
-}
-.dark .app-bg::before {
-  background: radial-gradient(closest-side, var(--accent-700), transparent);
-  opacity: 0.22;
-}
-.dark .app-bg::after {
-  background: radial-gradient(closest-side, var(--accent-800), transparent);
-  opacity: 0.18;
+  background:
+    radial-gradient(70vmax 320px at 50% -80px, var(--glow), transparent) no-repeat,
+    var(--bg);
 }
 
 /* ---------- surfaces ----------
