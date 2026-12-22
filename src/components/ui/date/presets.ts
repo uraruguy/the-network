@@ -2,7 +2,7 @@
  * Quick-pick date presets (pure; unit-tested in presets.test.ts).
  * Weeks start on Monday. All dates are local calendar days at 00:00.
  */
-import { addDays, addMonths, format, isValid, isSameDay, nextSaturday, parse, startOfDay, startOfWeek, addWeeks, subDays, subMonths, isBefore, isAfter } from "date-fns";
+import { addDays, addMonths, isSameDay, nextSaturday, startOfDay, startOfWeek, addWeeks, subDays, subMonths, isBefore, isAfter } from "date-fns";
 
 export type PresetKind = "followup" | "past" | "none";
 
@@ -10,16 +10,19 @@ export type DatePreset = { id: string; label: string; date: Date };
 
 export const WEEK_STARTS_ON = 1 as const;
 
-/** Local `yyyy-MM-dd`. */
+const pad = (n: number, width = 2) => String(n).padStart(width, "0");
+
+/** Local `yyyy-MM-dd`. By hand: date-fns `format`/`parse` bring 35 kB of locale and token tables into the app shell. */
 export function toISODate(d: Date): string {
-  return format(d, "yyyy-MM-dd");
+  return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 /** Parses local `yyyy-MM-dd`; null for empty/invalid input. */
 export function fromISODate(s: string | null | undefined): Date | null {
-  if (!s) return null;
-  const d = parse(s, "yyyy-MM-dd", new Date());
-  return isValid(d) ? d : null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s ?? "");
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return toISODate(d) === s ? d : null;
 }
 
 /** Drop presets that land on an already-listed day (earlier label wins), then order by date. */
