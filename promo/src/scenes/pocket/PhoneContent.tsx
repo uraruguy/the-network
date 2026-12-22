@@ -1,15 +1,19 @@
-import type { ReactNode, Ref } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import { PHONE_W } from "../../devices/IPhone";
-import { ASK } from "../../data/demo";
+import { ASK, STATS } from "../../data/demo";
+import { hueFor } from "../../kit/Avatar";
 import { EASE, clamp01, progress, springAt, SPRINGS, tween, typed } from "../../kit/motion";
+import { AddSheet, CHIPS_Y, ChipRuler, type ChipLayout } from "../../ui/phone/AddSheet";
 import { ChatScreen } from "../../ui/phone/ChatScreen";
 import { GlobeScreen } from "../../ui/phone/GlobeScreen";
+import { HomeScreen } from "../../ui/phone/HomeScreen";
 import { HomeIndicator, Tap, TabBar } from "../../ui/phone/parts";
-import { PeopleScreen } from "../../ui/phone/PeopleScreen";
-import { PersonScreen, type Filed } from "../../ui/phone/PersonScreen";
-import { TodayScreen } from "../../ui/phone/TodayScreen";
-import { B, LANDING, landAt } from "./beats";
+import { PersonScreen } from "../../ui/phone/PersonScreen";
+import { CHIP_STATES, SHEET_TOP, chipLayout, chipPops, chipState, cityQueryAt, easeHue, nameAt, noteAt, panelAt, panelHeight, sheetRise } from "./adding";
+import { B } from "./beats";
+import { Flight, landedAt } from "./Flight";
 import { CLUSTER_ANGLE, HIDE_LABELS, RAISE, arcsAt, globeRotation } from "./GlobeBreakout";
+import type { Anchors } from "./measure";
 
 /** iOS push: `from` slides 30% left and dims, `to` slides in from the right with an edge shadow. `reverse` pops. */
 function Push({ t, from, to, reverse = false }: { t: number; from: ReactNode; to: ReactNode; reverse?: boolean }) {
@@ -27,61 +31,38 @@ function Push({ t, from, to, reverse = false }: { t: number; from: ReactNode; to
   );
 }
 
-export const TODAY_SARA_CHECK: [number, number] = [44, 435];
-export const PEOPLE_SEARCH: [number, number] = [150, 165];
-export const GLOBE_TAB: [number, number] = [201, 809];
-export const CHAT_TAB: [number, number] = [273, 809];
-export const QUERY = "jose";
-
-/** What has landed on John's card by `frame` (0→1 per section) and how bright its flash is. */
-export function filedAt(frame: number): { filed: Filed; glow: Filed } {
-  const filed = {} as Filed;
-  const glow = {} as Filed;
-  LANDING.forEach((k, i) => {
-    const land = landAt(i);
-    // Inserted rows (intro, note) open as empty slots first; the rest change when the chip lands.
-    filed[k] = k === "intro" || k === "note" ? progress(frame, land - 18, 14, EASE.inOut) : k === "moving" ? progress(frame, land, 12, EASE.out) : frame >= land ? 1 : 0;
-    glow[k] = frame < land ? 0 : (frame - land) / 12;
-  });
-  return { filed, glow };
-}
+const PEOPLE_AFTER = STATS.people + 1;
+const QUERY = "jose";
 
 /** The phone's screen at any frame: which screen, its animation state, in-app transitions, taps. */
-export function PhoneContent({ frame, personRef, personScroll = 0 }: { frame: number; personRef?: Ref<HTMLDivElement>; personScroll?: number }) {
-  const today = (
-    <TodayScreen
-      tab={-1}
-      stats={1}
-      done={progress(frame, B.saraDone, 22, EASE.out)}
-      fold={progress(frame, B.saraFold, 18, EASE.inOut)}
-      toast={springAt(frame, B.toast, SPRINGS.snappy)}
-      captureLifted={frame >= B.lift - 4 ? 1 : 0}
-    />
-  );
-  const { filed, glow } = filedAt(frame);
-  const person = <PersonScreen tab={-1} rootRef={personRef} filed={filed} glow={glow} scrollY={personScroll} />;
+export function PhoneContent({ frame, personRef, personScroll, anchors }: { frame: number; personRef: Ref<HTMLDivElement>; personScroll: number; anchors: Anchors }) {
+  const [layouts, setLayouts] = useState<ChipLayout[]>();
+  const adding = frame >= B.addTap - 10 && frame < B.popToHome;
+  const layout = layouts && adding ? chipLayout(frame, layouts) : undefined;
+
+  const person = <PersonScreen rootRef={personRef} landed={landedAt(frame)} scrollY={personScroll} />;
 
   let screen: ReactNode;
   let tab = 0;
-  if (frame < B.pushToCard) {
-    screen = today;
-  } else if (frame < B.pushToCard + 30) {
-    const t = progress(frame, B.pushToCard, 30, EASE.ios);
-    screen = <Push t={t} from={today} to={person} />;
+  if (frame < B.saved) {
+    screen = homeBefore(frame);
+  } else if (frame < B.leave + 32) {
+    const t = progress(frame, B.leave + 2, 30, EASE.ios);
+    screen = <Push t={t} from={homeBefore(frame)} to={person} />;
     tab = t;
-  } else if (frame < B.popToPeople) {
+  } else if (frame < B.popToHome) {
     screen = person;
     tab = 1;
-  } else if (frame < B.popToPeople + 30) {
-    screen = <Push reverse t={progress(frame, B.popToPeople, 30, EASE.ios)} from={person} to={people(frame)} />;
-    tab = 1;
+  } else if (frame < B.popToHome + 28) {
+    const t = progress(frame, B.popToHome, 28, EASE.ios);
+    screen = <Push reverse t={t} from={person} to={homeAfter(frame)} />;
+    tab = 1 - t;
   } else if (frame < B.globeSwap) {
-    screen = people(frame);
-    tab = 1;
+    screen = homeAfter(frame);
   } else if (frame < B.chatSwap) {
     // Tab swaps are instant on the tap's release frame; only the pill slides.
     screen = globe(frame);
-    tab = 1 + progress(frame, B.globeSwap, 14, EASE.out);
+    tab = 2 * progress(frame, B.globeSwap, 16, EASE.out);
   } else {
     screen = chat(frame);
     tab = 2 + progress(frame, B.chatSwap, 14, EASE.out);
@@ -91,36 +72,105 @@ export function PhoneContent({ frame, personRef, personScroll = 0 }: { frame: nu
   const barOut = frame >= B.breakout && frame < B.chatSwap ? progress(frame, B.breakout, 30, EASE.in) * (1 - progress(frame, B.globeExit + 6, 24, EASE.out)) : 0;
   return (
     <>
+      <ChipRuler states={CHIP_STATES} onLayout={setLayouts} />
       {screen}
-      <TabBar active={tab} y={barOut * 120} />
+      <TabBar active={tab} y={barOut * 120} press={dip(frame, B.addTap)} />
+      {layout && frame < B.leave + 40 && sheet(frame, layout)}
+      {layout && <Flight frame={frame} layout={layout} anchors={anchors} />}
       <HomeIndicator />
-      <Tap x={TODAY_SARA_CHECK[0]} y={TODAY_SARA_CHECK[1]} t={frame - B.saraTap} hold={8} />
-      <Tap x={PEOPLE_SEARCH[0]} y={PEOPLE_SEARCH[1]} t={frame - B.searchTap} hold={6} />
-      <Tap x={GLOBE_TAB[0]} y={GLOBE_TAB[1]} t={frame - B.globeTap} hold={B.globeSwap - B.globeTap} />
-      <Tap x={CHAT_TAB[0]} y={CHAT_TAB[1]} t={frame - B.chatTap} hold={B.chatSwap - B.chatTap} />
-      <Tap x={362} y={740} t={frame - B.askSend} hold={5} />
+      {layout && <SheetTaps frame={frame} layout={layout} />}
+      <Tap x={44} y={442} t={frame - B.dueTap} hold={8} />
+      <Tap x={355} y={809} t={frame - B.addTap} hold={6} />
+      <Tap x={150} y={197} t={frame - B.searchTap} hold={6} />
+      <Tap x={201} y={809} t={frame - B.globeTap} hold={B.globeSwap - B.globeTap} />
+      <Tap x={274} y={809} t={frame - B.chatTap} hold={B.chatSwap - B.chatTap} />
+      <Tap x={360} y={730} t={frame - B.askSend} hold={5} />
     </>
   );
 }
 
-function people(frame: number) {
-  let query = "";
-  let prev = "";
-  let k = 1;
-  B.typeAt.slice(0, QUERY.length).forEach((f, i) => {
-    if (frame >= f) {
-      prev = QUERY.slice(0, i);
-      query = QUERY.slice(0, i + 1);
-      k = progress(frame, f, 10, EASE.inOut);
-    }
-  });
-  return <PeopleScreen tab={-1} frame={frame} query={query} prevQuery={prev} k={k} caret={frame >= B.searchTap + 4} focused={progress(frame, B.searchTap + 2, 8)} />;
+/** A control pressed at `at`: dips in and springs back. */
+const dip = (frame: number, at: number) => progress(frame, at, 4) * (1 - progress(frame, at + 6, 14));
+
+const homeBefore = (frame: number) => (
+  <HomeScreen
+    done={progress(frame, B.dueDone, 22, EASE.out)}
+    fold={progress(frame, B.dueFold, 18, EASE.inOut)}
+    toast={springAt(frame, B.toast, SPRINGS.snappy) * (1 - progress(frame, B.toastOut, 14, EASE.in))}
+  />
+);
+
+function homeAfter(frame: number) {
+  const n = B.typeAt.filter((f) => frame >= f).length;
+  return (
+    <HomeScreen
+      people={PEOPLE_AFTER}
+      added
+      fold={1}
+      frame={frame}
+      focused={progress(frame, B.searchTap + 3, 10)}
+      searching={progress(frame, B.typeAt[0], 22, EASE.ios)}
+      query={QUERY.slice(0, n)}
+      prevQuery={QUERY.slice(0, Math.max(0, n - 1))}
+      k={n ? progress(frame, B.typeAt[n - 1]!, 14, EASE.out) : 1}
+    />
+  );
+}
+
+function sheet(frame: number, layout: ChipLayout) {
+  const name = nameAt(frame);
+  const { panel, panelIn } = panelAt(frame);
+  const open = chipState(frame).open;
+  const up = springAt(frame, B.sheet, SPRINGS.sheet);
+  return (
+    <AddSheet
+      frame={frame}
+      dim={up * (1 - progress(frame, B.leave - 2, 18, EASE.out))}
+      up={up * (1 - progress(frame, B.leave, 24, EASE.in))}
+      name={name}
+      hue={easeHue(frame, hueFor)}
+      letters={progress(frame, B.typeName + 2, 12)}
+      note={noteAt(frame)}
+      caret={open ?? (frame < B.typeNote - 4 ? "name" : frame < B.cityTap ? "note" : undefined)}
+      state={chipState(frame)}
+      layout={layout}
+      pops={chipPops(frame)}
+      panelH={panelHeight(frame)}
+      panel={panel}
+      panelIn={panelIn}
+      cityQuery={cityQueryAt(frame)}
+      suggest={progress(frame, B.suggest, 10) * (1 - progress(frame, B.cityPick + 4, 8, EASE.in))}
+      done={progress(frame, B.saved, 12, EASE.out)}
+      press={dip(frame, B.save)}
+      flown={frame >= B.leave}
+    />
+  );
+}
+
+/** The touches on the sheet follow the control they press, wherever the layout has moved it. */
+function SheetTaps({ frame, layout }: { frame: number; layout: ChipLayout }) {
+  const top = SHEET_TOP - sheetRise(frame);
+  const chip = (id: "city" | "met" | "followUp") => {
+    const r = layout.rects[id];
+    return { x: r.x + r.w / 2, y: top + CHIPS_Y + r.y + 18 };
+  };
+  return (
+    <>
+      <Tap {...chip("city")} t={frame - B.cityTap} hold={5} />
+      <Tap x={130} y={688} t={frame - B.cityPick} hold={5} />
+      <Tap {...chip("met")} t={frame - B.metTap} hold={5} />
+      <Tap {...chip("followUp")} t={frame - B.followTap} hold={5} />
+      <Tap x={258} y={top + CHIPS_Y + 108} t={frame - B.followPick} hold={5} />
+      <Tap x={347} y={top + CHIPS_Y + 72} t={frame - B.editorDone} hold={5} />
+      <Tap x={357} y={top + 38} t={frame - B.save} hold={4} />
+    </>
+  );
 }
 
 function globe(frame: number) {
   return (
     <GlobeScreen
-      tab={-1}
+      people={PEOPLE_AFTER}
       rotate={globeRotation(frame)}
       reveal={progress(frame, B.globeSwap + 4, 40, EASE.out)}
       globeHidden={frame >= B.breakout && frame < B.globeBack}
@@ -143,7 +193,6 @@ function chat(frame: number) {
   ];
   return (
     <ChatScreen
-      tab={-1}
       frame={frame}
       draft={frame < B.askSent ? typed(ASK.question, frame, B.askType, 52) : ""}
       caret={frame < B.askSent}

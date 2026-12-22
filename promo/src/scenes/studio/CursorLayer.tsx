@@ -2,21 +2,22 @@ import { AbsoluteFill } from "remotion";
 import { tween } from "../../kit/motion";
 import { globeProjector } from "../../ui/common/Globe";
 import { Cursor } from "../../ui/desktop/Cursor";
-import { IMPORT } from "../../ui/desktop/ImportSheet";
+import { SEND_BUTTON } from "../../ui/desktop/Chat";
+import { PASTE_BUTTON } from "../../ui/desktop/ImportPage";
+import { FIND_BUTTON, SAVE_BUTTON } from "../../ui/desktop/ImportSheet";
+import { navAt } from "../../ui/desktop/Shell";
 import { camAt, project } from "./camera";
 import { CAM } from "./camKeys";
 import { clickState, cursorAt, type Waypoint } from "./cursor";
 import { emailDone } from "./Overlays";
-import { main } from "./timeline";
-import { GLOBE, LISBON, globeRotate } from "./WindowContent";
+import { MAIN, main } from "./timeline";
+import { CLICK, GLOBE, LISBON, globeRotate } from "./WindowContent";
 
-/** A window-space target, projected through the camera every frame (the pointer never drifts). */
-const win = (x: number, y: number) => (frame: number) => project(camAt(CAM, frame), x, y);
-const inMain = (x: number, y: number) => {
-  const p = main(x, y);
-  return win(p.x, p.y);
-};
-const off = (f: (frame: number) => { x: number; y: number }, dx: number, dy: number) => (frame: number) => {
+type Pt = { x: number; y: number };
+/** A target in the viewport (or, `inMain`, in the main area), projected through the camera every frame. */
+const at = (p: Pt) => (frame: number) => project(camAt(CAM, frame), p.x, MAIN.y + p.y);
+const inMain = (p: Pt) => at({ x: MAIN.x + p.x, y: p.y });
+const off = (f: (frame: number) => Pt, dx: number, dy: number) => (frame: number) => {
   const p = f(frame);
   return { x: p.x + dx, y: p.y + dy };
 };
@@ -30,41 +31,45 @@ const lisbon = (frame: number) => {
   return project(camAt(CAM, frame), p.x, p.y);
 };
 
-const save = win(IMPORT.primary.x - 30, IMPORT.primary.y);
-/** The sidebar's Globe item ("Show on globe" would carry the Lisbon filter; the film shows everyone). */
-const sidebarGlobe = win(120, 242);
-const send = inMain(958, 828);
+const paste = inMain(PASTE_BUTTON);
+const find = at(FIND_BUTTON);
+const save = at(SAVE_BUTTON);
+/** "See all 7 people", the row under the six results. */
+const seeAll = inMain({ x: 440, y: 614 });
+const globe = at(navAt(2));
+const send = inMain(SEND_BUTTON);
 
-/** Each click: approach, click, step off the label so the payoff stays clear. */
+/** Approach, click, step off the label so the payoff stays clear. */
+const click = (f: number, target: (frame: number) => Pt, from: [number, number], to: [number, number], travel = 20): Waypoint[] => [
+  { f: f - travel - 6, at: off(target, ...from) },
+  { f: f - 2, at: target, travel },
+  { f: f + 2, at: target },
+  { f: f + 16, at: off(target, ...to), travel: 14 },
+];
+
 const WAYPOINTS: Waypoint[] = [
   { f: 0, at: () => ({ x: 1500, y: 980 }) },
   { f: 176, at: () => ({ x: 1500, y: 980 }) },
-  { f: 202, at: emailDone, travel: 26 },
+  { f: 202, at: emailDone },
   { f: 206, at: emailDone },
   { f: 222, at: off(emailDone, 150, 120), travel: 14 },
-  { f: 540, at: off(save, 160, 120) },
-  { f: 566, at: save, travel: 22 },
-  { f: 572, at: save },
-  { f: 588, at: off(save, 120, 110), travel: 14 },
-  { f: 762, at: off(sidebarGlobe, 150, 110) },
-  { f: 784, at: sidebarGlobe, travel: 22 },
-  { f: 788, at: sidebarGlobe },
-  { f: 836, at: off(lisbon, 140, 120) },
-  { f: 850, at: lisbon, travel: 14 },
-  { f: 854, at: lisbon },
-  { f: 870, at: off(lisbon, 110, 120), travel: 14 },
-  { f: 1130, at: off(send, 130, 110) },
-  { f: 1144, at: send, travel: 14 },
-  { f: 1148, at: send },
-  { f: 1162, at: off(send, 120, 100), travel: 12 },
+  ...click(CLICK.paste, paste, [120, 170], [60, 40], 14),
+  ...click(CLICK.find, find, [160, 60], [120, 60], 16),
+  ...click(CLICK.save, save, [160, 80], [120, 110]),
+  ...click(CLICK.seeAll, seeAll, [170, 90], [60, 50]),
+  ...click(CLICK.globe, globe, [180, 130], [150, 110]),
+  ...click(CLICK.pin, lisbon, [140, 120], [110, 120], 14),
+  ...click(CLICK.send, send, [130, 110], [120, 100], 14),
 ];
-const CLICKS = [204, 570, 786, 852, 1146];
+const CLICKS = Object.values(CLICK);
 
 /** Visible only around its clicks. */
 const SHOWN: [number, number][] = [
   [170, 240],
-  [536, 600],
-  [756, 800],
+  [344, 376],
+  [384, 422],
+  [536, 594],
+  [714, 800],
   [832, 890],
   [1126, 1168],
 ];

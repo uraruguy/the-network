@@ -1,10 +1,10 @@
-import { EASE, mix, progress } from "../../kit/motion";
+import { EASE, mix } from "../../kit/motion";
 import { PHONE_OUTER_H, PHONE_OUTER_W } from "../../devices/IPhone";
 
 /** Phone pose on the 1080×1350 canvas: centre (x, y), scale, rotations (deg), opacity, dim. */
 export type Pose = { x: number; y: number; s: number; rx: number; ry: number; rz: number; o: number; dim: number };
 
-export const BASE: Pose = { x: 540, y: 935, s: 1.12, rx: 0, ry: 0, rz: 0, o: 1, dim: 0 };
+const BASE: Pose = { x: 540, y: 935, s: 1.12, rx: 0, ry: 0, rz: 0, o: 1, dim: 0 };
 
 type Key = [frame: number, pose: Partial<Pose>, ease?: (t: number) => number];
 
@@ -14,11 +14,6 @@ const BEZEL = (PHONE_OUTER_W - 402) / 2;
 /** Pose that puts screen point (px, py) at canvas point (cx, cy) at scale s. */
 export function focus(px: number, py: number, s: number, cx = 540, cy = 860): Pick<Pose, "x" | "y" | "s"> {
   return { x: cx - s * (px + BEZEL - PHONE_OUTER_W / 2), y: cy - s * (py + BEZEL - PHONE_OUTER_H / 2), s };
-}
-
-/** Canvas point of a screen point for a pose (no rotation), e.g. to anchor overlays to the UI. */
-export function toCanvas(p: Pose, px: number, py: number) {
-  return { x: p.x + p.s * (px + BEZEL - PHONE_OUTER_W / 2), y: p.y + p.s * (py + BEZEL - PHONE_OUTER_H / 2) };
 }
 
 /**
@@ -54,9 +49,6 @@ export function track(keys: Key[]) {
     return full[full.length - 1]![1];
   };
 }
-
-/** Depth of field (canvas px) on the phone while the capture card floats in front of it. */
-export const dof = (f: number) => 7 * progress(f, 340, 50, EASE.inOut) * (1 - progress(f, 588, 44, EASE.inOut));
 
 /** Screen-space speed (px/frame) of the phone, for velocity-based blur. */
 export function speed(cam: (f: number) => Pose, frame: number) {

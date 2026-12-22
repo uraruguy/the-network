@@ -7,7 +7,7 @@
  * Then `scripts/dev/seed-people.ts seed 280` adds the crowd. Every name is a well-known placeholder
  * ("John Doe" and its counterparts elsewhere). Dates are relative to today in the owner's time zone,
  * so the screens look the same whenever this runs: three follow-ups due today, two later this week,
- * two notes on Hanako from today, and four inner-circle people last seen 2–3 months ago (Today →
+ * two notes on Hanako from today, and four inner-circle people last seen 2–3 months ago (Home →
  * Reconnect). Rows carry `source_kind` / `source` = 'dev-demo'; `seed` also sets the owner's name,
  * home city and time zone, which `clean` leaves alone. Refuses to run against anything but localhost.
  */

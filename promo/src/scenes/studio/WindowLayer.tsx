@@ -58,7 +58,7 @@ export function WindowLayer({
     >
       {blurred && (
         <svg width="0" height="0" style={{ position: "absolute" }}>
-          <filter id={blurId} x="-5%" y="-5%" width="110%" height="110%">
+          <filter id={blurId} colorInterpolationFilters="sRGB" x="-5%" y="-5%" width="110%" height="110%">
             <feGaussianBlur stdDeviation={`${bx.toFixed(2)} ${by.toFixed(2)}`} />
           </filter>
         </svg>

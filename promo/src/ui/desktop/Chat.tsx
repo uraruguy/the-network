@@ -1,203 +1,136 @@
-import { Check, History, PencilLine, Sparkles, SquarePen } from "lucide-react";
-import { Avatar } from "../../kit/Avatar";
-import { Composer, ModelPicker, Spinner, cn } from "./parts";
+import { ArrowUp, Check, History, PencilLine, SquarePen } from "lucide-react";
+import type { ReactNode } from "react";
+import { Caret, Segmented, Spinner, cn } from "./parts";
 
 export const QUESTION = "Who do I know in Lisbon who climbs?";
-/** The answer as the assistant links people: one row per person (avatar, name, why). */
-export const ANSWER = {
+const ANSWER = {
   lead: "Three people in Lisbon climb:",
-  rows: [
-    { name: "Anna Kowalska", line: "Product designer at Figma · boulders on Thursdays. You met her at Web Summit today." },
-    { name: "Juan Pérez", line: "Founder · raising a seed round. Invited you on a climbing trip to Sintra." },
-    { name: "Marie Dupont", line: "Designer · climbs at Lisbon Boulder Lab. She introduced you to Juan." },
+  people: [
+    ["Anna Kowalska", "product designer at Figma, boulders on Thursdays. You met at Web Summit today."],
+    ["Juan Pérez", "founder, raising a seed round. Invited you on a climbing trip to Sintra."],
+    ["Marie Dupont", "designer, climbs at Lisbon Boulder Lab. Introduced you to Juan."],
   ],
   tail: "Want me to plan a session with Anna on Thursday?",
-};
+} as const;
 
-export type Pill = { label: string; detail?: string; state: "running" | "done"; write?: boolean };
+export type Pill = { label: string; detail: string; running?: boolean; write?: boolean };
+type AnswerState = { lead: number; people: number[]; tail: number };
 
 function ToolPill({ p, appear, frame }: { p: Pill; appear: number; frame: number }) {
-  const running = p.state === "running";
   return (
-    <span
-      className={cn("inline-flex h-9 max-w-full items-center gap-2 rounded-full px-3.5 text-subhead font-medium select-none", running ? "bg-accent-soft text-accent-text" : "bg-fill-2 text-fg-2")}
-      style={{ opacity: appear, transform: `translateY(${(1 - appear) * 4}px) scale(${0.92 + 0.08 * appear})` }}
-    >
-      <span className="grid size-4 shrink-0 place-items-center">
-        {running ? <Spinner size={15} frame={frame} /> : p.write ? <PencilLine size={15} strokeWidth={2.4} className="text-accent-text" /> : <Check size={16} strokeWidth={2.8} className="text-accent-text" />}
+    <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-fill-1 pr-3 pl-2 text-footnote text-fg-2" style={{ opacity: appear, transform: `scale(${0.92 + 0.08 * appear})` }}>
+      <span className="grid size-3.5 shrink-0 place-items-center">
+        {p.running ? <Spinner size={13} frame={frame} /> : p.write ? <PencilLine size={12} strokeWidth={2.4} className="text-accent-text" /> : <Check size={13} strokeWidth={2.6} className="text-fg-3" />}
       </span>
-      <span className="truncate">
-        {p.label}
-        {running && "…"}
-      </span>
-      {p.detail && !running && <span className="truncate text-fg-3">· {p.detail}</span>}
+      {p.label}
+      {p.running ? "…" : <span className="text-fg-3">{p.detail}</span>}
     </span>
   );
 }
 
-/** The answer bubble: lead, person rows (pop in one by one via `rows`), tail line. */
-function Answer({ lead, rows, tail }: { lead: number; rows: number[]; tail: number }) {
-  return (
-    <div>
-      <p style={{ opacity: lead }}>{ANSWER.lead}</p>
-      <div className="mt-2 space-y-1">
-        {ANSWER.rows.map((r, i) => {
-          const a = rows[i] ?? 0;
-          return (
-            <div key={r.name} className="flex items-start gap-3 rounded-md px-1 py-1.5" style={{ opacity: a, transform: `translateY(${(1 - a) * 10}px)` }}>
-              <Avatar name={r.name} size={36} />
-              <div className="min-w-0 flex-1">
-                <div className="font-semibold text-accent-text">{r.name}</div>
-                <div className="text-subhead text-fg-2">{r.line}</div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <p className="mt-2" style={{ opacity: tail }}>
-        {ANSWER.tail}
-      </p>
-    </div>
-  );
-}
-
-/** Earlier today's exchanges (they match Today: Hanako's Berlin note, John's padel follow-up). */
+/** Earlier today's exchanges (they match Home: Hanako's Berlin note, John's padel follow-up). */
 const HISTORY: { q: string; pill: Pill; a: string }[] = [
-  { q: "Add a note to Hanako: she's in Berlin 12–15 May for a client workshop", pill: { label: "Note added", detail: "Hanako Yamada", state: "done", write: true }, a: "Added to Hanako Yamada's notes." },
-  { q: "Remind me about the padel rematch with John tomorrow", pill: { label: "Follow-up scheduled", detail: "John Doe", state: "done", write: true }, a: "Done. It's in tomorrow's digest." },
+  { q: "Add a note to Hanako: in Berlin 12–15 May for a client workshop", pill: { label: "Note added", detail: "Hanako Yamada", write: true }, a: "Added to Hanako Yamada’s notes." },
+  { q: "Remind me about the padel rematch with John tomorrow", pill: { label: "Follow-up scheduled", detail: "John Doe", write: true }, a: "Done. It’s in tomorrow’s digest." },
 ];
 
-function UserBubble({ text, style }: { text: string; style?: React.CSSProperties }) {
+function Mine({ children }: { children: ReactNode }) {
   return (
-    <div className="flex justify-end pl-10" style={style}>
-      <div className="rounded-lg rounded-br-xs bg-accent-fill px-4 py-2.5 text-body text-accent-fg specular">{text}</div>
+    <div className="flex justify-end pl-10">
+      <div className="rounded-lg rounded-br-xs px-4 py-2.5 text-body text-fg" style={{ background: "color-mix(in oklab, var(--accent) 15%, var(--surface-1))" }}>
+        {children}
+      </div>
     </div>
   );
 }
 
-/** Grows a block's height from 0 (`p` 0..1) so a bottom-anchored thread scrolls up smoothly. */
-function Grow({ p, max, children }: { p: number; max: number; children: React.ReactNode }) {
-  return <div style={{ maxHeight: max * Math.min(1, p), overflow: "hidden", opacity: Math.min(1, p * 1.3) }}>{children}</div>;
+/** Grows a block's height from 0 (`p` 0..1) so the bottom-anchored thread scrolls up smoothly. */
+function Grow({ p, max, children }: { p: number; max: number; children: ReactNode }) {
+  return <div style={{ maxHeight: p > 0.99 ? undefined : max * Math.min(1, p), overflow: p > 0.99 ? undefined : "hidden", opacity: Math.min(1, p * 1.3) }}>{children}</div>;
 }
 
+const LINK = { textDecoration: "underline", textDecorationColor: "color-mix(in oklab, var(--accent-text) 35%, transparent)", textUnderlineOffset: 3 } as const;
+
+/** Main-area centre of the send button. */
+export const SEND_BUTTON = { x: 916, y: 841 };
+
 /**
- * Chat (ChatView + ChatSession) at desktop width: header, 760 px column, composer with the
- * Smart/Fast picker. In `thread` mode the column shows earlier exchanges and is anchored to the
- * bottom like the app's stick-to-bottom list, so the new question rises in from the composer.
- * `typed` fills the composer; after `sent` the question becomes a bubble, pills run, and the
- * answer card fills in row by row.
+ * Chat (ChatView + ChatSession) at desktop width: the thread's title, the 680 px column anchored
+ * to the bottom, the composer with Smart/Fast. `typed` fills the composer; `sent` (0..1) moves the
+ * question into the thread, then the tools run and the answer streams in.
  */
-export function ChatPage({
-  typed,
-  caret,
-  sent,
-  pills,
-  answer,
-  frame,
-  sendPress = 0,
-  showEmpty = true,
-  thread = false,
-}: {
-  /** Render ChatEmpty before the first message (off when the film starts mid-question). */
-  showEmpty?: boolean;
-  /** Earlier exchanges above, list anchored to the bottom. */
-  thread?: boolean;
-  typed: string;
-  caret: boolean;
-  sent: number;
-  pills: { p: Pill; appear: number }[];
-  answer: { lead: number; rows: number[]; tail: number } | null;
-  frame: number;
-  sendPress?: number;
-}) {
+export function ChatPage({ typed, caret, sent, pills, answer, frame, sendPress }: { typed: string; caret: boolean; sent: number; pills: { p: Pill; appear: number }[]; answer: AnswerState | null; frame: number; sendPress: number }) {
+  const canSend = !!typed && sent === 0;
   return (
-    <div className="mx-auto flex w-full flex-col" style={{ maxWidth: 1100, padding: "32px 40px 0", height: 900 }}>
-      <div className="flex flex-col" style={{ height: 836 }}>
-        <header className="mx-auto mb-2 flex w-full max-w-[760px] items-center gap-2">
-          <h1 className="min-w-0 flex-1 text-title1 text-fg">Chat</h1>
-          <span className="glass specular grid size-11 place-items-center rounded-full text-fg-2">
-            <History size={20} />
-          </span>
-          <span className="glass specular grid size-11 place-items-center rounded-full text-fg-2">
-            <SquarePen size={20} />
-          </span>
-        </header>
-        <div className="relative min-h-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_14px)]">
-          {showEmpty && sent < 1 && (
-            <div className="absolute inset-0 mx-auto flex max-w-xl flex-col items-center justify-center gap-6 py-10 text-center" style={{ opacity: Math.max(0, 1 - sent * 3), transform: `translateY(${-sent * 20}px)` }}>
-              <div className="grid size-16 place-items-center rounded-full bg-accent-soft text-accent-text specular">
-                <Sparkles size={28} />
+    <div className="mx-auto flex flex-col" style={{ maxWidth: 1100, padding: "32px 40px 0", height: 868 }}>
+      <header className="flex min-h-11 items-center gap-1 text-fg-3 [&>span]:grid [&>span]:size-9 [&>span]:place-items-center">
+        <h1 className="flex-1 text-headline text-fg">Notes and follow-ups</h1>
+        <span>
+          <History size={18} />
+        </span>
+        <span>
+          <SquarePen size={18} />
+        </span>
+      </header>
+      <div className="relative min-h-0 flex-1 overflow-hidden" style={{ maskImage: "linear-gradient(to bottom, transparent, black 20px calc(100% - 20px), transparent)" }}>
+        <div className="absolute inset-x-0 bottom-0 mx-auto pb-6 text-body text-fg" style={{ width: 680 }}>
+          {HISTORY.map((h) => (
+            <div key={h.q} className="pb-6">
+              <Mine>{h.q}</Mine>
+              <div className="mt-6 mb-2">
+                <ToolPill p={h.pill} appear={1} frame={frame} />
               </div>
-              <div className="space-y-1.5">
-                <h2 className="text-title2 text-fg">Ask your network</h2>
-                <p className="text-subhead text-fg-2">It reads your people, notes and follow-ups — and can add notes and reminders for you.</p>
-              </div>
-              <ul className="grid w-full grid-cols-2 gap-2">
-                {["Who should I follow up with this week?", "Who haven't I talked to in a while?", "Who do I know in Ljubljana?", "Who could I go hiking with in Ljubljana?"].map((s) => (
-                  <li key={s} className="surface flex min-h-12 items-center rounded-md px-4 py-2.5 text-left text-subhead text-fg-2">
-                    {s}
-                  </li>
+              <p style={{ lineHeight: 1.5 }}>{h.a}</p>
+            </div>
+          ))}
+          <Grow p={sent} max={66}>
+            <Mine>{QUESTION}</Mine>
+            <div className="h-6" />
+          </Grow>
+          <Grow p={pills.length ? Math.max(...pills.map((x) => x.appear)) : 0} max={36}>
+            <div className="flex gap-1.5 pb-2">
+              {pills.map((x) => (
+                <ToolPill key={x.p.detail} p={x.p} appear={x.appear} frame={frame} />
+              ))}
+            </div>
+          </Grow>
+          {answer && (
+            <div style={{ lineHeight: 1.5 }}>
+              <Grow p={answer.lead} max={26}>
+                {ANSWER.lead}
+              </Grow>
+              <ul className="list-disc marker:text-fg-3">
+                {ANSWER.people.map(([name, line], i) => (
+                  <Grow key={name} p={answer.people[i] ?? 0} max={62}>
+                    <li className="ml-[1.25em] py-[0.15em] pl-[0.1em]">
+                      <span className="font-medium text-accent-text" style={LINK}>
+                        {name}
+                      </span>{" "}
+                      — {line}
+                    </li>
+                  </Grow>
                 ))}
               </ul>
-            </div>
-          )}
-          {thread && (
-            <div className="absolute inset-x-0 bottom-0 mx-auto flex w-full max-w-[760px] flex-col pb-6">
-              {HISTORY.map((h) => (
-                <div key={h.q} className="flex flex-col gap-2 pb-4">
-                  <UserBubble text={h.q} />
-                  <div className="flex flex-col items-start gap-2 pr-12">
-                    <ToolPill p={h.pill} appear={1} frame={frame} />
-                    <div className="surface max-w-full rounded-lg rounded-bl-xs px-4 py-3 text-body text-fg">{h.a}</div>
-                  </div>
-                </div>
-              ))}
-              <Grow p={sent} max={76}>
-                <UserBubble text={QUESTION} />
-                <div className="h-4" />
+              <Grow p={answer.tail} max={36}>
+                <p className="pt-[0.6em]">{ANSWER.tail}</p>
               </Grow>
-              <Grow p={pills.length ? Math.max(...pills.map((x) => x.appear)) : 0} max={44}>
-                <div className="flex flex-wrap gap-1.5 pb-2">
-                  {pills.map((x, i) => (
-                    <ToolPill key={i} p={x.p} appear={x.appear} frame={frame} />
-                  ))}
-                </div>
-              </Grow>
-              <Grow p={answer ? answer.lead : 0} max={340}>
-                {answer && (
-                  <div className="pr-12">
-                    <div className="surface w-full max-w-full rounded-lg rounded-bl-xs px-4 py-3 text-body text-fg">
-                      <Answer {...answer} />
-                    </div>
-                  </div>
-                )}
-              </Grow>
-            </div>
-          )}
-          {!thread && sent > 0 && (
-            <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 pt-2 pb-6">
-              <div className="flex justify-end pl-10" style={{ opacity: sent, transform: `translateY(${(1 - sent) * 30}px) scale(${0.96 + 0.04 * sent})`, transformOrigin: "right bottom" }}>
-                <div className="rounded-lg rounded-br-xs bg-accent-fill px-4 py-2.5 text-body text-accent-fg specular">{QUESTION}</div>
-              </div>
-              <div className="flex flex-col items-start gap-2 pr-12">
-                {pills.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {pills.map((x, i) => (
-                      <ToolPill key={i} p={x.p} appear={x.appear} frame={frame} />
-                    ))}
-                  </div>
-                )}
-                {answer && (
-                  <div className="surface w-full max-w-full rounded-lg rounded-bl-xs px-4 py-3 text-body text-fg" style={{ opacity: Math.min(1, answer.lead * 2) }}>
-                    <Answer {...answer} />
-                  </div>
-                )}
-              </div>
             </div>
           )}
         </div>
-        <div className="mx-auto w-full max-w-[760px] pt-2 pb-4">
-          <Composer value={sent > 0 ? "" : typed} placeholder="Ask, add a note, plan a follow-up…" caret={caret} canSend={!!typed && sent === 0} accessory={<ModelPicker />} pressed={sendPress} />
+      </div>
+      <div className="mx-auto w-full pt-2" style={{ maxWidth: 680 }}>
+        <div className="surface rounded-xl" style={{ borderColor: "var(--accent)", boxShadow: "0 0 0 4px var(--accent-soft), var(--shadow-e2)" }}>
+          <div className="min-h-[40px] px-4 pt-3.5 pb-1 text-body">
+            {canSend ? <span className="text-fg">{typed}</span> : null}
+            <Caret on={caret} />
+            {!canSend && <span className="text-fg-4">Ask, add a note, plan a follow-up…</span>}
+          </div>
+          <div className="flex items-center justify-between p-2 pt-1">
+            <Segmented size="sm" options={[{ label: "Smart" }, { label: "Fast" }]} />
+            <span className={cn("grid size-9 place-items-center rounded-full", canSend ? "bg-accent-fill text-accent-fg" : "bg-fill-2 text-fg-4")} style={{ transform: `scale(${1 - 0.1 * sendPress})` }}>
+              <ArrowUp size={19} strokeWidth={2.6} />
+            </span>
+          </div>
         </div>
       </div>
     </div>

@@ -13,7 +13,7 @@ export function KitPreview() {
       <AbsoluteFill style={{ padding: 120, flexDirection: "row", alignItems: "center", gap: 120 }}>
         <div>
           <Logo size={96} />
-          <Headline at={0} kicker="01 · Follow-ups" lines={["Never forget", [{ text: "to " }, { text: "reach out.", accent: true }]]} sub="Today shows who's due and who you haven't talked to in a while." />
+          <Headline at={0} kicker="01 · Follow-ups" lines={["Never forget", [{ text: "to " }, { text: "reach out.", accent: true }]]} sub="Home shows who's due and who you haven't talked to in a while." />
         </div>
         <div style={{ transform: "scale(1.05)" }}>
           <IPhone>

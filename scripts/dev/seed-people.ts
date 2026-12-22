@@ -151,7 +151,7 @@ async function seed(count: number) {
       home_location_id: rand() < 0.9 ? pick(weightedLocs).id : null,
       warmth,
       circle: pick(CIRCLES),
-      // The inner circle is seen often (< 60 days), so Today's "Reconnect" isn't filled with seeded rows.
+      // The inner circle is seen often (< 60 days), so Home's "Reconnect" isn't filled with seeded rows.
       last_interaction_at:
         warmth === "inner" ? new Date(now - Math.floor(rand() * 50 * DAY)) : rand() < 0.85 ? new Date(now - Math.floor(rand() ** 2 * 720 * DAY)) : null,
       next_followup_at: rand() < 0.2 ? new Date(now + Math.floor((rand() * 90 - 10) * DAY)) : null,

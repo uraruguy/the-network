@@ -20,8 +20,10 @@ export function initials(name: string) {
 
 export function avatarGradient(name: string) {
   const hue = hueFor(name);
-  return `linear-gradient(145deg, oklch(var(--avatar-l1) var(--avatar-c) ${hue}), oklch(var(--avatar-l2) var(--avatar-c) ${(hue + 18) % 360}))`;
+  return `linear-gradient(160deg, oklch(var(--avatar-l1) var(--avatar-c) ${hue}), oklch(var(--avatar-l2) var(--avatar-c) ${hue}))`;
 }
+
+const avatarInk = (name: string) => `oklch(var(--avatar-fg-l) var(--avatar-fg-c) ${hueFor(name)})`;
 
 /** The app's initials avatar (glass/Avatar.tsx), pixel-for-pixel. */
 export function Avatar({ name, size = 40, style, ring = true }: { name: string; size?: number; style?: CSSProperties; ring?: boolean }) {
@@ -31,8 +33,8 @@ export function Avatar({ name, size = 40, style, ring = true }: { name: string; 
       style={{ width: size, height: size, ...style }}
     >
       <span
-        className="grid h-full w-full place-items-center font-semibold text-white select-none"
-        style={{ fontSize: Math.round(size * 0.4), letterSpacing: "-0.01em", background: avatarGradient(name) }}
+        className="grid h-full w-full place-items-center font-semibold select-none"
+        style={{ fontSize: Math.round(size * 0.4), letterSpacing: "-0.01em", color: avatarInk(name), background: avatarGradient(name) }}
       >
         {initials(name)}
       </span>

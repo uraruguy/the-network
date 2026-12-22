@@ -59,7 +59,7 @@
   background: var(--accent-fill);
   color: var(--accent-fg);
   font-weight: 600;
-  transform: translateY(-200%);
+  transform: translateY(calc(-200% - var(--sat)));
 }
 .skip-link:focus-visible {
   transform: none;
@@ -88,8 +88,12 @@
 }
 
 /* ---- Tab bar ----------------------------------------------------------- */
-.tab-bar {
+/* Named only during a transition: a named element is a backdrop root, which would leave the glass
+   inside it with nothing to blur. */
+:root:active-view-transition .tab-bar {
   view-transition-name: tab-bar;
+}
+.tab-bar {
   padding-bottom: max(10px, var(--sab));
   transition:
     transform var(--spring-sheet-dur) var(--spring-sheet),
