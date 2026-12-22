@@ -66,6 +66,8 @@ export function Combobox<T>(props: ComboboxProps<T>) {
   const [loading, setLoading] = useState(false);
   const seq = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Typed or moved through the open list. Until then its highlight is only a default, not a choice. */
+  const steered = useRef(false);
 
   const run = useCallback(
     (q: string) => {
@@ -156,10 +158,18 @@ export function Combobox<T>(props: ComboboxProps<T>) {
         // the sheet" would silently wipe the field. Skip that: the key reaches the sheet instead.
         // (With the popup open, Escape still just closes the popup.)
         if (e.key === "Escape" && e.currentTarget.getAttribute("aria-expanded") !== "true") e.preventBaseUIHandler();
-        // The list still shows the previous query's results: Return would pick the wrong one.
-        if (e.key === "Enter" && loading) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") steered.current = true;
+        if (e.key !== "Enter" || e.currentTarget.getAttribute("aria-expanded") !== "true") return;
+        if (loading) {
+          // Still the previous query's results.
           e.preventDefault();
+          e.stopPropagation();
           e.preventBaseUIHandler();
+        } else if (!steered.current) e.preventBaseUIHandler();
+        else if (e.metaKey || e.ctrlKey) {
+          // Base UI leaves ⌘↩ to the form, which submits next: take the highlighted row first.
+          const row = document.getElementById(e.currentTarget.getAttribute("aria-activedescendant") ?? "");
+          if (row?.ariaSelected !== "true") row?.click();
         }
       }}
       className="h-8 min-w-24 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-fg-4"
@@ -175,12 +185,14 @@ export function Combobox<T>(props: ComboboxProps<T>) {
       inputValue={props.multiple ? query : undefined}
       onInputValueChange={(v, d) => {
         setQuery(v);
+        steered.current = d.reason === "input-change";
         if (d.reason !== "item-press") run(v);
       }}
       onOpenChange={(open, d) => {
         // Typing opens the popup right after it ran (or scheduled) its own search; running
         // another one here would cancel that pending debounced search.
         if (!open || d.reason === "input-change") return;
+        steered.current = false;
         // Opened by click/arrow keys: search what's typed, or everything when the field just
         // shows the current selection.
         const showsSelection = !props.multiple && props.value !== null && query === getLabel(props.value);

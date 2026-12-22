@@ -42,16 +42,6 @@ const newDraft = (session: number, initial: ComposerValues): Draft => ({ session
 type Flags = { ready: boolean; dirty: boolean };
 type BodyHandle = { submit: () => boolean; closePanel: () => boolean };
 
-/** ⌘↩ takes the suggestion Return would (a city, a tag). False while suggestions are still loading. */
-function pickHighlighted(field: HTMLInputElement): boolean {
-  if (field.getAttribute("aria-expanded") !== "true") return true;
-  const byAttribute = (name: string) => document.getElementById(field.getAttribute(name) ?? "");
-  if (byAttribute("aria-controls")?.closest("[aria-busy=true]")) return false;
-  const option = byAttribute("aria-activedescendant");
-  if (option?.ariaSelected !== "true") flushSync(() => option?.click());
-  return true;
-}
-
 /**
  * The person composer in a sheet: a big name with a live avatar, an optional first note, and
  * every other property one tap away as a chip. One primary action (also ⌘↩ from anywhere);
@@ -90,7 +80,7 @@ export function ComposerSheet({ open, onOpenChange, mode, title, submitLabel, in
   const submit = useCallback(() => {
     if (finished.current) return;
     const field = document.activeElement as HTMLInputElement | null;
-    if (field?.value && !pickHighlighted(field)) return;
+    flushSync(() => {}); // what ⌘↩ just picked in the field
     flushSync(() => field?.blur()); // adds a tag that's still being typed
     if (!body.current?.submit()) {
       if (document.activeElement === document.body) field?.focus();

@@ -81,9 +81,9 @@ export function TagInput({ value, onChange, suggestions = [], placeholder = "Add
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && !e.nativeEvent.isComposing && query.trim() && !highlighted.current) {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing && query.trim() && (!highlighted.current || e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      add([query]);
+      add([highlighted.current?.name ?? query]);
       setQuery("");
     }
     // Base UI clears every chip on Escape when the popup is closed; let Escape close the sheet instead.
