@@ -192,7 +192,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
         // Typing opens the popup right after it ran (or scheduled) its own search; running
         // another one here would cancel that pending debounced search.
         if (!open || d.reason === "input-change") return;
-        steered.current = false;
+        steered.current = d.reason === "list-navigation" && (props.multiple || !props.value);
         // Opened by click/arrow keys: search what's typed, or everything when the field just
         // shows the current selection.
         const showsSelection = !props.multiple && props.value !== null && query === getLabel(props.value);
