@@ -41,15 +41,15 @@ export function HomeHero({ children }: { children: ReactNode }) {
 }
 
 function Greeting() {
-  // Clock text only after hydration; until then its space is reserved invisibly.
+  // The server's clock and time zone aren't the device's: until hydration, fixed text holds the space.
   const hydrated = useHydrated();
   const now = useNow();
   const profile = useReadyData(useProfile());
   return (
     <header className="flex items-start justify-between gap-3 pb-5 lg:justify-center lg:pt-[6vh] lg:pb-7 lg:text-center">
       <div className="min-w-0" style={{ visibility: hydrated ? undefined : "hidden" }}>
-        <p className="text-subhead text-fg-3">{formatDate(now, { weekday: "long", day: "numeric", month: "long", year: undefined })}</p>
-        <h1 className="mt-0.5 text-title1 text-balance text-fg sm:text-large-title">{greeting(now, profile?.displayName)}</h1>
+        <p className="text-subhead text-fg-3">{hydrated ? formatDate(now, { weekday: "long", day: "numeric", month: "long", year: undefined }) : "Today"}</p>
+        <h1 className="mt-0.5 text-title1 text-balance text-fg sm:text-large-title">{hydrated ? greeting(now, profile?.displayName) : "Good evening"}</h1>
         <Counts />
       </div>
       <Link href="/settings" transitionTypes={TAB} aria-label="Settings" className="pressable hit-44 mt-1 rounded-full lg:hidden">
