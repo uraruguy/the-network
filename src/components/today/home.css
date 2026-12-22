@@ -1,0 +1,90 @@
+/* Home: the greeting that folds away while searching, and the row of recent people. */
+.home-greeting {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--spring-smooth-dur) var(--spring-smooth),
+    opacity var(--dur-fast) var(--ease-out);
+}
+.home-greeting > * {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (max-width: 1023.98px) {
+  .home[data-searching] .home-greeting,
+  :root[data-keyboard] .home .home-greeting {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.recent {
+  position: relative;
+  display: flex;
+  width: 74px;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding-block: 6px;
+  border-radius: var(--r-md);
+  animation: recent-in var(--spring-pop-dur) var(--spring-pop) backwards;
+  animation-delay: calc(var(--i, 0) * 28ms);
+  -webkit-tap-highlight-color: transparent;
+}
+.recent-avatar {
+  display: block;
+  transition:
+    transform var(--spring-pop-dur) var(--spring-pop),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+.recent:active .recent-avatar {
+  transform: scale(0.94);
+}
+.recent-card {
+  display: none;
+}
+@media (hover: hover) {
+  .recent:hover .recent-avatar,
+  .recent:focus-visible .recent-avatar {
+    transform: translateY(-4px) scale(1.08);
+    box-shadow: var(--shadow-e3);
+  }
+  /* Dock-style: the neighbours lean in a little. */
+  .recent:has(+ .recent:hover) .recent-avatar,
+  .recent:hover + .recent .recent-avatar {
+    transform: translateY(-1px) scale(1.03);
+  }
+  .recent-card {
+    position: absolute;
+    z-index: 10;
+    top: calc(100% + 2px);
+    left: 50%;
+    display: block;
+    width: 220px;
+    padding: 10px 14px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -6px) scale(0.96);
+    transform-origin: 50% 0;
+    transition:
+      transform var(--spring-snappy-dur) var(--spring-snappy),
+      opacity var(--dur-fast) var(--ease-out),
+      visibility var(--dur-fast);
+    visibility: hidden;
+  }
+  .recent:hover .recent-card,
+  .recent:focus-visible .recent-card {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+    transition-delay: 120ms;
+  }
+}
+@keyframes recent-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.8);
+  }
+}

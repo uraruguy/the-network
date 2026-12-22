@@ -26,7 +26,7 @@ export function protectedResourceResponse(): Response {
     additionalMetadata: {
       bearer_methods_supported: ["header"],
       resource_name: "The Network",
-      resource_documentation: `${appOrigin()}/settings#connected-apps`,
+      resource_documentation: `${appOrigin()}/settings/apps`,
     },
   });
   return Response.json(metadata, { headers: { ...CORS, "Cache-Control": "public, max-age=3600" } });

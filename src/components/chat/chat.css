@@ -1,5 +1,88 @@
-/* Chat: answer typography, links, "thinking" dots and the running-tool shimmer. Tokens only. */
+/* Chat: the frame and its empty state, answer typography, "thinking" dots and the running-tool shimmer. */
 
+/* Exactly the space between the page's top and the tab bar, or the keyboard while it is open. */
+.chat {
+  --chat-w: 680px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--page-pt) - max(var(--page-pb), var(--kb-inset, 0px) + 8px));
+}
+.chat-stage {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.chat-column {
+  width: 100%;
+  max-width: var(--chat-w);
+  margin-inline: auto;
+}
+.chat-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 20px calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, black 20px calc(100% - 20px), transparent);
+}
+.chat-greeting {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-block: 16px;
+  text-align: center;
+}
+.chat-starters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: var(--chat-w);
+  margin-inline: auto;
+}
+
+/* Phones: the composer stays in thumb reach, the starters right above it. */
+@media (max-width: 1023.98px) {
+  .chat-stage[data-empty] .chat-composer {
+    order: 1;
+    margin-top: 20px;
+  }
+  :root[data-keyboard] .chat-greeting {
+    visibility: hidden;
+    padding: 0;
+  }
+}
+/* Desktop: greeting, composer and starters as one group, a little above the middle. */
+@media (min-width: 1024px) {
+  .chat-greeting {
+    flex: none;
+    padding: 14dvh 0 28px;
+  }
+  .chat-starters {
+    margin-top: 20px;
+  }
+}
+
+.composer {
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+.composer:focus-within {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 4px var(--accent-soft),
+    var(--shadow-e2);
+}
+.composer-input {
+  transition: height var(--spring-snappy-dur) var(--spring-snappy);
+}
+
+.chat-mine { background: color-mix(in oklab, var(--accent) 15%, var(--surface-1)); }
+
+.prose-chat { width: 100%; min-width: 0; line-height: 1.5; overflow-wrap: break-word; }
 .prose-chat > * + * { margin-top: 0.6em; }
 .prose-chat p { margin: 0; }
 .prose-chat p + p { margin-top: 0.5em; }
@@ -7,7 +90,7 @@
 .prose-chat ol { padding-left: 1.25em; margin: 0.35em 0; }
 .prose-chat ul { list-style: disc; }
 .prose-chat ol { list-style: decimal; }
-.prose-chat li { margin: 0.2em 0; padding-left: 0.1em; }
+.prose-chat li { margin: 0.3em 0; padding-left: 0.1em; }
 .prose-chat li::marker { color: var(--fg-3); }
 .prose-chat li > p { margin: 0; }
 .prose-chat strong { font-weight: 600; }
@@ -15,7 +98,7 @@
 .prose-chat h1,
 .prose-chat h2,
 .prose-chat h3,
-.prose-chat h4 { font-weight: 600; margin: 0.7em 0 0.25em; font-size: 1.05em; letter-spacing: -0.01em; }
+.prose-chat h4 { font-weight: 600; margin: 1em 0 0.3em; }
 .prose-chat blockquote { border-left: 2px solid var(--separator); padding-left: 0.75em; color: var(--fg-2); }
 .prose-chat hr { border: 0; border-top: 0.5px solid var(--separator); margin: 0.8em 0; }
 .prose-chat code { font-family: var(--font-mono); font-size: 0.88em; background: var(--fill-2); padding: 0.08em 0.35em; border-radius: var(--r-xs); }
@@ -23,8 +106,9 @@
 .prose-chat pre code { background: none; padding: 0; font-size: 1em; }
 .prose-chat table { border-collapse: collapse; font-size: 0.92em; margin: 0.4em 0; display: block; overflow-x: auto; }
 .prose-chat td,
-.prose-chat th { border: 0.5px solid var(--separator); padding: 0.3em 0.6em; text-align: left; }
-.prose-chat th { font-weight: 600; background: var(--fill-1); }
+.prose-chat th { border-bottom: 0.5px solid var(--separator); padding: 0.45em 1.2em 0.45em 0; text-align: left; vertical-align: top; }
+.prose-chat th { font-weight: 500; color: var(--fg-3); }
+.prose-chat tr:last-child td { border-bottom: 0; }
 
 .chat-link {
   color: var(--accent-text);
@@ -66,23 +150,15 @@
   to { background-position: -150% 0; }
 }
 
-/* Starter suggestions rise in, staggered by --i (the listItem motion preset, in CSS). CSS
-   keyframes play from the first paint of the server HTML: nothing waits on JS to become visible. */
+/* Greeting, starters and new messages rise in, staggered by --i. */
 .chat-rise {
   animation: chat-rise var(--spring-smooth-dur) var(--spring-smooth) both;
-  animation-delay: calc(var(--i, 0) * 20ms);
+  animation-delay: calc(var(--i, 0) * 40ms);
 }
 @keyframes chat-rise {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(10px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-dots span,
-  .chat-shimmer { animation: none; }
-  .chat-rise { animation-name: chat-fade; }
   .chat-shimmer { -webkit-text-fill-color: currentColor; background: none; }
-}
-
-@keyframes chat-fade {
-  from { opacity: 0; }
 }

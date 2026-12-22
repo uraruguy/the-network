@@ -23,8 +23,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: [
     // Canvas colour (--bg) per scheme; ThemeSync pins both when the user overrides the OS.
-    { media: "(prefers-color-scheme: light)", color: "#f7fbfb" },
-    { media: "(prefers-color-scheme: dark)", color: "#070f10" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f7f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#070b0c" },
   ],
   width: "device-width",
   initialScale: 1,

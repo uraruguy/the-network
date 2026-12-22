@@ -54,31 +54,18 @@ export function ListSkeleton({ rows = 4, avatar = true, lines = 2, className }: 
   );
 }
 
-/** Placeholder for <Composer>: same capsule height and the hover-device hint row beneath. */
-export function ComposerSkeleton({ className, hint = true }: { className?: string; hint?: boolean }) {
-  return (
-    <div className={className}>
-      <div className="glass-thick specular flex h-[49px] items-center gap-3 rounded-xl p-1.5 pl-4">
-        <Bar className="h-3.5 w-2/5" />
-        <span className="ml-auto size-9 shrink-0 rounded-full bg-fill-2" />
-      </div>
-      {hint && <div aria-hidden className="mt-1.5 hidden h-4 [@media(hover:hover)]:block" />}
-    </div>
-  );
-}
-
 /** Inset-grouped settings card placeholder (icon tile + label + value). */
 export function InsetGroupSkeleton({ rows = 3, header = true }: { rows?: number; header?: boolean }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       {header && (
-        <div className="flex h-[18px] items-center px-4">
-          <Bar className="h-2.5 w-20" />
+        <div className="flex h-5 items-center px-4">
+          <Bar className="h-3 w-24" />
         </div>
       )}
       <div className="surface overflow-hidden rounded-lg">
         {Array.from({ length: rows }).map((_, i) => (
-          <div key={i} className="relative flex min-h-11 items-center gap-3 px-4 py-2.5">
+          <div key={i} className="relative flex min-h-12 items-center gap-3 px-4 py-2.5">
             <Bar className="size-[30px] shrink-0 rounded-xs" />
             <Bar className="h-3.5" style={{ width: `${34 + ((i * 19) % 26)}%` }} />
             <Bar className="ml-auto h-3 w-12" />

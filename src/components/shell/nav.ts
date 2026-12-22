@@ -1,4 +1,4 @@
-import { Globe2, MessageCircle, Settings, Sun, Users, type LucideIcon } from "lucide-react";
+import { Globe2, House, MessageCircle, Settings, Users, type LucideIcon } from "lucide-react";
 
 export type NavItem = {
   href: string;
@@ -19,16 +19,19 @@ const preloadGlobe = () => void import("@/components/globe/GlobeView").then((m) 
 const preloadChat = () => void import("@/components/chat/ChatView").catch(() => {});
 
 export const NAV: readonly NavItem[] = [
-  { href: "/today", label: "Today", icon: Sun },
+  { href: "/today", label: "Home", icon: House },
   { href: "/people", label: "People", icon: Users },
   { href: "/globe", label: "Globe", icon: Globe2, also: ["/graph"], preload: preloadGlobe },
   { href: "/chat", label: "Chat", icon: MessageCircle, preload: preloadChat },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
+/** The phone tab bar: Settings sits behind your avatar on Home, which leaves room for the add button. */
+export const TABS = NAV.slice(0, -1);
+
 const under = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
-/** Index of the tab that owns `pathname`, or -1 (e.g. /import). */
+/** Index in NAV of the item that owns `pathname`, or -1 (e.g. /import). */
 export function activeNavIndex(pathname: string): number {
   return NAV.findIndex((item) => under(pathname, item.href) || item.also?.some((p) => under(pathname, p)));
 }

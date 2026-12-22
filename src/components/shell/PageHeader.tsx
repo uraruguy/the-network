@@ -10,14 +10,10 @@ export type PageHeaderProps = {
   title: ReactNode;
   /** Line under the large title. */
   subtitle?: ReactNode;
-  /** Small line above the large title (e.g. today's date). */
-  eyebrow?: ReactNode;
   /** Trailing nav-bar buttons (IconButton / GlassButton). Stay visible while scrolling. */
   actions?: ReactNode;
   /** iOS back button in the nav bar; animates with the `nav-back` transition. */
   back?: { href: string; label: string };
-  /** Title shown in the compact bar once the large title scrolls away (default: `title`). */
-  compactTitle?: ReactNode;
   /**
    * `large` (default): iOS large title that collapses into the bar on scroll.
    * `inline`: no large title — the title sits in the bar from the start (detail screens).
@@ -30,14 +26,14 @@ export type PageHeaderProps = {
  * iOS-style navigation header. Renders siblings into the page:
  *  1. a sticky nav bar (back button · compact title · actions) that is transparent at the top
  *     and becomes a blurred scroll-edge bar once content scrolls under it;
- *  2. in `large` mode, the large title block (eyebrow · title · subtitle), whose compact copy
+ *  2. in `large` mode, the large title block (title · subtitle), whose compact copy
  *     fades into the bar when it scrolls away (IntersectionObserver sentinel → data-scrolled).
  *
  * Put it first in the page, directly inside the page's root element (not inside a short wrapper,
  * or the bar can only stick within that wrapper). The bar pulls itself up into the shell's top
  * padding so it sits under the status bar / at the top of the content column.
  */
-export function PageHeader({ title, subtitle, eyebrow, actions, back, compactTitle, display = "large", className }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, actions, back, display = "large", className }: PageHeaderProps) {
   const barRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -83,7 +79,7 @@ export function PageHeader({ title, subtitle, eyebrow, actions, back, compactTit
             <h1 className={cn("page-bar-title truncate text-headline text-fg", className)}>{title}</h1>
           ) : (
             <div className="page-bar-title truncate text-headline text-fg" aria-hidden>
-              {compactTitle ?? title}
+              {title}
             </div>
           )}
           <div className="flex min-w-0 flex-1 basis-0 items-center justify-end gap-2">{actions}</div>
@@ -94,7 +90,6 @@ export function PageHeader({ title, subtitle, eyebrow, actions, back, compactTit
       ) : (
         <>
           <header className={cn("page-title-block", className)}>
-            {eyebrow && <div className="mb-0.5 text-footnote font-semibold tracking-[0.02em] text-fg-3 uppercase">{eyebrow}</div>}
             <h1 className="text-title1 text-balance text-fg sm:text-large-title">{title}</h1>
             {subtitle && <div className="mt-1 text-subhead text-fg-2">{subtitle}</div>}
           </header>

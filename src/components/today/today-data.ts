@@ -1,5 +1,5 @@
 /**
- * Pure helpers behind the Today screen (no React) — unit-tested in today-data.test.ts.
+ * Pure helpers behind Home (no React) — unit-tested in today-data.test.ts.
  */
 import type { Warmth } from "@/lib/constants";
 
@@ -11,6 +11,15 @@ export function greeting(now: number | Date, name?: string | null): string {
   const g = h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
   const first = name?.trim().split(/\s+/)[0];
   return first ? `${g}, ${first}` : g;
+}
+
+/** First names, with a last initial where two of them are the same ("Ana K.", "Ana P."). */
+export function shortNames(names: readonly string[]): string[] {
+  const parts = names.map((n) => n.trim().split(/\s+/));
+  return parts.map(([first = "", ...rest], i) => {
+    const last = rest.at(-1);
+    return last && parts.some((p, j) => j !== i && p[0] === first) ? `${first} ${last[0]}.` : first;
+  });
 }
 
 export function startOfDay(t: number | Date): Date {
@@ -41,27 +50,23 @@ export function weekHorizon(now: number | Date): Date {
 type Dated = { dueAt: string | Date };
 
 /** Splits open reminders into due (overdue + today) and the rest of the coming week. */
-export function splitReminders<T extends Dated>(rows: readonly T[], now: number | Date): { due: T[]; week: T[]; overdue: number } {
-  const today = startOfDay(now).getTime();
+export function splitReminders<T extends Dated>(rows: readonly T[], now: number | Date): { due: T[]; week: T[] } {
   const tonight = endOfDay(now).getTime();
   const horizon = weekHorizon(now).getTime();
   const due: T[] = [];
   const week: T[] = [];
-  let overdue = 0;
   for (const r of rows) {
     const t = new Date(r.dueAt).getTime();
-    if (t <= tonight) {
-      due.push(r);
-      if (t < today) overdue++;
-    } else if (t <= horizon) week.push(r);
+    if (t <= tonight) due.push(r);
+    else if (t <= horizon) week.push(r);
   }
-  return { due, week, overdue };
+  return { due, week };
 }
 
 export type StatCounts = { overdue: number; dueToday: number; upcoming7d: number };
 
 /**
- * The Today tiles after completing (-1) or un-completing (+1) one open follow-up: the counter
+ * The due count on Home after completing (-1) or un-completing (+1) one open follow-up: the counter
  * its due date falls in (overdue · due today · the next 7 days, as /api/stats counts them), and
  * nothing for later ones.
  */

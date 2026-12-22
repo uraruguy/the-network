@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChevronRight, CircleAlert, CircleCheck, CircleDashed, RefreshCw, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { IconButton } from "@/components/ui/IconButton";
+import { GroupHeader } from "@/components/ui/InsetGroup";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import type { SetupItem, SetupState } from "@/lib/connections/setup-status";
@@ -26,9 +27,9 @@ function Ring({ done, total }: { done: number; total: number }) {
   const c = 2 * Math.PI * r;
   const pct = total ? done / total : 0;
   return (
-    <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label={`${done} of ${total} done`} className="shrink-0 -rotate-90">
+    <svg width="48" height="48" viewBox="0 0 64 64" role="img" aria-label={`${done} of ${total} done`} className="shrink-0 -rotate-90">
       <circle cx="32" cy="32" r={r} fill="none" strokeWidth="7" className="stroke-fill-3" />
-      <circle cx="32" cy="32" r={r} fill="none" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${c * pct} ${c}`} className="stroke-accent transition-[stroke-dasharray] duration-500" />
+      <circle cx="32" cy="32" r={r} fill="none" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${c * pct} ${c}`} className="stroke-accent transition-[stroke-dasharray] duration-[var(--spring-sheet-dur)] ease-[var(--spring-sheet)]" />
     </svg>
   );
 }
@@ -52,12 +53,12 @@ export function SetupChecklist({ compact }: { compact?: boolean }) {
       <div className="surface flex items-center gap-4 rounded-lg p-4">
         <Ring done={data.done} total={data.total} />
         <div className="min-w-0 flex-1">
-          <p className="text-headline">{data.complete ? "Everything is set up" : `${data.total - data.done} thing${data.total - data.done === 1 ? "" : "s"} left`}</p>
+          <p className="text-headline text-fg">{data.complete ? "Everything is set up" : `${data.total - data.done} thing${data.total - data.done === 1 ? "" : "s"} left`}</p>
           <p className="text-footnote text-fg-3">
             {data.done} of {data.total} done · checked <RelativeTime date={data.checkedAt} format={(d, now) => formatRelative(new Date(Math.min(d.getTime(), now)), now)} />
           </p>
         </div>
-        <IconButton label="Check again" icon={<RefreshCw className={cn(isFetching && "animate-spin")} />} onClick={() => refetch()} disabled={isFetching} />
+        <IconButton label="Check again" variant="plain" icon={<RefreshCw className={cn(isFetching && "animate-spin")} />} onClick={() => refetch()} disabled={isFetching} />
       </div>
       <ItemGroup items={required} />
       {optional.length > 0 && <ItemGroup header="Optional" items={optional} />}
@@ -67,8 +68,8 @@ export function SetupChecklist({ compact }: { compact?: boolean }) {
 
 function ItemGroup({ header, items }: { header?: string; items: SetupItem[] }) {
   return (
-    <section className="space-y-1.5">
-      {header && <h3 className="px-4 text-footnote font-medium tracking-[0.02em] text-fg-3 uppercase">{header}</h3>}
+    <section className="space-y-2">
+      {header && <GroupHeader>{header}</GroupHeader>}
       <ul className="surface overflow-hidden rounded-lg">
         {items.map((item) => (
           <SetupRow key={item.id} item={item} />
@@ -82,7 +83,7 @@ function SetupRow({ item }: { item: SetupItem }) {
   const showCmd = !!item.command && item.state !== "ok";
   const body = (
     <>
-      <span className="mt-0.5 grid size-6 shrink-0 place-items-center [&_svg]:size-[22px]" role="img" aria-label={STATE_LABEL[item.state]}>
+      <span className="mt-0.5 grid size-6 shrink-0 place-items-center [&_svg]:size-5" role="img" aria-label={STATE_LABEL[item.state]}>
         {STATE_ICON[item.state]}
       </span>
       <span className="min-w-0 flex-1">
@@ -114,7 +115,7 @@ function SetupRow({ item }: { item: SetupItem }) {
 
 export function SetupSection() {
   return (
-    <SectionPage id="setup" description="What this install needs to work fully. Green means done; everything else has a fix.">
+    <SectionPage id="setup">
       <SetupChecklist />
     </SectionPage>
   );

@@ -1,12 +1,7 @@
-import { Suspense } from "react";
-import { ChatView } from "@/components/chat/ChatView";
+import { ChatScreen } from "@/components/chat/ChatScreen";
 
 export const metadata = { title: "Chat" };
 
 export default function ChatPage() {
-  return (
-    <Suspense>
-      <ChatView />
-    </Suspense>
-  );
+  return <ChatScreen />;
 }

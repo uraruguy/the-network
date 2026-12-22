@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayTitle, firstLine, isBlankContent, NEW_NOTE_TITLE, nodeText, noteSnippet, TITLE_MAX, titleFromDoc, titleFromText } from "./title";
+import { displayTitle, firstLine, isBlankContent, NEW_NOTE_TITLE, nodeText, TITLE_MAX, titleFromDoc, titleFromText } from "./title";
 
 const p = (text?: string) => ({ type: "paragraph", ...(text ? { content: [{ type: "text", text }] } : {}) });
 const h1 = (text?: string) => ({ type: "heading", attrs: { level: 1 }, ...(text ? { content: [{ type: "text", text }] } : {}) });
@@ -58,24 +58,6 @@ describe("display helpers", () => {
     expect(displayTitle({ title: null, excerpt: "\nFirst line\nsecond" })).toBe("First line");
     expect(displayTitle({ title: "  ", contentText: "" })).toBe(NEW_NOTE_TITLE);
     expect(NEW_NOTE_TITLE).toBe("New note");
-  });
-
-  it("snippet skips the title line", () => {
-    expect(noteSnippet({ title: "Coffee", excerpt: "Coffee\n\nWe talked about kids" })).toBe("We talked about kids");
-    expect(noteSnippet({ title: null, excerpt: "Only line\nSecond" })).toBe("Second");
-    expect(noteSnippet({ title: "Just a title", excerpt: "Just a title" })).toBe("");
-  });
-
-  it("snippet is the first meaningful line after the title", () => {
-    // Old contentText (Tiptap getText) had blank lines from list wrappers.
-    expect(noteSnippet({ title: "Lisbon", excerpt: "Lisbon\n\n\nsend him the flat link\nDinner plans" })).toBe("send him the flat link");
-    // Markdown-ish plain text (quick composer, imports): markers never repeat the title or show up.
-    expect(noteSnippet({ title: "Lunch with Tom", contentText: "# Lunch with Tom\n\n- [ ] book the table" })).toBe("book the table");
-    expect(noteSnippet({ title: "Trip", excerpt: "Trip\n---\n•\n☐ pack" })).toBe("pack");
-    // A separate title (imports): the text's first line is the snippet.
-    expect(noteSnippet({ title: "Coffee with Ana", excerpt: "Talked about Berlin\nKids" })).toBe("Talked about Berlin");
-    // A capped title ("…") still matches the full first line.
-    expect(noteSnippet({ title: "A very long first line…", excerpt: "A very long first line that keeps going\nNext" })).toBe("Next");
   });
 
   it("display title strips markdown markers from a text-only note", () => {

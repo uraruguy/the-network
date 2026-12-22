@@ -1,39 +1,33 @@
 "use client";
 import { Check } from "lucide-react";
-import Link from "next/link";
-import { memo, type CSSProperties, type MouseEvent } from "react";
+import { memo } from "react";
 import { Avatar } from "@/components/glass/Avatar";
-import { AvatarTransition, NAV_FORWARD } from "@/components/shell/transitions";
-import { RelativeTime } from "@/components/ui/RelativeTime";
-import { useNow } from "@/lib/clock";
+import { AvatarTransition } from "@/components/shell/transitions";
+import { Highlight } from "@/components/ui/Highlight";
 import type { PeopleRow } from "@/lib/filters/people-filters";
-import { rememberListPosition } from "@/lib/people/list-memory";
-import { useIntentPrefetch } from "@/lib/queries/intent-prefetch";
+import { toDate } from "@/lib/format";
 import { cn, flag, WARMTH_META } from "@/lib/utils";
 
-/** Fixed row height (px) — the virtualizer relies on it. */
-export const PERSON_ROW_HEIGHT = 68;
+/** Fixed row height (px): the virtualizer and people.css rely on it. */
+export const PERSON_ROW_HEIGHT = 64;
+
+export type RowDetail = "last" | "followup" | "added";
 
 export type PersonRowProps = {
   p: PeopleRow;
-  /** Activity emoji by id (only the first three of the person's activities are shown). */
-  emojiById: ReadonlyMap<string, string>;
-  /** Right-hand detail: time since the last interaction (default), the next follow-up, or when they were added. */
-  detail?: RowDetail;
-  /** Select mode: the row toggles selection instead of opening the profile. */
-  selecting?: boolean;
-  selected?: boolean;
-  /** Toggle handler for select mode (`range`: shift-click extends from the last toggled row). */
-  onToggle?: (p: PeopleRow, range: boolean) => void;
-  /** The person opened last from this list: a steady tint, so you see where you were. */
-  lastOpened?: boolean;
+  now: number;
+  /** Right-hand detail: time since the last interaction, the next follow-up, or when they were added. */
+  detail: RowDetail;
+  /** Letters matching this are picked out. */
+  query: string;
+  /** Select mode: a checkbox instead of a link. */
+  selecting: boolean;
+  selected: boolean;
+  /** Opened last from this list: tinted, so you see where you were, and its avatar morphs to and from the profile. */
+  opened: boolean;
   /** Just came back from their profile: a short glow on top of the tint. */
-  returning?: boolean;
-  className?: string;
-  style?: CSSProperties;
+  returning: boolean;
 };
-
-export type RowDetail = "last" | "followup" | "added";
 
 const DAY = 86_400_000;
 
@@ -52,10 +46,11 @@ export function compactAgo(date: Date, now: number): string {
   return `${Math.floor(days / 365)}y`;
 }
 
+const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+
 /** "Today", "Tomorrow", "in 3d", "in 2w", "2d overdue" for a follow-up date. */
 export function compactDue(date: Date, now: number): string {
-  const startOf = (t: number) => new Date(new Date(t).toDateString()).getTime();
-  const days = Math.round((startOf(date.getTime()) - startOf(now)) / DAY);
+  const days = Math.round((startOfDay(date.getTime()) - startOfDay(now)) / DAY);
   if (days === 0) return "Today";
   if (days === 1) return "Tomorrow";
   if (days < 0) return `${-days}d overdue`;
@@ -64,131 +59,67 @@ export function compactDue(date: Date, now: number): string {
   return `in ${Math.round(days / 30)}mo`;
 }
 
-const isOverdue = (d: string | Date | null, now: number) => !!d && new Date(d).getTime() < new Date(new Date(now).toDateString()).getTime();
-
 /**
- * One person in the list: avatar, name + warmth, "City · Role, Company", up to three activity
- * emoji and a time (last interaction, next follow-up or date added). Opening a row remembers your place in the list (list-memory).
- * In select mode it's a checkbox instead of a link. Memoized — rows only re-render when their
- * person or their selection/highlight changes.
+ * One person: avatar with their warmth, name, "Role, Company · City" (the city is its own column
+ * on wide screens) and one time. Presentation only: the list handles every row's events through
+ * `data-person-id`, so a row costs no hooks and re-renders only when what it shows changes.
  */
-export const PersonRow = memo(function PersonRow({ p, emojiById, detail = "last", selecting, selected, onToggle, lastOpened, returning, className, style }: PersonRowProps) {
-  const now = useNow();
-  const href = `/people/${p.id}`;
-  const prefetch = useIntentPrefetch(href, { personId: p.id });
-
-  const rowClass = cn(
-    "group/row relative flex w-full items-center gap-3 pr-4 pl-4 text-left outline-none select-none",
-    "transition-colors duration-150 active:bg-fill-2 focus-visible:bg-fill-1 focus-visible:shadow-[inset_0_0_0_2px_var(--focus-ring)] [@media(hover:hover)]:hover:bg-fill-1",
-    // Inset separator from the text column; the list hides it on the last row.
-    "after:absolute after:right-0 after:bottom-0 after:left-[72px] after:h-[0.5px] after:bg-separator group-data-[last]/item:after:hidden",
-    selecting && "after:left-[106px]",
-    selected && "bg-accent-soft [@media(hover:hover)]:hover:bg-accent-soft",
-    // Where you were: a steady tint and an accent edge (a short glow when you've just come back).
-    !selecting && lastOpened && "bg-accent-soft/60 before:absolute before:inset-y-2.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-accent",
-    !selecting && returning && "person-row-return",
-    className,
-  );
+export const PersonRow = memo(function PersonRow({ p, now, detail, query, selecting, selected, opened, returning }: PersonRowProps) {
+  const work = [p.headline, p.company].filter(Boolean).join(", ");
+  const city = p.homeLocation;
+  const when = toDate(detail === "followup" ? p.nextFollowupAt : detail === "added" ? p.createdAt : p.lastInteractionAt);
+  const warmth = WARMTH_META[p.warmth];
+  // Keyed by photo: a recycled <img> would show the previous face until the next one loads.
+  const avatar = <Avatar key={p.avatarUrl} name={p.displayName} src={p.avatarUrl} size={44} />;
+  const text = (s: string) => (query ? <Highlight text={s} query={query} /> : s);
   const content = (
     <>
-      {selecting && (
-        <span
-          aria-hidden
-          className={cn(
-            "person-row-check grid size-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition-colors duration-150",
-            selected ? "border-transparent bg-accent-fill text-accent-fg" : "border-fg-4 bg-surface",
+      {selecting && <CheckCircle on={selected} />}
+      <span aria-hidden className="person-avatar">
+        {opened && !selecting ? <AvatarTransition personId={p.id}>{avatar}</AvatarTransition> : avatar}
+      </span>
+      <span role="img" aria-label={warmth.label} title={warmth.label} className="person-warmth" style={{ background: warmth.color }} />
+      <span className="person-name">{text(p.displayName)}</span>
+      {(work || city) && (
+        <span className="person-sub">
+          {text(work)}
+          {city && (
+            <span className="person-city" data-flag={flag(city.countryCode)}>
+              {text(city.name)}
+            </span>
           )}
-        >
-          {selected && <Check size={14} strokeWidth={3} />}
         </span>
       )}
-      <RowBody p={p} emojiById={emojiById} detail={detail} now={now} />
+      {when && (
+        <time dateTime={when.toISOString()} suppressHydrationWarning className={cn("person-time", detail === "followup" && when.getTime() < startOfDay(now) && "text-danger")}>
+          {detail === "added" && <span className="sr-only">Added </span>}
+          {(detail === "followup" ? compactDue : compactAgo)(when, now)}
+        </time>
+      )}
     </>
   );
+  const shared = {
+    "data-person-id": p.id,
+    "data-line": work ? undefined : city ? "city" : "none",
+    className: "person-row",
+  };
 
-  if (selecting) {
-    return (
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={!!selected}
-        aria-label={p.displayName}
-        data-person-id={p.id}
-        onClick={(e: MouseEvent) => onToggle?.(p, e.shiftKey)}
-        style={{ height: PERSON_ROW_HEIGHT, ...style }}
-        className={rowClass}
-      >
-        {content}
-      </button>
-    );
-  }
-
-  return (
-    <Link
-      href={href}
-      prefetch={false}
-      transitionTypes={NAV_FORWARD}
-      {...prefetch}
-      onClick={() => {
-        prefetch.onClick();
-        rememberListPosition(p.id);
-      }}
-      data-person-id={p.id}
-      aria-current={lastOpened ? "true" : undefined}
-      draggable={false}
-      style={{ height: PERSON_ROW_HEIGHT, ...style }}
-      className={rowClass}
-    >
+  return selecting ? (
+    <button type="button" role="checkbox" aria-checked={selected} aria-label={p.displayName} {...shared}>
       {content}
-    </Link>
+    </button>
+  ) : (
+    <a href={`/people/${p.id}`} aria-current={opened || undefined} data-returning={returning ? "" : undefined} draggable={false} {...shared}>
+      {content}
+    </a>
   );
 });
 
-/** Avatar, name + warmth, "City · Role, Company", activity emoji and the right-hand detail. */
-function RowBody({ p, emojiById, detail, now }: { p: PeopleRow; emojiById: ReadonlyMap<string, string>; detail: RowDetail; now: number }) {
-  const work = [p.headline, p.company].filter(Boolean).join(", ");
-  const city = p.homeLocation ? `${flag(p.homeLocation.countryCode)} ${p.homeLocation.name}`.trim() : "";
-  const sub = [city, work].filter(Boolean).join(" · ");
-  const emoji = p.activityIds
-    .map((id) => emojiById.get(id))
-    .filter(Boolean)
-    .slice(0, 3)
-    .join("");
-  const when = detail === "followup" ? p.nextFollowupAt : detail === "added" ? p.createdAt : p.lastInteractionAt;
-  const warmth = WARMTH_META[p.warmth];
+/** Select mode's leading check (also on Recently deleted). */
+export function CheckCircle({ on }: { on: boolean }) {
   return (
-    <>
-      <span className="shrink-0">
-        <AvatarTransition personId={p.id}>
-          <Avatar name={p.displayName} src={p.avatarUrl} size={44} />
-        </AvatarTransition>
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col justify-center">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-headline text-fg">{p.displayName}</span>
-          <span role="img" aria-label={warmth.label} title={warmth.label} className="size-2 shrink-0 rounded-full" style={{ background: warmth.color }} />
-        </span>
-        {sub && <span className="mt-0.5 truncate text-footnote text-fg-2">{sub}</span>}
-      </span>
-      <span className="flex shrink-0 flex-col items-end gap-1 self-stretch justify-center pl-1">
-        {when ? (
-          <RelativeTime
-            label={detail === "added" ? "Added" : undefined}
-            date={when}
-            format={detail === "followup" ? compactDue : compactAgo}
-            className={cn("text-footnote tabular-nums", detail === "followup" && isOverdue(when, now) ? "text-danger" : "text-fg-3")}
-          />
-        ) : (
-          <span aria-hidden className="text-footnote text-fg-4">
-            {detail === "followup" ? "—" : ""}
-          </span>
-        )}
-        {emoji && (
-          <span aria-hidden className="text-footnote leading-none tracking-[0.08em]">
-            {emoji}
-          </span>
-        )}
-      </span>
-    </>
+    <span aria-hidden className="person-check" data-on={on ? "" : undefined}>
+      {on && <Check size={14} strokeWidth={3} />}
+    </span>
   );
 }

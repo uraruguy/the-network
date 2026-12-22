@@ -6,6 +6,7 @@ import { GlassInput } from "@/components/glass/GlassInput";
 import { confirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IconButton } from "@/components/ui/IconButton";
+import { GroupFooter } from "@/components/ui/InsetGroup";
 import { Menu } from "@/components/ui/Menu";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
@@ -68,33 +69,8 @@ export function ActivitiesSection() {
   };
 
   return (
-    <SectionPage id="activities" description="Things you do with people — football, dinners, hiking. They show on profiles and filter the globe.">
-      {isPending ? (
-        <div className="surface overflow-hidden rounded-lg">
-          <SkeletonRows count={5} />
-        </div>
-      ) : activities.length === 0 ? (
-        <div className="surface rounded-lg">
-          <EmptyState compact icon={<Blocks />} title="No activities yet" description="Add your own below or pick from the suggestions." />
-        </div>
-      ) : (
-        <section className="space-y-1.5">
-          <ReorderList
-            aria-label="Activities"
-            items={activities}
-            getId={(a) => a.id}
-            getLabel={(a) => a.name}
-            onReorder={(ids) => reorder.mutateAsync(ids).catch((e: Error) => toast.error("Couldn't save the order", { description: e.message }))}
-            renderItem={(a, { handle }) => <ActivityItem activity={a} others={activities} handle={handle} />}
-          />
-          <p className="px-4 text-footnote text-fg-3">Tap a name to rename it, the emoji to change it. Drag the handle to reorder.</p>
-        </section>
-      )}
-
-      <section className="space-y-1.5" aria-labelledby="new-activity">
-        <h3 id="new-activity" className="px-4 text-footnote font-medium tracking-[0.02em] text-fg-3 uppercase">
-          New activity
-        </h3>
+    <SectionPage id="activities">
+      <section aria-label="New activity" className="space-y-2">
         <form
           noValidate
           className="surface flex items-center gap-2 rounded-lg p-2"
@@ -122,7 +98,7 @@ export function ActivitiesSection() {
               setName(e.target.value);
               if (error) setError(null);
             }}
-            placeholder="e.g. Padel"
+            placeholder="Add an activity, e.g. Padel"
             aria-label="Activity name"
             aria-invalid={!!error || undefined}
             aria-describedby={error ? "new-activity-error" : undefined}
@@ -139,22 +115,37 @@ export function ActivitiesSection() {
             {error}
           </p>
         )}
-      </section>
-
-      {suggestions.length > 0 && (
-        <section className="space-y-2" aria-labelledby="activity-suggestions">
-          <h3 id="activity-suggestions" className="px-4 text-footnote font-medium tracking-[0.02em] text-fg-3 uppercase">
-            Suggestions
-          </h3>
-          <div className="flex flex-wrap gap-2 px-1">
+        {!isPending && suggestions.length > 0 && (
+          <div role="group" aria-label="Suggestions" className="no-scrollbar -mx-[var(--page-px)] flex gap-2 overflow-x-auto px-[var(--page-px)] pt-1 pb-3 lg:mx-0 lg:flex-wrap lg:px-0">
             {suggestions.map(([e, n]) => (
-              <button key={n} type="button" onClick={() => add(n, e)} className="pressable hit-44 inline-flex h-9 items-center gap-1.5 rounded-full bg-fill-2 px-3.5 text-subhead text-fg-2 hover:bg-fill-3 hover:text-fg">
+              <button key={n} type="button" onClick={() => add(n, e)} className="pressable surface hit-44 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-subhead text-fg-2 hover:text-fg">
                 <span aria-hidden>{e}</span>
                 {n}
-                <Plus size={14} className="text-fg-4" aria-hidden />
               </button>
             ))}
           </div>
+        )}
+      </section>
+
+      {isPending ? (
+        <div className="surface overflow-hidden rounded-lg">
+          <SkeletonRows count={5} />
+        </div>
+      ) : activities.length === 0 ? (
+        <div className="surface rounded-lg">
+          <EmptyState compact icon={<Blocks />} title="No activities yet" description="Add your own above or pick a suggestion." />
+        </div>
+      ) : (
+        <section className="space-y-2">
+          <ReorderList
+            aria-label="Activities"
+            items={activities}
+            getId={(a) => a.id}
+            getLabel={(a) => a.name}
+            onReorder={(ids) => reorder.mutateAsync(ids).catch((e: Error) => toast.error("Couldn't save the order", { description: e.message }))}
+            renderItem={(a, { handle }) => <ActivityItem activity={a} others={activities} handle={handle} />}
+          />
+          <GroupFooter>Tap a name to rename it, the emoji to change it. Drag to reorder.</GroupFooter>
         </section>
       )}
     </SectionPage>
@@ -189,13 +180,13 @@ function ActivityItem({ activity: a, others, handle }: { activity: ActivityRow; 
   };
 
   return (
-    <div className="flex min-h-[52px] items-center gap-3 pr-2 pl-4">
+    <div className="flex min-h-14 items-center gap-3 pr-2 pl-4">
       <EmojiPicker
         value={a.emoji}
         onChange={(emoji) => update.mutate({ id: a.id, patch: { emoji } }, { onError: (e) => toast.error("Couldn't change the emoji", { description: e.message }) })}
         title={`Emoji for ${a.name}`}
         trigger={
-          <button type="button" aria-label={`Change emoji for ${a.name}`} className="pressable grid size-[30px] shrink-0 place-items-center rounded-xs bg-fill-1 text-headline hover:bg-fill-2">
+          <button type="button" aria-label={`Change emoji for ${a.name}`} className="pressable hit-44 grid size-[34px] shrink-0 place-items-center rounded-full bg-fill-1 text-headline hover:bg-fill-2">
             {a.emoji ?? <SmilePlus size={16} className="text-fg-4" />}
           </button>
         }

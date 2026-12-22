@@ -9,7 +9,7 @@ import { SectionPage } from "../SettingsShell";
  */
 export function SecurityPage() {
   return (
-    <SectionPage id="security" description="Passkeys, recovery codes, password and signed-in sessions.">
+    <SectionPage id="security">
       <SecuritySection />
     </SectionPage>
   );
@@ -17,7 +17,7 @@ export function SecurityPage() {
 
 export function ConnectedAppsPage() {
   return (
-    <SectionPage id="apps" description="Let Claude and other MCP clients read your network with a personal token or OAuth.">
+    <SectionPage id="apps">
       <ConnectedAppsSection />
     </SectionPage>
   );

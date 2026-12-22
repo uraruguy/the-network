@@ -14,6 +14,9 @@ export const PERSIST_MAX_AGE = 1000 * 60 * 60 * 24 * 14;
 
 /** Writes to IndexedDB are coalesced: at most one serialisation of the whole cache per window. */
 export const PERSIST_THROTTLE_MS = 2000;
+/** The cache is written in a pause this long after the last tap or key, or after PERSIST_MAX_WAIT_MS of constant use. */
+export const PERSIST_PAUSE_MS = 800;
+export const PERSIST_MAX_WAIT_MS = 6000;
 
 export function makeQueryClient() {
   return new QueryClient({
@@ -128,6 +131,11 @@ function afterHydration(): Promise<void> {
   return new Promise((resolve) => whenIdle(resolve, 300));
 }
 
+let lastInput = -Infinity;
+if (typeof window !== "undefined") {
+  for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => (lastInput = Date.now()), { capture: true, passive: true });
+}
+
 let flushActive: (() => Promise<void>) | null = null;
 
 /**
@@ -142,16 +150,17 @@ export function flushPersistedCache(): Promise<void> {
 
 /**
  * Saves the cache to IndexedDB. Every cache change hands over a snapshot synchronously; the newest
- * is serialised at most once per PERSIST_THROTTLE_MS, and only once the main thread is idle —
- * never inside the tap or keystroke that changed the cache (stringifying the whole cache takes
- * tens of milliseconds on a phone). `flush` writes the newest snapshot at once.
+ * is serialised at most once per PERSIST_THROTTLE_MS, in a pause between taps and keys and once the
+ * main thread is idle: stringifying the whole cache takes tens of milliseconds on a phone, enough
+ * to stutter typing or a page transition. `flush` writes the newest snapshot at once.
  */
 export function makePersister(): Persister & { flush: () => Promise<void> } {
   const key = `the-network-cache-${CACHE_VERSION}`;
   let latest: PersistedClient | null = null;
   let dirty = false;
-  let scheduled = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let lastWrite = -Infinity;
+  let waitingSince = 0;
   const flush = async () => {
     if (!dirty || !latest) return;
     dirty = false;
@@ -162,18 +171,21 @@ export function makePersister(): Persister & { flush: () => Promise<void> } {
       dirty = true; // e.g. storage full: the next save or flush tries again
     }
   };
-  const write = () => {
-    scheduled = false;
-    void flush();
+  const writeInPause = () => {
+    // Unsent changes exist nowhere else: they don't wait for a pause.
+    const pause = latest?.clientState.mutations.length ? 0 : Math.min(lastInput + PERSIST_PAUSE_MS, waitingSince + PERSIST_MAX_WAIT_MS);
+    const wait = Math.max(lastWrite + PERSIST_THROTTLE_MS, pause) - Date.now();
+    if (wait > 0) timer = setTimeout(writeInPause, wait);
+    else whenIdle(() => void flush(), 1000);
   };
   flushActive = flush;
   return {
     persistClient: (client) => {
       latest = client;
+      if (!dirty) waitingSince = Date.now();
       dirty = true;
-      if (scheduled) return;
-      scheduled = true;
-      setTimeout(() => whenIdle(write, 1000), Math.max(0, lastWrite + PERSIST_THROTTLE_MS - Date.now()));
+      clearTimeout(timer);
+      timer = setTimeout(writeInPause, 0);
     },
     restoreClient: async () => {
       await afterHydration();

@@ -10,6 +10,18 @@ import { menuItem, popupScroll, popupSurface } from "./styles";
 // Diacritic-insensitive matching helpers — use them inside your `search` function.
 export { filterByQuery, matchesQuery, matchRank, normalizeForSearch } from "./search";
 
+/**
+ * Collision padding for popups anchored in a sheet: on phones the keyboard (`--kb-inset`, see the
+ * shell's useKeyboardInset) covers the bottom of the layout viewport, so a list must open upwards
+ * when it would end up underneath.
+ */
+export const aboveKeyboard = () => ({
+  top: 12,
+  left: 12,
+  right: 12,
+  bottom: 12 + (typeof document === "undefined" ? 0 : parseFloat(document.documentElement.style.getPropertyValue("--kb-inset")) || 0),
+});
+
 type CreateItem = { __create: string };
 const isCreate = (x: unknown): x is CreateItem => typeof x === "object" && x !== null && "__create" in x;
 
@@ -43,7 +55,8 @@ export type ComboboxProps<T> =
 /**
  * Searchable picker with async-safe results (stale responses are dropped), optional multi-select
  * chips and "create new" — for people, cities, tags. Filtering is up to `search`; use the
- * exported `filterByQuery` for diacritic-insensitive local matching.
+ * exported `filterByQuery` for diacritic-insensitive local matching. The first result is
+ * highlighted, so typing and Return picks it.
  */
 export function Combobox<T>(props: ComboboxProps<T>) {
   const { search, renderItem, getKey, creatable, onCreate, placeholder, emptyText = "No results", debounceMs = 0, disabled, autoFocus, invalid, id, className } = props;
@@ -53,6 +66,8 @@ export function Combobox<T>(props: ComboboxProps<T>) {
   const [loading, setLoading] = useState(false);
   const seq = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Typed or moved through the open list. Until then its highlight is only a default, not a choice. */
+  const steered = useRef(false);
 
   const run = useCallback(
     (q: string) => {
@@ -76,8 +91,10 @@ export function Combobox<T>(props: ComboboxProps<T>) {
           setLoading(false);
         }
       };
-      if (debounceMs > 0 && q) timer.current = setTimeout(exec, debounceMs);
-      else exec();
+      if (debounceMs > 0 && q) {
+        setLoading(true);
+        timer.current = setTimeout(exec, debounceMs);
+      } else exec();
     },
     [search, debounceMs],
   );
@@ -141,6 +158,19 @@ export function Combobox<T>(props: ComboboxProps<T>) {
         // the sheet" would silently wipe the field. Skip that: the key reaches the sheet instead.
         // (With the popup open, Escape still just closes the popup.)
         if (e.key === "Escape" && e.currentTarget.getAttribute("aria-expanded") !== "true") e.preventBaseUIHandler();
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") steered.current = true;
+        if (e.key !== "Enter" || e.currentTarget.getAttribute("aria-expanded") !== "true") return;
+        if (loading) {
+          // Still the previous query's results.
+          e.preventDefault();
+          e.stopPropagation();
+          e.preventBaseUIHandler();
+        } else if (!steered.current) e.preventBaseUIHandler();
+        else if (e.metaKey || e.ctrlKey) {
+          // Base UI leaves ⌘↩ to the form, which submits next: take the highlighted row first.
+          const row = document.getElementById(e.currentTarget.getAttribute("aria-activedescendant") ?? "");
+          if (row?.ariaSelected !== "true") row?.click();
+        }
       }}
       className="h-8 min-w-24 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-fg-4"
     />
@@ -155,12 +185,14 @@ export function Combobox<T>(props: ComboboxProps<T>) {
       inputValue={props.multiple ? query : undefined}
       onInputValueChange={(v, d) => {
         setQuery(v);
+        steered.current = d.reason === "input-change";
         if (d.reason !== "item-press") run(v);
       }}
       onOpenChange={(open, d) => {
         // Typing opens the popup right after it ran (or scheduled) its own search; running
         // another one here would cancel that pending debounced search.
         if (!open || d.reason === "input-change") return;
+        steered.current = d.reason === "list-navigation" && (props.multiple || !props.value);
         // Opened by click/arrow keys: search what's typed, or everything when the field just
         // shows the current selection.
         const showsSelection = !props.multiple && props.value !== null && query === getLabel(props.value);
@@ -169,6 +201,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
       itemToStringLabel={toLabel}
       isItemEqualToValue={(a, b) => toKey(a) === toKey(b)}
       filter={null}
+      autoHighlight
       disabled={disabled}
       id={id}
     >
@@ -208,7 +241,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
         )}
       </BaseCombobox.InputGroup>
       <BaseCombobox.Portal>
-        <BaseCombobox.Positioner className="ui-positioner" align="start" sideOffset={6} collisionPadding={12}>
+        <BaseCombobox.Positioner className="ui-positioner" align="start" sideOffset={6} collisionPadding={aboveKeyboard()}>
           <BaseCombobox.Popup aria-busy={loading || undefined} className={cn(popupSurface, "w-[var(--anchor-width)] max-w-[var(--available-width)]")}>
             <BaseCombobox.Empty className="px-3 py-5 text-center text-subhead text-fg-3 empty:hidden">
               {loading ? "Searching…" : emptyText}

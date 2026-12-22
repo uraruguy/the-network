@@ -1,0 +1,179 @@
+/* A person's profile: the hero's wash and sun arc, the action dock, the follow-up check. */
+
+/* Their avatar's colour, spilling softly behind the name and under the nav bar. */
+.profile-wash {
+  position: absolute;
+  z-index: -1;
+  top: calc(-1 * var(--page-pt));
+  left: calc(48px - min(60vmax, 640px));
+  width: min(120vmax, 1280px);
+  height: 420px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, oklch(var(--avatar-l2) var(--avatar-c) var(--hue) / 0.75), oklch(var(--avatar-l1) var(--avatar-c) var(--hue) / 0.35) 55%, transparent);
+  transform: translateY(-30%);
+}
+.dark .profile-wash {
+  opacity: 0.55;
+}
+.profile-avatar {
+  display: grid;
+  flex: none;
+  box-shadow:
+    0 0 0 4px var(--surface-1),
+    var(--shadow-e2);
+}
+
+/* ---- Sun arc ---------------------------------------------------------- */
+.sun-arc {
+  --sun: var(--palette-indigo);
+  position: relative;
+}
+.sun-arc[data-day] {
+  --sun: var(--palette-amber);
+}
+.sun-arc svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.sun-track {
+  stroke: var(--fill-3);
+}
+.sun-trail {
+  stroke: var(--sun);
+  opacity: 0.55;
+  stroke-dasharray: var(--p) 1;
+}
+/* Its own <svg>, so the compositor can turn it: animating inside one repaints the page every frame. */
+.sun-arc .sun-body {
+  position: absolute;
+  inset: 0;
+  fill: var(--sun);
+  transform-origin: 50% 88.89%;
+  transform: rotate(calc(var(--p) * 180deg));
+  animation: sun-travel 0.9s var(--ease-ios) backwards;
+}
+.sun-glow {
+  opacity: 0.25;
+}
+@keyframes sun-travel {
+  from {
+    transform: rotate(0deg);
+  }
+}
+
+/* ---- Dock -------------------------------------------------------------- */
+.dock-button {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  transition:
+    transform var(--spring-pop-dur) var(--spring-pop),
+    background-color var(--dur-base) var(--ease-out),
+    color var(--dur-base) var(--ease-out);
+}
+.dock-button:active {
+  transform: scale(0.93);
+  transition-duration: var(--dur-fast);
+}
+.dock-icon,
+.dock-primary svg {
+  display: block;
+  transition: transform var(--spring-pop-dur) var(--spring-pop);
+}
+.dock-button:active .dock-icon {
+  transform: scale(0.86);
+}
+@media (hover: hover) {
+  .dock-button:hover .dock-icon,
+  .dock-primary:hover svg {
+    transform: translateY(-2px) scale(1.08);
+  }
+  .dock-bell:hover svg {
+    transform-origin: 50% 10%;
+    animation: dock-ring 0.6s var(--ease-in-out);
+  }
+}
+@keyframes dock-ring {
+  20% {
+    transform: rotate(14deg);
+  }
+  45% {
+    transform: rotate(-11deg);
+  }
+  70% {
+    transform: rotate(6deg);
+  }
+}
+
+/* ---- Follow-up check: fills with a pop, the tick draws itself, a ring runs out ----- */
+.tick {
+  position: relative;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1.5px solid var(--tick, var(--fg-4));
+  border-radius: var(--r-full);
+  color: var(--accent-fg);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.tick path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset var(--dur-base) var(--ease-out);
+}
+.tick[data-on] {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+}
+.tick[data-on] path {
+  stroke-dashoffset: 0;
+}
+.tick[data-done] {
+  animation: tick-pop var(--spring-pop-dur) var(--spring-pop);
+}
+.tick[data-done]::after {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border: 2px solid var(--accent);
+  border-radius: inherit;
+  animation: tick-ring 0.5s var(--ease-out) both;
+}
+@media (hover: hover) {
+  button:hover > .tick:not([data-on]) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+}
+@keyframes tick-pop {
+  from {
+    transform: scale(0.7);
+  }
+}
+@keyframes tick-ring {
+  to {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+/* ---- Notes and what's next | details (alongside from lg, below on phones) ---- */
+.profile-body {
+  display: grid;
+  gap: 32px;
+  margin-top: 20px;
+}
+@media (min-width: 1024px) {
+  .profile-body {
+    grid-template-columns: minmax(0, 1fr) clamp(264px, 32%, 336px);
+    align-items: start;
+    margin-top: 24px;
+  }
+}

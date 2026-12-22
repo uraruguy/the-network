@@ -7,25 +7,10 @@ import { useCategories } from "@/lib/queries/people";
 import { cn } from "@/lib/utils";
 import { highlightSegments, type FlagSentence } from "./text";
 
-/** Keyboard hint; hidden on touch-first devices. */
-export function Kbd({ children, className, decorative }: { children: ReactNode; className?: string; decorative?: boolean }) {
-  return (
-    <kbd
-      aria-hidden={decorative || undefined}
-      className={cn(
-        "inline-grid h-5 min-w-5 place-items-center rounded-xs border-[0.5px] border-hairline-strong bg-fill-1 px-1 font-sans text-caption2 font-semibold text-fg-3 pointer-coarse:hidden",
-        className,
-      )}
-    >
-      {children}
-    </kbd>
-  );
-}
-
 export function SectionLabel({ children, action, className }: { children: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <div className={cn("flex items-center justify-between gap-3", className)}>
-      <h3 className="text-footnote font-semibold tracking-[0.02em] text-fg-3 uppercase">{children}</h3>
+      <h3 className="text-subhead font-semibold text-fg-2">{children}</h3>
       {action}
     </div>
   );

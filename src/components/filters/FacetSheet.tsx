@@ -6,8 +6,6 @@ import { Sheet } from "@/components/ui/Sheet";
 import { ToggleChip } from "@/components/ui/ToggleChip";
 import { normalizeForSearch } from "@/components/ui/search";
 import {
-  activeFacetCount,
-  clearFacets,
   FACET_LABEL,
   FACETS,
   facetCounts,
@@ -16,18 +14,17 @@ import {
   toggleFacetValue,
   withFacet,
   type Facet,
-  type PeopleFilters,
-  type PeopleRow,
 } from "@/lib/filters/people-filters";
 import { cn } from "@/lib/utils";
 import { freezeOrder, inOrder, SEARCHABLE, withMissingSelected, type FacetOption, type FacetOptions } from "./facet-options";
+import { useFilterScope } from "./filter-context";
 
 export type FacetSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  filters: PeopleFilters;
-  onChange: (next: PeopleFilters) => void;
-  people: readonly PeopleRow[];
+  /** Something is selected: offers "Clear all". */
+  active: boolean;
+  onClear: () => void;
   options: FacetOptions;
   facets?: readonly Facet[];
 };
@@ -38,9 +35,7 @@ const COLLAPSED = 12;
  * Every facet in one sheet (the phone's "Filters" button). Chips apply live; the footer button
  * shows how many people match right now and closes the sheet.
  */
-export function FacetSheet({ open, onOpenChange, filters, onChange, people, options, facets = FACETS }: FacetSheetProps) {
-  const matching = useMemo(() => (open ? filterPeople(people, filters).length : 0), [open, people, filters]);
-  const active = activeFacetCount(filters) > 0;
+export function FacetSheet({ open, onOpenChange, active, onClear, options, facets = FACETS }: FacetSheetProps) {
   return (
     <Sheet
       open={open}
@@ -51,7 +46,7 @@ export function FacetSheet({ open, onOpenChange, filters, onChange, people, opti
         <button
           type="button"
           disabled={!active}
-          onClick={() => onChange(clearFacets(filters))}
+          onClick={onClear}
           className="pressable inline-flex h-11 min-w-11 items-center rounded-full px-2 text-body text-accent-text hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-40"
         >
           Clear all
@@ -60,32 +55,27 @@ export function FacetSheet({ open, onOpenChange, filters, onChange, people, opti
       done="Done"
       footer={
         <GlassButton variant="primary" size="lg" className="w-full" onClick={() => onOpenChange(false)}>
-          {matching === 0 ? "No people match" : `Show ${matching} ${matching === 1 ? "person" : "people"}`}
+          <MatchCount />
         </GlassButton>
       }
     >
       <div className="space-y-6 pt-2 pb-2">
         {facets.map((facet) => (
-          <FacetSection key={facet} facet={facet} options={options[facet]} filters={filters} onChange={onChange} people={people} />
+          <FacetSection key={facet} facet={facet} options={options[facet]} />
         ))}
       </div>
     </Sheet>
   );
 }
 
-function FacetSection({
-  facet,
-  options: known,
-  filters,
-  onChange,
-  people,
-}: {
-  facet: Facet;
-  options: readonly FacetOption[];
-  filters: PeopleFilters;
-  onChange: (next: PeopleFilters) => void;
-  people: readonly PeopleRow[];
-}) {
+function MatchCount() {
+  const { filters, people } = useFilterScope();
+  const n = useMemo(() => filterPeople(people, filters).length, [people, filters]);
+  return n === 0 ? "No people match" : `Show ${n.toLocaleString("en")} ${n === 1 ? "person" : "people"}`;
+}
+
+function FacetSection({ facet, options: known }: { facet: Facet; options: readonly FacetOption[] }) {
+  const { filters, update, people } = useFilterScope();
   const selected = facetSelection(filters, facet);
   const options = withMissingSelected(facet, known, selected);
   const counts = useMemo(() => facetCounts(people, filters, facet), [people, filters, facet]);
@@ -105,10 +95,10 @@ function FacetSection({
       <div className="mb-2.5 flex min-h-8 items-center justify-between gap-3 px-1">
         <h3 id={`facet-${facet}`} className="text-headline text-fg">
           {FACET_LABEL[facet]}
-          {selected.length > 0 && <span className="ml-1.5 text-subhead font-normal text-fg-3 tabular-nums">{selected.length}</span>}
+          {selected.length > 0 && <span className="ml-1.5 font-normal text-fg-3 tabular-nums">{selected.length}</span>}
         </h3>
         {selected.length > 0 && (
-          <button type="button" onClick={() => onChange(withFacet(filters, facet, []))} className="pressable hit-44 rounded-full px-2 text-subhead text-accent-text">
+          <button type="button" onClick={() => update((f) => withFacet(f, facet, []))} className="pressable hit-44 rounded-full px-2 text-subhead text-accent-text">
             Clear
           </button>
         )}
@@ -124,7 +114,7 @@ function FacetSection({
             <ToggleChip
               key={o.value}
               pressed={on}
-              onPressedChange={() => onChange(toggleFacetValue(filters, facet, o.value))}
+              onPressedChange={() => update((f) => toggleFacetValue(f, facet, o.value))}
               color={o.color}
               icon={o.chipIcon}
               className={cn(n === 0 && !on && "opacity-50")}

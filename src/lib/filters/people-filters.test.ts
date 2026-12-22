@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activeFacetCount,
   citiesOf,
@@ -15,6 +15,7 @@ import {
   searchString,
   selectedValueCount,
   toggleFacetValue,
+  warmSearch,
   withFacet,
   type PeopleFilters,
   type PeopleRow,
@@ -53,7 +54,7 @@ const PEOPLE: PeopleRow[] = [
   person("noloc", { displayName: "No Location", warmth: "archive" }),
 ];
 
-const ids = (rows: PeopleRow[]) => rows.map((p) => p.id);
+const ids = (rows: readonly PeopleRow[]) => rows.map((p) => p.id);
 const f = (over: Partial<PeopleFilters>): PeopleFilters => ({ ...EMPTY_FILTERS, ...over });
 
 describe("filterPeople", () => {
@@ -175,5 +176,37 @@ describe("URL params", () => {
     expect(searchString(new URLSearchParams())).toBe("");
     expect(hrefWithFilters("/globe", f({ warmth: ["inner"], q: "ana" }))).toBe("/globe?q=ana&w=inner");
     expect(hrefWithFilters("/globe", EMPTY_FILTERS)).toBe("/globe");
+  });
+});
+
+describe("warmSearch", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** People that count how often their name is read. */
+  const watched = (n: number) => {
+    const read = new Set<number>();
+    const rows = Array.from({ length: n }, (_, i) => Object.defineProperty(person(`p${i}`), "displayName", { get: () => (read.add(i), `Person ${i}`) }));
+    return { rows, read };
+  };
+
+  it("prepares every row, a step at a time, after a pause", () => {
+    const { rows, read } = watched(25);
+    warmSearch(rows, 10);
+    vi.advanceTimersByTime(499);
+    expect(read.size).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(read.size).toBe(10);
+    vi.runAllTimers();
+    expect(read.size).toBe(25);
+  });
+
+  it("stops when cancelled", () => {
+    const { rows, read } = watched(25);
+    const cancel = warmSearch(rows, 10);
+    vi.advanceTimersByTime(500);
+    cancel();
+    vi.runAllTimers();
+    expect(read.size).toBe(10);
   });
 });

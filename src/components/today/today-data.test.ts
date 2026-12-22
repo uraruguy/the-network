@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bumpStats, dayKey, daysOverdue, greeting, reconnectCandidates, silenceLabel, splitReminders, weekHorizon } from "./today-data";
+import { bumpStats, dayKey, daysOverdue, greeting, reconnectCandidates, shortNames, silenceLabel, splitReminders, weekHorizon } from "./today-data";
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h, 0, 0);
 const NOW = at(2026, 10, 17, 15);
@@ -22,10 +22,9 @@ describe("splitReminders", () => {
       { id: "day7", dueAt: at(2026, 10, 24, 20).toISOString() },
       { id: "day8", dueAt: at(2026, 10, 25, 9).toISOString() },
     ];
-    const { due, week, overdue } = splitReminders(rows, NOW);
+    const { due, week } = splitReminders(rows, NOW);
     expect(due.map((r) => r.id)).toEqual(["old", "today-late"]);
     expect(week.map((r) => r.id)).toEqual(["tomorrow", "day7"]);
-    expect(overdue).toBe(1);
   });
 
   it("uses a horizon at the end of the 7th day", () => {
@@ -88,5 +87,11 @@ describe("silenceLabel", () => {
     expect(silenceLabel(ago(61), NOW)).toBe("8 wk");
     expect(silenceLabel(ago(95), NOW)).toBe("3 mo");
     expect(silenceLabel(ago(800), NOW)).toBe("2 yr");
+  });
+});
+
+describe("shortNames", () => {
+  it("adds an initial only when first names clash", () => {
+    expect(shortNames(["Ana Novak", "Ana Kos", "Jan Nagy", "Cher"])).toEqual(["Ana N.", "Ana K.", "Jan", "Cher"]);
   });
 });

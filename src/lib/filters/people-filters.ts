@@ -63,6 +63,44 @@ export function searchText(p: Row): string {
   return h;
 }
 
+const names = new WeakMap<object, string>();
+
+function searchName(p: Row): string {
+  let n = names.get(p);
+  if (n === undefined) names.set(p, (n = normalizeForSearch(p.displayName)));
+  return n;
+}
+
+/**
+ * Prepares `rows` for searching in small steps between other work, so the first keystroke doesn't
+ * pay for folding every name. Returns a cancel function.
+ */
+export function warmSearch(rows: readonly Row[], step = 100): () => void {
+  let i = 0;
+  const run = () => {
+    for (const end = Math.min(i + step, rows.length); i < end; i++) {
+      searchText(rows[i]!);
+      searchName(rows[i]!);
+    }
+    if (i < rows.length) timer = setTimeout(run, 16);
+  };
+  let timer = setTimeout(run, 500);
+  return () => clearTimeout(timer);
+}
+
+/**
+ * How well `terms` match the person's name (lower is better): 0 the whole name, 1 its start,
+ * 2 every term starts a word, 3 anywhere in it, 4 not the name (only the role, company or city).
+ */
+export function nameRank(p: Row, terms: readonly string[]): number {
+  const name = searchName(p);
+  const q = terms.join(" ");
+  if (name === q) return 0;
+  if (name.startsWith(q)) return 1;
+  if (!terms.every((t) => name.includes(t))) return 4;
+  return terms.every((t) => ` ${name}`.includes(` ${t}`)) ? 2 : 3;
+}
+
 /** Normalized search terms of a query ("Žan  K" → ["zan", "k"]). */
 export function queryTerms(q: string): string[] {
   return normalizeForSearch(q).split(" ").filter(Boolean);
@@ -99,10 +137,8 @@ export function matchesFilters(p: Row, f: PeopleFilters): boolean {
   return compileFilters(f)(p);
 }
 
-export function filterPeople<T extends Row>(rows: readonly T[], f: PeopleFilters): T[] {
-  if (isEmpty(f)) return [...rows];
-  const match = compileFilters(f);
-  return rows.filter(match);
+export function filterPeople<T extends Row>(rows: readonly T[], f: PeopleFilters): readonly T[] {
+  return isEmpty(f) ? rows : rows.filter(compileFilters(f));
 }
 
 export function isEmpty(f: PeopleFilters): boolean {

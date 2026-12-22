@@ -119,14 +119,16 @@ export function EmailConnectionCard({ view, ownerEmail }: { view: EmailConnectio
       busy={save.isPending || testing}
       status={<ConnectionStatusPill status={view.status} testing={testing} check={view.check} />}
       footer={
-        <TestFooter status={view.status} check={view.check} detail={view.check?.latencyMs ? `${view.check.latencyMs} ms` : undefined}>
-          {canTest && (
-            <GlassButton size="sm" variant="surface" loading={testing} onClick={runTest}>
-              Send test e-mail
-            </GlassButton>
-          )}
-          {!env && <SaveButton dirty={dirty} loading={save.isPending} onClick={onSave} label={d.provider === "off" ? "Save" : "Save & send test"} />}
-        </TestFooter>
+        (view.status !== "off" || dirty || save.isPending) && (
+          <TestFooter status={view.status} check={view.check} detail={view.check?.latencyMs ? `${view.check.latencyMs} ms` : undefined}>
+            {canTest && (
+              <GlassButton size="sm" variant="surface" loading={testing} onClick={runTest}>
+                Send test e-mail
+              </GlassButton>
+            )}
+            {!env && <SaveButton dirty={dirty} loading={save.isPending} onClick={onSave} label={d.provider === "off" ? "Save" : "Save & send test"} />}
+          </TestFooter>
+        )
       }
     >
       {env ? (
@@ -144,7 +146,7 @@ export function EmailConnectionCard({ view, ownerEmail }: { view: EmailConnectio
           <SegmentedControl aria-label="E-mail provider" fullWidth className="[&>button]:px-1.5" value={d.provider} onChange={switchProvider} items={PROVIDERS} />
 
           {d.provider === "off" ? (
-            <p className="text-subhead text-fg-2">No e-mail is sent — the daily digest is skipped. Reminders still show on Today.</p>
+            <p className="text-subhead text-fg-2">No e-mail is sent — the daily digest is skipped. Reminders still show on Home.</p>
           ) : (
             <>
               <Field

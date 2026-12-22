@@ -4,11 +4,15 @@ import "./shell.css";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { CSSProperties } from "react";
+import { Plus, Search } from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Logo } from "./Logo";
-import { QuickAddPersonHost } from "@/components/people/QuickAddPersonHost";
-import { NAV, activeNavIndex, hidesTabBar, isFullBleed, transitionKey } from "./nav";
+import { openQuickAdd, QuickAddPersonHost } from "@/components/people/QuickAddPersonHost";
+import { openSearch } from "@/components/search/open-search";
+import { SearchHost } from "@/components/search/SearchHost";
+import { Kbd } from "@/components/ui/Kbd";
+import { NAV, TABS, activeNavIndex, hidesTabBar, isFullBleed, transitionKey, type NavItem } from "./nav";
 import { SyncStatus } from "./SyncStatus";
 import { PageTransition, TAB } from "./transitions";
 import { useKeyboardInset } from "./useKeyboardInset";
@@ -50,86 +54,117 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SyncStatus variant="floating" className="lg:hidden" />
       {/* App-wide quick add: ⌘N / N, ?new=1 (People track) */}
       <QuickAddPersonHost />
+      <SearchHost />
       <PasskeyPrompt />
     </div>
   );
 }
 
+type NavLinkProps = { item: NavItem; on: boolean; className: string; children: ReactNode };
+
+function NavLink({ item, on, className, children }: NavLinkProps) {
+  return (
+    <Link
+      href={item.href}
+      transitionTypes={TAB}
+      aria-current={on ? "page" : undefined}
+      onPointerEnter={item.preload}
+      onPointerDown={item.preload}
+      onFocus={item.preload}
+      // Home again while on Home: back to the top, ready to search.
+      onClick={(e) => {
+        if (item.href !== "/today" || window.location.pathname !== "/today") return;
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        openSearch();
+      }}
+      className={cn("pressable relative z-[1] flex", className)}
+    >
+      {children}
+    </Link>
+  );
+}
+
 function Sidebar({ active }: { active: number }) {
   return (
-    <aside className="sidebar fixed inset-y-0 left-0 z-[var(--z-chrome)] hidden w-[var(--sidebar-w)] p-4 lg:block" aria-label="Sidebar">
-      <div className="glass specular flex h-full flex-col rounded-xl p-3">
-        <Link href="/today" transitionTypes={TAB} className="flex items-center gap-2.5 rounded-sm px-2 pt-2 pb-5">
-          <Logo size={30} />
-          <span className="text-headline text-fg">The Network</span>
-        </Link>
-        <nav
-          aria-label="Primary"
-          className="nav-list relative flex flex-col gap-1"
-          data-active={active >= 0 ? "" : undefined}
-          style={{ "--i": Math.max(active, 0) } as CSSProperties}
+    <aside className="sidebar fixed inset-y-0 left-0 z-[var(--z-chrome)] hidden w-[var(--sidebar-w)] flex-col px-4 py-6 lg:flex" aria-label="Sidebar">
+      <Link href="/today" transitionTypes={TAB} className="flex items-center gap-2.5 rounded-sm px-2">
+        <Logo size={28} />
+        <span className="text-headline text-fg">The Network</span>
+      </Link>
+      <div className="mt-5 mb-4 flex gap-2">
+        <button
+          type="button"
+          onClick={openSearch}
+          className="pressable surface flex h-10 min-w-0 flex-1 items-center gap-2 rounded-sm pr-2 pl-3 text-subhead text-fg-3 hover:text-fg-2"
         >
-          <span aria-hidden className="nav-pill" />
-          {NAV.map((item, i) => {
-            const on = i === active;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                transitionTypes={TAB}
-                aria-current={on ? "page" : undefined}
-                onPointerEnter={item.preload}
-                onPointerDown={item.preload}
-                onFocus={item.preload}
-                className={cn(
-                  "pressable relative z-[1] flex h-11 items-center gap-3 rounded-sm px-3 text-subhead font-medium",
-                  on ? "text-accent-text" : "text-fg-2 hover:bg-fill-1 hover:text-fg",
-                )}
-              >
-                <item.icon size={20} strokeWidth={on ? 2.4 : 2} aria-hidden />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="mt-auto px-2 pb-1">
-          <SyncStatus />
-        </div>
+          <Search size={16} strokeWidth={2.2} aria-hidden />
+          <span className="flex-1 text-left">Search</span>
+          <Kbd decorative>⌘K</Kbd>
+        </button>
+        <button
+          type="button"
+          aria-label="New person"
+          title="New person  N"
+          onClick={() => openQuickAdd()}
+          className="pressable grid size-10 shrink-0 place-items-center rounded-sm bg-accent-fill text-accent-fg hover:brightness-105"
+        >
+          <Plus size={19} strokeWidth={2.4} aria-hidden />
+        </button>
+      </div>
+      <nav
+        aria-label="Primary"
+        className="nav-list relative flex flex-col gap-1"
+        data-active={active >= 0 ? "" : undefined}
+        style={{ "--i": Math.max(active, 0) } as CSSProperties}
+      >
+        <span aria-hidden className="nav-pill" />
+        {NAV.map((item, i) => {
+          const on = i === active;
+          return (
+            <NavLink
+              key={item.href}
+              item={item}
+              on={on}
+              className={cn("h-10 items-center gap-3 rounded-sm px-3 text-subhead font-medium", on ? "text-fg" : "text-fg-2 hover:text-fg")}
+            >
+              <item.icon size={19} strokeWidth={on ? 2.3 : 2} aria-hidden className={on ? "text-accent-text" : undefined} />
+              {item.label}
+            </NavLink>
+          );
+        })}
+      </nav>
+      <div className="mt-auto px-2">
+        <SyncStatus />
       </div>
     </aside>
   );
 }
 
 function TabBar({ active, hidden }: { active: number; hidden: boolean }) {
+  const shown = active < TABS.length ? active : -1;
   return (
     <nav aria-label="Primary" className="tab-bar fixed inset-x-0 bottom-0 z-[var(--z-chrome)] px-4 lg:hidden" data-hidden={hidden ? "" : undefined} inert={hidden}>
-      <div
-        className="tab-list glass-thick specular relative mx-auto flex h-[62px] max-w-[440px] items-stretch rounded-full p-1"
-        data-active={active >= 0 ? "" : undefined}
-        style={{ "--i": Math.max(active, 0), "--n": NAV.length } as CSSProperties}
-      >
-        <span aria-hidden className="tab-pill" />
-        {NAV.map((item, i) => {
-          const on = i === active;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              transitionTypes={TAB}
-              aria-current={on ? "page" : undefined}
-              onPointerEnter={item.preload}
-              onPointerDown={item.preload}
-              onFocus={item.preload}
-              className={cn(
-                "pressable relative z-[1] flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full",
-                on ? "text-accent-text" : "text-fg-3",
-              )}
-            >
-              <item.icon size={22} strokeWidth={on ? 2.3 : 1.9} aria-hidden />
-              <span className="text-caption2 font-medium">{item.label}</span>
-            </Link>
-          );
-        })}
+      <div className="mx-auto flex max-w-[440px] gap-2.5">
+        <div
+          className="tab-list glass-thick specular relative flex h-[62px] flex-1 items-stretch rounded-full p-1"
+          data-active={shown >= 0 ? "" : undefined}
+          style={{ "--i": Math.max(shown, 0), "--n": TABS.length } as CSSProperties}
+        >
+          <span aria-hidden className="tab-pill" />
+          {TABS.map((item, i) => {
+            const on = i === shown;
+            return (
+              <NavLink key={item.href} item={item} on={on} className={cn("min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full", on ? "text-accent-text" : "text-fg-2")}>
+                <item.icon size={22} strokeWidth={on ? 2.3 : 1.9} aria-hidden />
+                <span className="text-caption2 font-medium">{item.label}</span>
+              </NavLink>
+            );
+          })}
+        </div>
+        <button type="button" aria-label="New person" onClick={() => openQuickAdd()} className="pressable grid size-[62px] shrink-0 place-items-center rounded-full bg-accent-fill text-accent-fg specular elevation-e3">
+          <Plus size={26} strokeWidth={2.4} aria-hidden />
+        </button>
       </div>
     </nav>
   );

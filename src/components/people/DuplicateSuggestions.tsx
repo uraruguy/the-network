@@ -6,7 +6,6 @@
  */
 import { useMemo, useState } from "react";
 import { Avatar } from "@/components/glass/Avatar";
-import { InsetGroup } from "@/components/ui/InsetGroup";
 import { ListRow } from "@/components/ui/ListRow";
 import type { PeopleRow } from "@/lib/filters/people-filters";
 import { groupKey, likelyDuplicates } from "./duplicates";
@@ -43,22 +42,27 @@ export function DuplicateSuggestions({ people }: { people: readonly PeopleRow[] 
   return (
     <>
       {groups.length > 0 && (
-        <InsetGroup header="Possible duplicates" className="mb-5">
-          {shown.map((g) => (
-            <ListRow
-              key={groupKey(g)}
-              leading={<AvatarPair people={g} />}
-              label={g[0]!.displayName}
-              description={[`${g.length} cards`, ...g.map((p) => p.company || p.headline).filter(Boolean)].join(" · ")}
-              onClick={() => {
-                setGroup(g);
-                setOpen(true);
-              }}
-              chevron
-            />
-          ))}
-          {groups.length > COLLAPSED && <ListRow label={<span className="text-accent-text">{expanded ? "Show fewer" : `Show all ${groups.length}`}</span>} onClick={() => setExpanded((e) => !e)} />}
-        </InsetGroup>
+        <section aria-labelledby="possible-duplicates" className="mb-6">
+          <h2 id="possible-duplicates" className="mb-2 px-1 text-headline text-fg">
+            Possible duplicates <span className="ml-1 font-normal text-fg-3 tabular-nums">{groups.length}</span>
+          </h2>
+          <div className="surface overflow-hidden rounded-lg">
+            {shown.map((g) => (
+              <ListRow
+                key={groupKey(g)}
+                leading={<AvatarPair people={g} />}
+                label={<span className="font-semibold">{g[0]!.displayName}</span>}
+                description={[`${g.length} cards`, ...g.map((p) => p.company || p.headline).filter(Boolean)].join(" · ")}
+                onClick={() => {
+                  setGroup(g);
+                  setOpen(true);
+                }}
+                chevron
+              />
+            ))}
+            {groups.length > COLLAPSED && <ListRow label={<span className="text-accent-text">{expanded ? "Show fewer" : `Show all ${groups.length}`}</span>} onClick={() => setExpanded((e) => !e)} />}
+          </div>
+        </section>
       )}
       {group && <MergePersonSheet open={open} onOpenChange={setOpen} person={group[0]!} other={group[1]} onNotDuplicate={() => hide(groupKey(group))} />}
     </>

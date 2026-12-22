@@ -10,10 +10,11 @@ import { Field } from "@/components/ui/Field";
 import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { Switch } from "@/components/ui/Switch";
+import { Kbd } from "@/components/ui/Kbd";
 import type { CATEGORY_SLUGS, ProfileProposal } from "@/lib/import/contracts";
 import { searchMergeTargets, useProposalDetail, type MergeTarget, type Proposal } from "@/lib/queries/import-review";
 import { cn, formatDate } from "@/lib/utils";
-import { CategoryChips, Highlighted, Kbd } from "./parts";
+import { CategoryChips, Highlighted } from "./parts";
 import { avatarName, focusSnippet, plural } from "./text";
 
 /** Runs `reset` when `open` turns true (state adjusted during render, so the first open frame is already fresh). */

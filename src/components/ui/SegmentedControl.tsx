@@ -29,7 +29,7 @@ const SIZE = {
 } as const;
 
 /**
- * iOS segmented control: equal-width segments, a sliding thumb (pure CSS transform — no JS
+ * iOS segmented control: equal-width segments, a sliding thumb (pure CSS — no JS
  * animation), radio-group semantics with arrow-key / Home / End navigation.
  */
 export function SegmentedControl<T extends string>({
@@ -82,7 +82,7 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        "relative grid auto-cols-fr grid-flow-col rounded-full bg-fill-2 p-0.5 select-none",
+        "group/segments relative grid auto-cols-fr grid-flow-col rounded-full bg-fill-2 p-0.5 select-none",
         fullWidth ? "w-full" : "w-fit",
         SIZE[size],
         className,
@@ -91,8 +91,8 @@ export function SegmentedControl<T extends string>({
       {selectedExists && (
         <span
           aria-hidden
-          className="absolute top-0.5 bottom-0.5 left-0.5 rounded-full bg-segment-thumb shadow-[0_1px_2px_oklch(0.2_0.02_220/0.12),0_3px_8px_oklch(0.2_0.02_220/0.1)] transition-transform duration-[var(--spring-snappy-dur)] ease-[var(--spring-snappy)] motion-reduce:transition-none"
-          style={{ width: `calc((100% - 4px) / ${items.length})`, transform: `translateX(${index * 100}%)` }}
+          className="absolute top-0.5 bottom-0.5 left-0.5 rounded-full bg-segment-thumb shadow-[0_1px_2px_oklch(0.2_0.02_220/0.12),0_3px_8px_oklch(0.2_0.02_220/0.1)] transition-[translate,scale] duration-[var(--spring-smooth-dur)] ease-[var(--spring-smooth)] group-active/segments:scale-[0.96] motion-reduce:transition-none"
+          style={{ width: `calc((100% - 4px) / ${items.length})`, translate: `${index * 100}% 0` }}
         />
       )}
       {items.map((item, i) => {

@@ -10,7 +10,7 @@ import { prefetchPerson } from "./people";
  * and the navigation would commit that skeleton (no avatar to morph into). Prefetch the page
  * itself: a tiny payload, the page renders from the query cache.
  */
-const FULL_PREFETCH = { kind: "full" as PrefetchKind };
+export const FULL_PREFETCH = { kind: "full" as PrefetchKind };
 
 /**
  * Link handlers that prefetch on intent rather than on visibility — a fast scroll through 1,000

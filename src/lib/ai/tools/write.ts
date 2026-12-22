@@ -220,7 +220,7 @@ export const createFollowupOp = defineOp({
   name: "create_followup",
   title: "Create follow-up",
   description:
-    "Schedule a follow-up reminder for a person (the owner gets it in the daily email and on the Today screen). Give dueAt (YYYY-MM-DD → 09:00 local, or an ISO date-time) or inDays from today. Convert relative phrases yourself (\"in 3 months\" → inDays: 90).",
+    "Schedule a follow-up reminder for a person (the owner gets it in the daily email and on Home). Give dueAt (YYYY-MM-DD → 09:00 local, or an ISO date-time) or inDays from today. Convert relative phrases yourself (\"in 3 months\" → inDays: 90).",
   access: "write",
   input: z.object({
     ...personRef,

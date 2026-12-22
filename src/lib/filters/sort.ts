@@ -2,9 +2,9 @@
  * People list ordering. Pure functions over index rows (dates may be ISO strings or Dates).
  * With a search query, better name matches float to the top and the chosen sort breaks ties.
  */
-import { matchRank, normalizeForSearch } from "@/components/ui/search";
+import { normalizeForSearch } from "@/components/ui/search";
 import { WARMTH } from "@/lib/constants";
-import type { PeopleRow } from "./people-filters";
+import { nameRank, queryTerms, type PeopleRow } from "./people-filters";
 
 export const SORT_KEYS = ["recent", "added", "name", "followup", "warmth"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
@@ -34,7 +34,7 @@ const time = (v: string | Date | null | undefined): number | null => {
 
 const WARMTH_RANK = new Map<string, number>(WARMTH.map((w, i) => [w, i]));
 
-type Keyed<T> = { row: T; last: number | null; created: number; next: number | null; rank: number };
+type Keyed<T> = { row: T; last: number | null; created: number; next: number | null };
 
 /** Nulls always last, regardless of direction. */
 const nullsLast = (a: number | null, b: number | null, dir: 1 | -1) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : (a - b) * dir);
@@ -58,27 +58,33 @@ export function comparePeople<T extends PeopleRow>(sort: SortKey): (a: T, b: T) 
   return (a, b) => COMPARE[sort](decorate(a), decorate(b));
 }
 
-function decorate<T extends PeopleRow>(row: T, query?: string): Keyed<T> {
+function decorate<T extends PeopleRow>(row: T): Keyed<T> {
   return {
     row,
     last: time(row.lastInteractionAt),
     created: time(row.createdAt) ?? 0,
     next: time(row.nextFollowupAt),
-    rank: query ? Math.min(matchRank(row.displayName, query), 4) : 0,
   };
 }
 
-/**
- * Sorted copy of `rows`. With `query`, rows whose NAME matches better come first
- * (exact → prefix → word prefix → elsewhere, e.g. only the company matched), then `sort`.
- */
-export function sortPeople<T extends PeopleRow>(rows: readonly T[], sort: SortKey, query?: string): T[] {
-  const q = query?.trim() || undefined;
-  const cmp = COMPARE[sort];
+/** Sorted copy of `rows`. */
+export function sortPeople<T extends PeopleRow>(rows: readonly T[], sort: SortKey): readonly T[] {
   return rows
-    .map((r) => decorate(r, q))
-    .sort((a, b) => (q ? a.rank - b.rank : 0) || cmp(a, b))
+    .map(decorate)
+    .sort(COMPARE[sort])
     .map((k) => k.row);
+}
+
+/**
+ * Rows whose NAME matches `query` better first (exact → prefix → word prefix → elsewhere, e.g.
+ * only the company matched), otherwise in the order given: a keystroke re-ranks without re-sorting.
+ */
+export function rankByName<T extends PeopleRow>(rows: readonly T[], query: string): readonly T[] {
+  const terms = queryTerms(query);
+  if (!terms.length) return rows;
+  const ranked: T[][] = [];
+  for (const r of rows) (ranked[nameRank(r, terms)] ??= []).push(r);
+  return ranked.flat();
 }
 
 /** First letter for the A–Z index ("Žan" → "Z", "123" → "#"). */

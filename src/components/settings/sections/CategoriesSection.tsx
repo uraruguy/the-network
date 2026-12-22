@@ -7,7 +7,8 @@ import { CategoryIcon, CATEGORY_ICON_NAMES } from "@/components/people/CategoryI
 import { confirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Field } from "@/components/ui/Field";
-import { InsetGroup } from "@/components/ui/InsetGroup";
+import { IconTile } from "@/components/ui/IconTile";
+import { GroupFooter, InsetGroup } from "@/components/ui/InsetGroup";
 import { ListRow } from "@/components/ui/ListRow";
 import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonRows } from "@/components/ui/Skeleton";
@@ -36,7 +37,6 @@ export function CategoriesSection() {
   return (
     <SectionPage
       id="categories"
-      description="Group people the way you think about them. Categories colour the globe and filter every list."
       actions={
         cats.length > 0 && (
           <GlassButton size="sm" variant="soft" onClick={openNew}>
@@ -63,7 +63,7 @@ export function CategoriesSection() {
           />
         </div>
       ) : (
-        <section className="space-y-1.5">
+        <section className="space-y-2">
           <ReorderList
             aria-label="Categories"
             items={cats}
@@ -71,11 +71,11 @@ export function CategoriesSection() {
             getLabel={(c) => c.name}
             onReorder={(ids) => reorder.mutateAsync(ids).catch((e: Error) => toast.error("Couldn't save the order", { description: e.message }))}
             renderItem={(c, { handle }) => (
-              <div className="flex min-h-[52px] items-center gap-3 pr-2 pl-4">
+              <div className="flex min-h-14 items-center gap-3 pr-2 pl-4">
                 <button type="button" onClick={() => setDraft({ id: c.id, name: c.name, color: c.color, icon: c.icon, count: c.count })} className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-2 text-left outline-offset-0">
-                  <span className="grid size-[30px] shrink-0 place-items-center rounded-full text-white" style={{ background: paletteVar(c.color) }} aria-hidden>
-                    <CategoryIcon name={c.icon} size={16} />
-                  </span>
+                  <IconTile round color={paletteVar(c.color)} size={34}>
+                    <CategoryIcon name={c.icon} size={17} />
+                  </IconTile>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-body text-fg">{c.name}</span>
                     <span className="block text-footnote text-fg-3">{people(c.count)}</span>
@@ -85,7 +85,7 @@ export function CategoriesSection() {
               </div>
             )}
           />
-          <p className="px-4 text-footnote text-fg-3">Tap to edit. Drag the handle to change the order used in pickers and filters.</p>
+          <GroupFooter>Tap to edit. Drag to change the order in pickers and filters.</GroupFooter>
         </section>
       )}
 
@@ -176,9 +176,9 @@ function CategorySheet({ draft, existing, onChange, onClose }: { draft: Draft | 
           }}
         >
           <div className="flex justify-center pt-1 pb-1">
-            <span className="grid size-16 place-items-center rounded-full text-white shadow-e2" style={{ background: paletteVar(d.color) }} aria-hidden>
-              <CategoryIcon name={d.icon} size={28} />
-            </span>
+            <IconTile round color={paletteVar(d.color)} size={72}>
+              <CategoryIcon name={d.icon} size={32} />
+            </IconTile>
           </div>
           <Field label="Name" error={submitted ? error : null}>
             <GlassInput

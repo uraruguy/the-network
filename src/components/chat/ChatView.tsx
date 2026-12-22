@@ -1,20 +1,26 @@
 "use client";
 import type { UIMessage } from "ai";
 import { History, SquarePen, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { Avatar } from "@/components/glass/Avatar";
+import { NAV_FORWARD } from "@/components/shell/transitions";
+import { ThreadSkeleton } from "@/components/skeletons/ChatSkeleton";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { GlassButton } from "@/components/glass/GlassButton";
 import { IconButton } from "@/components/ui/IconButton";
-import { SkeletonText } from "@/components/ui/Skeleton";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useOnIdle } from "@/lib/idle";
 import { useCacheReady, useReadyData } from "@/lib/offline/useCacheReady";
 import { useChatThread, useChatTurnFinished } from "@/lib/queries/chat";
 import { useProfile } from "@/lib/queries/misc";
 import { usePersonDetail } from "@/lib/queries/people";
+import { cn } from "@/lib/utils";
+import type { ChatPerson } from "./ChatEmpty";
 import { ChatSession, type ChatModelChoice } from "./ChatSession";
 import { preloadMarkdown } from "./Message";
 import { ThreadsSheet } from "./ThreadsSheet";
-import "./chat.css";
 
 /*
  * The Chat screen. URL: /chat (new conversation), /chat?t=<thread id>, /chat?person=<id>
@@ -106,38 +112,32 @@ export function ChatView() {
   const notFound = cacheReady && !isFresh && thread.isError;
 
   return (
-    <div className="flex h-[calc(100dvh-84px-var(--sab)-12px-var(--sat))] flex-col lg:h-[calc(100dvh-64px)]">
-      <header className="mx-auto mb-2 flex w-full max-w-[760px] items-center gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <h1 className="text-title1 text-fg">Chat</h1>
-          {person && (
-            <span className="inline-flex h-7 min-w-0 items-center gap-1 rounded-full bg-accent-soft pr-1 pl-2.5 text-footnote font-medium text-accent-text">
-              <span className="truncate">{person.displayName}</span>
-              {urlPerson && isFresh && (
-                <button type="button" onClick={() => window.history.replaceState(null, "", "/chat")} aria-label="Not about this person" className="pressable grid size-5 place-items-center rounded-full hover:bg-accent-soft">
-                  <X size={12} strokeWidth={2.6} />
-                </button>
-              )}
-            </span>
-          )}
-        </div>
+    <div className="chat">
+      <header className="flex min-h-11 shrink-0 items-center gap-1">
+        <h1 className={urlThread ? "min-w-0 flex-1 truncate text-headline text-fg" : "min-w-0 flex-1 text-title1 text-fg lg:invisible"}>{(urlThread && threadData?.title) || "Chat"}</h1>
         <Tooltip content="Conversations">
-          <IconButton label="Conversations" icon={<History />} variant="glass" onClick={() => setHistoryOpen(true)} />
+          <IconButton label="Conversations" icon={<History />} variant="plain" onClick={() => setHistoryOpen(true)} />
         </Tooltip>
-        <Tooltip content="New chat">
-          <IconButton label="New chat" icon={<SquarePen />} variant="glass" onClick={() => startNew()} />
-        </Tooltip>
+        {(urlThread || urlPerson) && (
+          <Tooltip content="New chat">
+            <IconButton label="New chat" icon={<SquarePen />} variant="plain" onClick={startNew} />
+          </Tooltip>
+        )}
       </header>
 
       {loading ? (
         <ThreadSkeleton />
       ) : notFound ? (
-        <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col items-center justify-center gap-3 text-center">
-          <p className="text-headline text-fg">This conversation is gone.</p>
-          <button type="button" className="text-subhead text-accent-text" onClick={() => startNew()}>
-            Start a new one
-          </button>
-        </div>
+        <EmptyState
+          className="my-auto"
+          icon={<History />}
+          title="This conversation is gone"
+          action={
+            <GlassButton variant="soft" onClick={startNew}>
+              Start a new one
+            </GlassButton>
+          }
+        />
       ) : (
         <Suspense fallback={<ThreadSkeleton />}>
           <ChatSession
@@ -145,7 +145,9 @@ export function ChatView() {
             threadId={threadId}
             initialMessages={isFresh ? [] : ((threadData?.messages ?? []) as UIMessage[])}
             personId={isFresh ? urlPerson : null}
-            personName={person?.displayName ?? null}
+            person={person ?? null}
+            context={person && <PersonChip person={person} onRemove={urlPerson && !urlThread ? startNew : undefined} />}
+            ownerName={profile?.displayName ?? null}
             homeCity={homeCity}
             model={model}
             onModelChange={setModel}
@@ -168,11 +170,19 @@ export function ChatView() {
   );
 }
 
-function ThreadSkeleton() {
+/** Who the conversation is about: opens their profile; can be dropped until the first message is sent. */
+function PersonChip({ person, onRemove }: { person: ChatPerson; onRemove?: () => void }) {
   return (
-    <div className="mx-auto w-full max-w-[760px] space-y-6 pt-4">
-      <SkeletonText lines={2} className="ml-auto w-1/2" />
-      <SkeletonText lines={4} />
-    </div>
+    <span className="chat-rise flex h-8 min-w-0 items-center rounded-full bg-accent-soft text-footnote font-medium text-accent-text">
+      <Link href={`/people/${person.id}`} transitionTypes={NAV_FORWARD} className={cn("flex h-full min-w-0 items-center gap-1.5 rounded-full pl-1", onRemove ? "pr-1" : "pr-3")}>
+        <Avatar name={person.displayName} src={person.avatarUrl} size={24} />
+        <span className="truncate">{person.displayName}</span>
+      </Link>
+      {onRemove && (
+        <button type="button" onClick={onRemove} aria-label={`Not about ${person.displayName}`} className="pressable hit-44 mr-1 grid size-6 shrink-0 place-items-center rounded-full hover:bg-accent-soft">
+          <X size={13} strokeWidth={2.6} aria-hidden />
+        </button>
+      )}
+    </span>
   );
 }

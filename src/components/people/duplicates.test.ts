@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardCounts, filledFields, groupKey, likelyDuplicates, listJoin, movedRows, movedSummary, nameKey } from "./duplicates";
+import { cardCounts, existingMatch, filledFields, groupKey, likelyDuplicates, listJoin, movedRows, movedSummary, nameKey } from "./duplicates";
 
 describe("nameKey", () => {
   it("ignores case, accents, punctuation, spacing and word order", () => {
@@ -30,6 +30,32 @@ describe("likelyDuplicates", () => {
 
   it("never groups nameless rows", () => {
     expect(likelyDuplicates([p("a", "?"), p("b", "!")])).toEqual([]);
+  });
+});
+
+describe("existingMatch", () => {
+  const people = ["Hanako Yamada", "Hanako Yamadera-Sato", "Žan Kovač", "Ana"].map((displayName) => ({ displayName }));
+  const hit = (typed: string) => existingMatch(people, typed)?.displayName ?? null;
+
+  it("finds the same name whatever the case, accents or word order", () => {
+    expect(hit("zan kovac")).toBe("Žan Kovač");
+    expect(hit(" KOVAČ,  žan ")).toBe("Žan Kovač");
+    expect(hit("Ana")).toBe("Ana");
+  });
+
+  it("matches from the second word on, preferring the shortest name", () => {
+    expect(hit("Hanako")).toBeNull();
+    expect(hit("Hanako Y")).toBe("Hanako Yamada");
+    expect(hit("yamada han")).toBe("Hanako Yamada");
+    expect(hit("Hanako Yamade")).toBe("Hanako Yamadera-Sato");
+  });
+
+  it("stays quiet for short or unrelated input", () => {
+    expect(hit("")).toBeNull();
+    expect(hit("Ž")).toBeNull();
+    expect(hit("Hanako Sato Y")).toBe("Hanako Yamadera-Sato");
+    expect(hit("Hanako Sato X")).toBeNull();
+    expect(hit("Hana Yamada")).toBeNull();
   });
 });
 

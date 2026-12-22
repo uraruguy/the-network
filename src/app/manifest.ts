@@ -3,7 +3,7 @@ import { oklchToHex } from "@/lib/design/color";
 
 // From the design tokens (globals.css): the canvas `--bg` (light), so the splash screen and the
 // standalone window chrome match the first painted frame. Hex because manifests can't take OKLCH.
-const CANVAS = oklchToHex(0.985, 0.004, 200);
+const CANVAS = oklchToHex(0.975, 0.003, 210);
 
 export default function manifest(): MetadataRoute.Manifest {
   return {

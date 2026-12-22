@@ -5,11 +5,12 @@ import { Avatar } from "@/components/glass/Avatar";
 import { Chip } from "@/components/glass/Chip";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { Switch } from "@/components/ui/Switch";
+import { Kbd } from "@/components/ui/Kbd";
 import type { CATEGORY_SLUGS } from "@/lib/import/contracts";
 import type { Proposal } from "@/lib/queries/import-review";
 import { cn } from "@/lib/utils";
 import { EvidenceSection } from "./Evidence";
-import { CategoryChips, FlagList, Kbd, SectionLabel } from "./parts";
+import { CategoryChips, FlagList, SectionLabel } from "./parts";
 import type { Verdict } from "./state";
 import { avatarName, flagSentences, placeLabel } from "./text";
 

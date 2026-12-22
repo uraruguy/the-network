@@ -10,7 +10,7 @@ There are two ways in:
 | | When | Where the AI runs |
 | --- | --- | --- |
 | **Paste a note** (Import → Paste a note) | one note, an e-mail, a call transcript | the AI connection from Settings → AI & e-mail |
-| **Inbox** (the iPhone Shortcut, or Capture on Today) | a quick capture, applied after triage | the AI connection from Settings → AI & e-mail |
+| **Inbox** (the iPhone Shortcut) | a quick capture, applied on Home after triage | the AI connection from Settings → AI & e-mail |
 | **Apple Notes pipeline** (this page) | your whole Notes library, re-run whenever you like | your Mac, through the CLI in `scripts/import` |
 
 Pastes and inbox captures are saved through the same commit as the pipeline (one transaction,

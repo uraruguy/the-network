@@ -6,6 +6,7 @@ import type { CSSProperties } from "react";
 import { Avatar } from "@/components/glass/Avatar";
 import { Chip } from "@/components/glass/Chip";
 import { buttonVariants } from "@/components/glass/GlassButton";
+import { AvatarTransition, NAV_FORWARD } from "@/components/shell/transitions";
 import { IconButton } from "@/components/ui/IconButton";
 import { spring } from "@/lib/motion";
 import { cn, flag } from "@/lib/utils";
@@ -41,7 +42,9 @@ export function PersonPeek({ group, activities, onClose, top }: Props) {
           )}
         >
           <div className="flex items-start gap-3">
-            <Avatar name={person.displayName} src={person.avatarUrl} size={52} />
+            <AvatarTransition personId={person.id}>
+              <Avatar name={person.displayName} src={person.avatarUrl} size={52} />
+            </AvatarTransition>
             <div className="min-w-0 flex-1 pt-0.5">
               <h2 className="truncate text-headline text-fg">{person.displayName}</h2>
               {role(person) && <p className="truncate text-footnote text-fg-2">{role(person)}</p>}
@@ -56,10 +59,10 @@ export function PersonPeek({ group, activities, onClose, top }: Props) {
           </div>
           <ActivityChips ids={person.activityIds} activities={activities} />
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <Link href={`/people/${person.id}`} className={buttonVariants({ variant: "primary", size: "md" })}>
+            <Link href={`/people/${person.id}`} transitionTypes={NAV_FORWARD} className={buttonVariants({ variant: "primary", size: "md" })}>
               Open
             </Link>
-            <Link href={`/people/${person.id}?reminder=1`} className={buttonVariants({ variant: "soft", size: "md" })}>
+            <Link href={`/people/${person.id}?reminder=1`} transitionTypes={NAV_FORWARD} className={buttonVariants({ variant: "soft", size: "md" })}>
               <BellPlus className="size-[18px]" /> Follow up
             </Link>
           </div>

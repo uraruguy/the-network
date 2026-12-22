@@ -72,12 +72,11 @@ export function offsetDiffMinutes(timeZone: string | null | undefined, now: numb
   }
 }
 
-/** "2h ahead", "5h 30m behind" — null when it's the same time. */
+/** "+8 h", "−5 h 30" — null when it's the same time. */
 export function offsetLabel(diffMinutes: number | null): string | null {
   if (!diffMinutes) return null;
   const abs = Math.abs(diffMinutes);
   const h = Math.floor(abs / 60);
   const m = abs % 60;
-  const amount = h && m ? `${h}h ${m}m` : h ? `${h}h` : `${m}m`;
-  return `${amount} ${diffMinutes > 0 ? "ahead" : "behind"}`;
+  return `${diffMinutes > 0 ? "+" : "−"}${h ? `${h} h${m ? ` ${m}` : ""}` : `${m} min`}`;
 }

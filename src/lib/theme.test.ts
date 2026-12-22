@@ -29,7 +29,7 @@ describe("theme store", () => {
     installMatchMedia();
     localStorage.clear();
     document.documentElement.className = "";
-    document.head.innerHTML = '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7fbfb"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070f10">';
+    document.head.innerHTML = '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f7f8"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070b0c">';
   });
   afterEach(() => localStorage.clear());
 

@@ -1,0 +1,42 @@
+/* Filter bar: pills, chips and the sticky material. */
+.filter-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 32px;
+  border-radius: var(--r-full);
+  font-size: var(--text-footnote);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.filter-pill:active {
+  opacity: 0.75;
+}
+.filter-pop {
+  animation: ui-pop var(--spring-pop-dur) var(--spring-pop);
+}
+/* Canvas-coloured glass that fades out below the bar; only while content is under it. */
+.filter-bar-bg {
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--sat)) -100vw -10px;
+  pointer-events: none;
+  opacity: 0;
+  background: color-mix(in oklab, var(--bg) 78%, transparent);
+  -webkit-backdrop-filter: var(--blur-glass);
+  backdrop-filter: var(--blur-glass);
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to bottom, black calc(100% - 16px), transparent);
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+[data-stuck] > .filter-bar-bg {
+  opacity: 1;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .filter-bar-bg {
+    background: var(--bg);
+  }
+}

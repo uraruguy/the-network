@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays, Clock, Repeat } from "lucide-react";
+import { CalendarDays, Clock } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useId, useMemo, useState } from "react";
 import { GlassTextarea } from "@/components/glass/GlassInput";
@@ -68,7 +68,7 @@ export function FollowUpChooser({ value, onChange, digestHour, messagePlaceholde
     <div className={cn("space-y-5", className)}>
       {/* When */}
       <section aria-labelledby={ids.when} className="space-y-2">
-        <h3 id={ids.when} className="px-1 text-footnote font-medium text-fg-3 uppercase">
+        <h3 id={ids.when} className="px-1 text-subhead font-semibold text-fg">
           When
         </h3>
         <div role="group" aria-labelledby={ids.when} className="grid grid-cols-4 gap-1.5">
@@ -85,7 +85,7 @@ export function FollowUpChooser({ value, onChange, digestHour, messagePlaceholde
                   set({ date: p.date });
                 }}
                 className={cn(
-                  "pressable flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-sm px-1 py-2 text-center transition-colors duration-150",
+                  "pressable flex min-h-[60px] flex-col items-center justify-center gap-0.5 rounded-md px-1 py-2 text-center transition-colors duration-150",
                   active ? "bg-accent-fill text-accent-fg" : "bg-fill-1 text-fg hover:bg-fill-2",
                 )}
               >
@@ -105,7 +105,7 @@ export function FollowUpChooser({ value, onChange, digestHour, messagePlaceholde
             style={{ gridColumn: `span ${4 - (presets.length % 4)} / span ${4 - (presets.length % 4)}` }}
             onClick={() => setCustomOpen((o) => !o)}
             className={cn(
-              "pressable flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-sm px-1 py-2 text-center transition-colors duration-150",
+              "pressable flex min-h-[60px] flex-col items-center justify-center gap-0.5 rounded-md px-1 py-2 text-center transition-colors duration-150",
               customActive ? "bg-accent-fill text-accent-fg" : "bg-fill-1 text-fg hover:bg-fill-2",
             )}
           >
@@ -180,8 +180,7 @@ export function FollowUpChooser({ value, onChange, digestHour, messagePlaceholde
 
       {/* Repeat */}
       <section aria-labelledby={ids.repeat} className="space-y-2">
-        <h3 id={ids.repeat} className="flex items-center gap-1.5 px-1 text-footnote font-medium text-fg-3 uppercase">
-          <Repeat size={13} strokeWidth={2.4} aria-hidden />
+        <h3 id={ids.repeat} className="px-1 text-subhead font-semibold text-fg">
           Repeat
         </h3>
         <div role="radiogroup" aria-labelledby={ids.repeat} className="flex flex-wrap gap-2">
@@ -220,7 +219,7 @@ export function FollowUpChooser({ value, onChange, digestHour, messagePlaceholde
 
       {/* Message */}
       <section aria-labelledby={ids.msg} className="space-y-2">
-        <h3 id={ids.msg} className="px-1 text-footnote font-medium text-fg-3 uppercase">
+        <h3 id={ids.msg} className="px-1 text-subhead font-semibold text-fg">
           Note to self
         </h3>
         <GlassTextarea

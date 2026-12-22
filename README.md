@@ -16,9 +16,9 @@ touch. You host it yourself, it has exactly one owner, and your notes never leav
 [![CI](https://github.com/uraruguy/the-network/actions/workflows/ci.yml/badge.svg)](https://github.com/uraruguy/the-network/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0fb5ba.svg)](LICENSE)
 
-| Today | A person | People | Globe |
+| Home | A person | People | Globe |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/today.jpg" alt="Today: follow-ups due, people to reconnect with" width="200"> | <img src="docs/screenshots/person.jpg" alt="A person: notes, next follow-up, quick actions" width="200"> | <img src="docs/screenshots/people.jpg" alt="People: searchable list with filters and an A–Z index" width="200"> | <img src="docs/screenshots/globe.jpg" alt="Globe: where your people live, clustered by city" width="200"> |
+| <img src="docs/screenshots/today.jpg" alt="Home: search, recent people, follow-ups due" width="200"> | <img src="docs/screenshots/person.jpg" alt="A person: notes, next follow-up, quick actions" width="200"> | <img src="docs/screenshots/people.jpg" alt="People: searchable list with filters and an A–Z index" width="200"> | <img src="docs/screenshots/globe.jpg" alt="Globe: where your people live, clustered by city" width="200"> |
 
 <sub>Screenshots from a fresh install with generated demo people.</sub>
 
@@ -27,10 +27,11 @@ touch. You host it yourself, it has exactly one owner, and your notes never leav
 - **A card for everyone.** Notes in a calm, Apple Notes-style editor (note, meeting, call, message),
   plus categories, warmth, tags, activities, home city, how you met and who introduced you.
 - **Follow-ups that find you.** "Tomorrow", "in 2 weeks", "in 3 months" or a date, optionally
-  repeating. Today shows what's due and who you haven't talked to in a while; a daily e-mail digest
+  repeating. Home shows what's due and who you haven't talked to in a while; a daily e-mail digest
   has one-tap *Done* and *Snooze*. Mark one done with a note on what you sent or said, and it stays
   in that person's follow-up history.
-- **Find anyone in a second.** Instant search that ignores accents, filters by category, warmth,
+- **Find anyone in a second.** Home opens on a search field (⌘K from anywhere): instant, offline and
+  blind to accents, with the people you had open last one tap away. The full list filters by category, warmth,
   activity, tag and city, and an A–Z index. Select many at once to tidy up; removed people wait in
   *Recently deleted*, so nothing is ever lost.
 - **Your people on a globe.** A calm MapLibre globe with city clusters, plus a graph of who
@@ -232,7 +233,7 @@ people and files it after you confirm.
 
 A Shortcut with **Get Contents of URL**: `POST https://<your-app>/api/inbox`, header
 `Authorization: Bearer <INBOX_TOKEN>`, JSON body `text` = *Shortcut Input*, `source` = `shortcut`.
-Turn on *Show in Share Sheet*; shared text lands in the inbox on Today for AI triage.
+Turn on *Show in Share Sheet*; shared text lands in the inbox on Home for AI triage.
 
 ## Scripts
 

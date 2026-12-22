@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
 
 export type InsetGroupProps = {
   /** Section header above the card. */
@@ -9,24 +8,35 @@ export type InsetGroupProps = {
   /** Right-aligned header action (e.g. "Edit"). */
   headerAction?: ReactNode;
   children: ReactNode;
-  className?: string;
 };
 
+/** Heading of a group, for cards that aren't an `InsetGroup` (a reorderable list, chips). */
+export function GroupHeader({ children, action }: { children?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex min-h-5 items-center justify-between gap-3 px-4">
+      {children && (
+        <h3 className="min-w-0 text-subhead font-semibold text-fg-2">{children}</h3>
+      )}
+      {action && <div className="shrink-0 text-subhead">{action}</div>}
+    </div>
+  );
+}
+
+/** Small print under a group. */
+export function GroupFooter({ children }: { children: ReactNode }) {
+  return <p className="px-4 text-footnote text-pretty text-fg-3">{children}</p>;
+}
+
 /**
- * iOS "inset grouped" section: a rounded surface holding `ListRow`s separated by hairlines
+ * Inset grouped section: a rounded surface holding `ListRow`s separated by hairlines
  * that start at the label (not under the icon).
  */
-export function InsetGroup({ header, footer, headerAction, children, className }: InsetGroupProps) {
+export function InsetGroup({ header, footer, headerAction, children }: InsetGroupProps) {
   return (
-    <section className={cn("space-y-1.5", className)}>
-      {(header || headerAction) && (
-        <div className="flex items-end justify-between gap-3 px-4">
-          {header && <h3 className="text-footnote font-medium tracking-[0.02em] text-fg-3 uppercase">{header}</h3>}
-          {headerAction && <div className="text-footnote">{headerAction}</div>}
-        </div>
-      )}
+    <section className="space-y-2">
+      {(header || headerAction) && <GroupHeader action={headerAction}>{header}</GroupHeader>}
       <div className="surface overflow-hidden rounded-lg">{children}</div>
-      {footer && <p className="px-4 text-footnote text-fg-3">{footer}</p>}
+      {footer && <GroupFooter>{footer}</GroupFooter>}
     </section>
   );
 }

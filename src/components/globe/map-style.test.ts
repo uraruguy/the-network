@@ -7,7 +7,7 @@ import { buildStyle, EXCLUDED_SOURCE_LAYERS, LAYER, MAP_TOKENS, mapPalette, OVER
 function tokens(dark: boolean): MapTokens {
   const t = {} as MapTokens;
   for (const name of MAP_TOKENS) t[name] = dark ? oklchToHex(0.3, 0.02, 210) : oklchToHex(0.9, 0.02, 200);
-  t["--bg"] = dark ? oklchToHex(0.16, 0.012, 215) : oklchToHex(0.985, 0.004, 200);
+  t["--bg"] = dark ? oklchToHex(0.145, 0.007, 215) : oklchToHex(0.975, 0.003, 210);
   t["--accent"] = oklchToHex(0.67, 0.1, 194);
   t["--surface-solid"] = dark ? oklchToHex(0.21, 0.013, 215) : oklchToHex(1, 0, 0);
   return t;

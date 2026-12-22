@@ -6,9 +6,9 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
-import { filterPeople, isEmpty, type PeopleFilters } from "@/lib/filters/people-filters";
+import { filterPeople, isEmpty, warmSearch, type PeopleFilters } from "@/lib/filters/people-filters";
+import { rankByName, sortPeople, type SortKey } from "@/lib/filters/sort";
 import { useCacheReady } from "@/lib/offline/useCacheReady";
-import { sortPeople, type SortKey } from "@/lib/filters/sort";
 import { keys } from "./keys";
 import { usePeopleIndex } from "./people";
 import type { NoteSearchHit, PersonIndexRow } from "./types";
@@ -36,13 +36,17 @@ export function usePeopleList(filters: PeopleFilters, sort: SortKey) {
   const all = (ready ? index.data : undefined) ?? NO_PEOPLE;
   const deferredFilters = useDeferredValue(filters);
   const deferredSort = useDeferredValue(sort);
-  const rows = useMemo(() => sortPeople(filterPeople(all, deferredFilters), deferredSort, deferredFilters.q), [all, deferredFilters, deferredSort]);
-  const cityCount = useMemo(() => new Set(rows.flatMap((p) => (p.homeLocation ? [p.homeLocation.id] : []))).size, [rows]);
+  useEffect(() => warmSearch(all), [all]);
+  // Sorted once per index and order: a keystroke only filters and re-ranks.
+  const sorted = useMemo(() => sortPeople(all, deferredSort), [all, deferredSort]);
+  const rows = useMemo(() => rankByName(filterPeople(sorted, deferredFilters), deferredFilters.q), [sorted, deferredFilters]);
+  /** Identity changes with the filters and sort `rows` reflect, not when a person changes. */
+  const view = useMemo(() => ({ filters: deferredFilters, sort: deferredSort }), [deferredFilters, deferredSort]);
   return {
     /** Every person (facet counts are computed from this). */
     all,
     rows,
-    cityCount,
+    view,
     filtered: !isEmpty(deferredFilters),
     /** The visible rows still reflect older filters/sort. */
     isStale: deferredFilters !== filters || deferredSort !== sort,

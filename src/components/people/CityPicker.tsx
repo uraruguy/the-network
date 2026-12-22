@@ -47,6 +47,7 @@ export function CityPicker({ value, onChange, placeholder = "City", autoFocus, d
         // One entry per typed prefix: kept in memory for the session, never persisted.
         gcTime: 60 * 60_000,
         meta: { persist: false },
+        retry: false, // a retry would wait for the connection, and the field with it
       });
       return cities.map((c) => toItem(cityToLocation(c)));
     },
@@ -59,7 +60,7 @@ export function CityPicker({ value, onChange, placeholder = "City", autoFocus, d
       value={selected}
       onChange={(item) => onChange(item?.location ?? null)}
       search={search}
-      debounceMs={140}
+      debounceMs={90}
       getKey={(i) => i.key}
       getLabel={(i) => cityLabel(i.location)}
       placeholder={placeholder}

@@ -51,7 +51,7 @@ export function FollowUps() {
     });
   }, []);
 
-  // The tile updates instantly; the writes' settle refetches the real numbers.
+  // The count in the greeting updates instantly; the writes' settle refetches the real numbers.
   const bump = useCallback(
     (r: ReminderWithPerson, delta: number) => qc.setQueryData<Stats>(keys.stats(), (s) => (s ? bumpStats(s, r.dueAt, Date.now(), delta) : s)),
     [qc],

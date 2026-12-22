@@ -32,7 +32,7 @@ export type PeopleFiltersState = {
 const keyOf = (f: PeopleFilters) => filtersToParams(f).toString();
 
 /** Replace params on the current URL without a navigation (shallow; keeps unrelated params and the hash). */
-export function replaceSearchParams(mutate: (params: URLSearchParams) => void) {
+function replaceSearchParams(mutate: (params: URLSearchParams) => void) {
   if (typeof window === "undefined") return;
   const params = new URLSearchParams(window.location.search);
   mutate(params);

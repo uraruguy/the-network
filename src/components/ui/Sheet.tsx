@@ -8,6 +8,20 @@ import { cn } from "@/lib/utils";
 import { Spinner } from "./Spinner";
 import { iconButtonVariants } from "./IconButton";
 
+/**
+ * Base UI's Drawer registers these when the first one opens, which makes the browser restyle the
+ * whole page inside that tap. Registered here first (it skips what exists), when this chunk loads.
+ */
+if (typeof CSS !== "undefined" && "registerProperty" in CSS) {
+  const lengths = ["--drawer-swipe-movement-x", "--drawer-swipe-movement-y", "--drawer-snap-point-offset"].map((name) => ({ name, syntax: "<length>", initialValue: "0px" }));
+  const numbers = [["--drawer-swipe-progress", "0"], ["--drawer-swipe-strength", "1"]].map(([name, initialValue]) => ({ name: name!, syntax: "<number>", initialValue: initialValue! }));
+  for (const property of [...lengths, ...numbers]) {
+    try {
+      CSS.registerProperty({ ...property, inherits: false });
+    } catch {}
+  }
+}
+
 export type SheetSize = "auto" | "large" | "full";
 export type SheetSnapPoint = number | string;
 

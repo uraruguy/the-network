@@ -2,6 +2,7 @@
 import { Combobox as BaseCombobox } from "@base-ui/react/combobox";
 import { Check, Plus, X } from "lucide-react";
 import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { aboveKeyboard } from "@/components/ui/Combobox";
 import { filterByQuery, normalizeForSearch } from "@/components/ui/search";
 import { menuItem, popupScroll, popupSurface } from "@/components/ui/styles";
 import { paletteVar } from "@/lib/constants/palette";
@@ -31,15 +32,21 @@ type Props = {
 const clean = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, max);
 const same = (a: string, b: string) => normalizeForSearch(a) === normalizeForSearch(b);
 
+/** How many of the most-used suggestions sit under the field, one tap away. */
+const QUICK = 8;
+
 /**
- * Token field: chips + text. Suggestions come from existing tags (with counts); "Create “x”" adds
- * a new one. Enter or comma adds what's typed (pasting "a, b, c" adds three), Backspace on an
- * empty field removes the last chip, leaving the field adds pending text.
+ * Token field: chips + text. The most-used existing tags sit underneath as one-tap picks; typing
+ * opens the matching ones (with counts) and "Create “x”" for a new one. The list only shows while
+ * something is typed, so it never covers the form on focus. Enter or comma adds what's typed
+ * (pasting "a, b, c" adds three), Backspace on an empty field removes the last chip, leaving the
+ * field adds pending text.
  */
 export function TagInput({ value, onChange, suggestions = [], placeholder = "Add tags", maxLength = 60, noun = "tag", id, className, ...aria }: Props) {
   const [query, setQuery] = useState("");
   const highlighted = useRef<Item | undefined>(undefined);
-  const open = useRef(false);
+  const [wanted, setWanted] = useState(false);
+  const open = wanted && !!query.trim();
   const popupRef = useRef<HTMLDivElement>(null);
 
   const byName = useMemo(() => new Map(suggestions.map((s) => [normalizeForSearch(s.name), s])), [suggestions]);
@@ -52,6 +59,7 @@ export function TagInput({ value, onChange, suggestions = [], placeholder = "Add
     const exists = suggestions.some((s) => same(s.name, text)) || value.some((v) => same(v, text));
     return text && !exists ? [...matches, { name: text, create: true }] : matches;
   }, [query, suggestions, value, maxLength]);
+  const quick = useMemo(() => suggestions.filter((s) => !value.some((v) => same(v, s.name))).slice(0, QUICK), [suggestions, value]);
 
   /** Adds names (deduped case/diacritic-insensitively, existing spellings win). */
   const add = (names: string[]) => {
@@ -73,13 +81,13 @@ export function TagInput({ value, onChange, suggestions = [], placeholder = "Add
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && !e.nativeEvent.isComposing && query.trim() && !highlighted.current) {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing && query.trim() && (!highlighted.current || e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      add([query]);
+      add([highlighted.current?.name ?? query]);
       setQuery("");
     }
     // Base UI clears every chip on Escape when the popup is closed; let Escape close the sheet instead.
-    if (e.key === "Escape" && !open.current) (e as unknown as { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
+    if (e.key === "Escape" && !open) (e as unknown as { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
   };
 
   const onBlur = (e: FocusEvent<HTMLInputElement>) => {
@@ -105,9 +113,8 @@ export function TagInput({ value, onChange, suggestions = [], placeholder = "Add
       onItemHighlighted={(item) => {
         highlighted.current = item;
       }}
-      onOpenChange={(o) => {
-        open.current = o;
-      }}
+      open={open}
+      onOpenChange={setWanted}
       itemToStringLabel={(i) => i.name}
       isItemEqualToValue={(a, b) => same(a.name, b.name)}
       filter={null}
@@ -155,12 +162,10 @@ export function TagInput({ value, onChange, suggestions = [], placeholder = "Add
         </BaseCombobox.Chips>
       </BaseCombobox.InputGroup>
       <BaseCombobox.Portal>
-        <BaseCombobox.Positioner className="ui-positioner" align="start" sideOffset={6} collisionPadding={12}>
+        <BaseCombobox.Positioner className="ui-positioner" align="start" sideOffset={6} collisionPadding={aboveKeyboard()}>
           <BaseCombobox.Popup ref={popupRef} className={cn(popupSurface, "w-[var(--anchor-width)] max-w-[var(--available-width)]")}>
-            <BaseCombobox.Empty className="px-3 py-4 text-center text-subhead text-fg-3 empty:hidden">
-              {suggestions.length ? `No matching ${noun}s` : `Type to add a ${noun}`}
-            </BaseCombobox.Empty>
-            <BaseCombobox.List className={popupScroll}>
+            <BaseCombobox.Empty className="px-3 py-3 text-center text-subhead text-fg-3 empty:hidden">Already added</BaseCombobox.Empty>
+            <BaseCombobox.List className={cn(popupScroll, "max-h-[min(var(--available-height,236px),236px)]")}>
               {(item: Item) =>
                 item.create ? (
                   <BaseCombobox.Item key={`create:${item.name}`} value={item} className={cn(menuItem, "text-accent-text [&_svg]:text-accent-text")}>
@@ -182,6 +187,21 @@ export function TagInput({ value, onChange, suggestions = [], placeholder = "Add
           </BaseCombobox.Popup>
         </BaseCombobox.Positioner>
       </BaseCombobox.Portal>
+      {quick.length > 0 && (
+        <div role="group" aria-label={`Your ${noun}s`} className="flex flex-wrap gap-1.5 pt-2.5">
+          {quick.map((s) => (
+            <button
+              key={normalizeForSearch(s.name)}
+              type="button"
+              onClick={() => add([s.name])}
+              className="pressable hit-44 relative inline-flex h-7 items-center gap-1 rounded-full bg-fill-2 pr-2.5 pl-2 text-footnote font-medium text-fg-2 hover:bg-fill-3 hover:text-fg"
+            >
+              <Plus size={12} strokeWidth={2.6} aria-hidden className="text-fg-3" />
+              {s.name}
+            </button>
+          ))}
+        </div>
+      )}
     </BaseCombobox.Root>
   );
 }

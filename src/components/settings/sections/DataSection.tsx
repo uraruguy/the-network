@@ -1,5 +1,5 @@
 "use client";
-import { Download, FileUp, Trash2, Users } from "lucide-react";
+import { Download, FileUp, Trash2 } from "lucide-react";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { ListRow } from "@/components/ui/ListRow";
 import { toast } from "@/components/ui/Toast";
@@ -22,25 +22,23 @@ export function DataSection() {
   const { data: stats } = useStats();
   const { data: taxonomy } = useTaxonomy();
   return (
-    <SectionPage id="data" description="Everything you put in is yours. Export it any time — nothing is locked in.">
-      {stats && (
-        <InsetGroup header="In your network">
-          <ListRow icon={<Users />} label="People" value={stats.people} />
-          <ListRow label="Cities" value={stats.cities} />
-          {taxonomy && <ListRow label="Categories · activities · tags" value={`${taxonomy.categories.length} · ${taxonomy.activities.length} · ${taxonomy.tags.length}`} />}
-        </InsetGroup>
-      )}
-
-      <InsetGroup footer="Removed people stay here with their notes and follow-ups until you restore them. Nothing is erased.">
-        <ListRow icon={<Trash2 />} iconColor="var(--palette-coral)" label="Recently deleted" href="/people/deleted" />
+    <SectionPage id="data">
+      <InsetGroup header="In your network">
+        <ListRow label="People" value={stats?.people.toLocaleString("en") ?? "–"} />
+        <ListRow label="Cities" value={stats?.cities.toLocaleString("en") ?? "–"} />
+        <ListRow label="Categories · activities · tags" value={taxonomy ? `${taxonomy.categories.length} · ${taxonomy.activities.length} · ${taxonomy.tags.length}` : "–"} />
       </InsetGroup>
 
       <InsetGroup header="Export" footer="One JSON file with people, notes, reminders, categories, activities, tags and places.">
-        <ListRow icon={<Download />} iconColor="var(--palette-teal)" label="Export everything" description="JSON" onClick={download} chevron />
+        <ListRow icon={<Download />} iconColor="var(--palette-teal)" label="Export everything" onClick={download} chevron />
       </InsetGroup>
 
       <InsetGroup header="Import" footer="Bring in Apple Notes exports or pasted text; you review every person before anything is saved.">
         <ListRow icon={<FileUp />} iconColor="var(--palette-sky)" label="Import notes" href="/import" />
+      </InsetGroup>
+
+      <InsetGroup header="Removed people" footer="They stay here with their notes and follow-ups until you restore them. Nothing is erased.">
+        <ListRow icon={<Trash2 />} iconColor="var(--palette-coral)" label="Recently deleted" href="/people/deleted" />
       </InsetGroup>
     </SectionPage>
   );

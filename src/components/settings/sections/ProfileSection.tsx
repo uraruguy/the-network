@@ -127,16 +127,12 @@ export function ProfileSection() {
 
   return (
     <SectionPage id="profile">
-      <div className="flex flex-col items-center gap-2 pb-1 text-center">
-        <Avatar name={profile.displayName || profile.email} size={80} />
-        <div>
-          <p className="text-title2">{profile.displayName || "Add your name"}</p>
-          <p className="text-subhead text-fg-3">{profile.email}</p>
-        </div>
+      <div className="grid justify-center">
+        <Avatar name={profile.displayName || profile.email} size={88} />
       </div>
 
-      <InsetGroup header="Profile" footer="Your name appears in the daily digest and the AI's answers.">
-        <label className="flex min-h-11 items-center gap-3 px-4">
+      <InsetGroup footer="Your name appears in the daily digest and the AI's answers.">
+        <label className="flex min-h-12 items-center gap-3 px-4">
           <span className="w-24 shrink-0 text-body text-fg">Name</span>
           <input
             value={displayName}
@@ -218,11 +214,7 @@ export function ProfileSection() {
 
       <InsetGroup
         header="Time zone"
-        footer={
-          <>
-            “Today”, due dates and the daily digest follow this time zone. It&apos;s {localTimeIn(profile.timezone, now) ?? "—"} there now.
-          </>
-        }
+        footer="Due dates and the daily digest follow this time zone."
       >
         <div className="space-y-2 p-3">
           <Select aria-label="Time zone" searchable searchPlaceholder="Search time zones" value={profile.timezone} onChange={setZone} options={zones} />

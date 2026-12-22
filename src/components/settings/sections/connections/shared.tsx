@@ -10,11 +10,11 @@ export type ConnStatus = "verified" | "error" | "untested" | "off";
 export type ConnCheck = { at: string; ok: boolean; latencyMs?: number; model?: string; error?: string } | null;
 
 /** A connection card: title row with status, body, and a footer bar for test + save. */
-export function ConnectionCard({ id, title, icon, status, busy, children, footer }: { id: string; title: string; icon: ReactNode; status: ReactNode; busy?: boolean; children: ReactNode; footer: ReactNode }) {
+export function ConnectionCard({ id, title, icon, status, busy, children, footer }: { id: string; title: string; icon: ReactNode; status: ReactNode; busy?: boolean; children: ReactNode; footer?: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} aria-busy={busy || undefined} className="scroll-mt-24 space-y-1.5">
+    <section id={id} aria-labelledby={`${id}-title`} aria-busy={busy || undefined} className="scroll-mt-24 space-y-2">
       <div className="flex items-center justify-between gap-3 px-4">
-        <h2 id={`${id}-title`} className="flex items-center gap-2 text-footnote font-medium tracking-[0.02em] text-fg-3 uppercase [&_svg]:size-4">
+        <h2 id={`${id}-title`} className="flex items-center gap-2 text-subhead font-semibold text-fg-2 [&_svg]:size-4 [&_svg]:text-fg-3">
           {icon}
           {title}
         </h2>
@@ -22,7 +22,7 @@ export function ConnectionCard({ id, title, icon, status, busy, children, footer
       </div>
       <div className="surface overflow-hidden rounded-lg">
         <div className="@container space-y-5 p-4">{children}</div>
-        <div className="flex flex-wrap items-center gap-3 border-t-[0.5px] border-separator bg-fill-1 px-4 py-3">{footer}</div>
+        {footer && <div className="flex flex-wrap items-center gap-3 border-t-[0.5px] border-separator px-4 py-3">{footer}</div>}
       </div>
     </section>
   );

@@ -7,8 +7,7 @@ import { toast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import type { NoteKind } from "@/lib/constants";
 import type { ReminderWithPerson } from "@/lib/data/reminders";
-import { plainTextToMarkdown } from "@/lib/notes/paste";
-import { titleFromText } from "@/lib/notes/title";
+import { noteFromText } from "@/lib/notes/from-text";
 import type { ReminderAction, ReminderInput } from "@/lib/schemas";
 import { keys } from "./keys";
 import { deleteNote, saveNote } from "./notes";
@@ -277,14 +276,14 @@ function saveDoneNote(qc: QueryClient, personId: string, note: DoneNote | null |
   const text = note?.text.trim();
   if (!note || !text) return null;
   const id = crypto.randomUUID();
-  const title = titleFromText(text);
+  const content = noteFromText(text);
   saveNote(
     qc,
     id,
-    { personId, title, contentJson: null, contentMd: plainTextToMarkdown(text, { titleFirstLine: true }), contentText: text, kind: note.kind, occurredAt: new Date().toISOString() },
+    { personId, ...content, contentJson: null, kind: note.kind, occurredAt: new Date().toISOString() },
     { isNew: true, sync: true },
   );
-  return { id, preview: { kind: note.kind, title, excerpt: text.slice(0, 280) } };
+  return { id, preview: { kind: note.kind, title: content.title, excerpt: text.slice(0, 280) } };
 }
 
 /**

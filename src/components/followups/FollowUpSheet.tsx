@@ -1,6 +1,7 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { firstName } from "@/components/people/first-name";
 import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonText } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
@@ -28,8 +29,6 @@ export type FollowUpSheetProps = {
   reminderId?: string;
   onSaved?: (draft: FollowUpDraft) => void;
 };
-
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
 function valueFromReminder(r: AnyReminder, digest: string): FollowUpValue {
   const { date, time } = fromDueAt(r.dueAt);

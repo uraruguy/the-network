@@ -2,6 +2,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { GlassTextarea } from "@/components/glass/GlassInput";
 import { KIND_ITEMS, KIND_META } from "@/components/notes/kinds";
+import { firstName } from "@/components/people/first-name";
 import { Sheet } from "@/components/ui/Sheet";
 import { ToggleChip } from "@/components/ui/ToggleChip";
 import type { NoteKind } from "@/lib/constants";
@@ -23,11 +24,6 @@ export type DoneSheetProps = {
   onConfirm: (note: DoneNote | null) => void;
 };
 
-/** "Dr. Marija Novak" → "Marija": the first word that isn't a title or an initial. */
-export const firstName = (name: string) => {
-  const words = name.trim().split(/\s+/);
-  return words.find((w) => !w.endsWith(".")) ?? words[0] ?? name;
-};
 /** Reaching out comes first here: a message is the usual follow-up. */
 const KINDS = (["message", "call", "meeting", "note"] as const).map((k) => KIND_ITEMS.find((i) => i.value === k)!);
 /** Typing on a phone keyboard is opt-in: only a mouse/trackpad gets the caret right away. */

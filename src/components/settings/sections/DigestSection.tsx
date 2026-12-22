@@ -64,15 +64,15 @@ export function DigestSection() {
     });
 
   return (
-    <SectionPage id="digest" description="One calm e-mail on the mornings someone is due a follow-up or has a birthday coming up.">
+    <SectionPage id="digest">
       <InsetGroup
         footer={
           enabled
             ? `Next possible digest: ${dayLabel(schedule.nextDay, schedule.today)} at ${formatHour(profile.digestHour)} (${schedule.tz.replace(/_/g, " ")}). Nothing is sent on days with nothing due.${profile.lastDigestOn ? ` Last sent: ${dayLabel(profile.lastDigestOn, schedule.today)}.` : ""}`
-            : "Turned off — reminders still show on Today."
+            : "Turned off. Reminders still show on Home."
         }
       >
-        <div className="px-4">
+        <div className="px-4 py-1">
           <Switch label="Daily digest" description="Who to contact today, overdue follow-ups, birthdays this week" checked={enabled} onCheckedChange={(v) => save({ digestEnabled: v })} />
         </div>
         <div className="mx-4 h-[0.5px] bg-separator" />
