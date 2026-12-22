@@ -5,7 +5,7 @@ export const SWIPE_WIDTH = 152;
 /** Travel before a gesture counts as a swipe; mostly vertical ones are left to scrolling. */
 const SLOP = 10;
 /** Held this long without moving is a long press (the context menu), not a swipe. */
-const HOLD_MS = 400;
+const HOLD_MS = 500;
 
 type Drag = { id: string; row: HTMLElement; x: number; y: number; at: number; from: number; dx: number; on: boolean };
 
@@ -78,7 +78,7 @@ export function useRowSwipe(enabled: boolean) {
     const onDown = (e: Event) => {
       const at = e.target as HTMLElement;
       if (!open.current?.parentElement?.contains(at)) {
-        dismissed.current = e;
+        if (open.current?.closest("ul")?.contains(at)) dismissed.current = e;
         close();
       }
     };
