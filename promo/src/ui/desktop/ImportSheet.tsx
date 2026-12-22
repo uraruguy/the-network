@@ -3,6 +3,7 @@ import { continueRender, delayRender } from "remotion";
 import { Check, ClipboardPaste, MapPin, Sparkles, UserPlus } from "lucide-react";
 import { Avatar } from "../../kit/Avatar";
 import { mix } from "../../kit/motion";
+import { offsetIn } from "../../kit/offset";
 import { COUNT_AT } from "./Home";
 import { SIDEBAR_W } from "./Shell";
 import { Button, CATEGORY, Caret, Spinner, Switch, ToggleChip } from "./parts";
@@ -66,19 +67,6 @@ export const SAVE_BUTTON = { x: 908, y: FOOTER_Y };
 const COUNT = { x: SIDEBAR_W + COUNT_AT.x + 38, y: COUNT_AT.y + 10 };
 
 type Box = { x: number; y: number };
-
-/** Layout offset of `el` inside `root` (transform-agnostic: offsetLeft/Top chain). */
-function offsetIn(el: HTMLElement, root: HTMLElement): Box {
-  let x = 0;
-  let y = 0;
-  let n: HTMLElement | null = el;
-  while (n && n !== root) {
-    x += n.offsetLeft;
-    y += n.offsetTop;
-    n = n.offsetParent as HTMLElement | null;
-  }
-  return { x, y };
-}
 
 const arc = (a: Box, b: Box, t: number, lift: number) => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t) - Math.sin(Math.PI * t) * lift });
 

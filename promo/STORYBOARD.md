@@ -10,7 +10,7 @@ frame is code, deterministic and re-renderable. Same app, two different films. P
 | Stage | Dark ink-teal night (`DarkStage`) | Deep saturated teal behind a light app → dark after the flip |
 | Language | Data-kicker chapters, kinetic headlines above the phone, phone camera moves, one new person (Anna Kowalska) carried from the add sheet to the card, the search and the chat, a globe that breaks out of the screen | One continuous 3D camera over a Mac window, a cursor drives the app, graph pull-back hook, paste-import, globe + dark flip, Claude over MCP in a terminal |
 
-Both: 60 fps, 1800 frames. Scene cuts land on multiples of 30 frames (a 120 BPM beat grid), so
+Both: 60 fps, 1800 frames. Most scene cuts land on multiples of 30 frames (a 120 BPM beat grid), so
 any 120 BPM track can be laid under them in an editor. No audio is rendered: X autoplays muted.
 
 ## Ground rules

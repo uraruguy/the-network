@@ -23,7 +23,7 @@ export function avatarGradient(name: string) {
   return `linear-gradient(160deg, oklch(var(--avatar-l1) var(--avatar-c) ${hue}), oklch(var(--avatar-l2) var(--avatar-c) ${hue}))`;
 }
 
-export const avatarInk = (name: string) => `oklch(var(--avatar-fg-l) var(--avatar-fg-c) ${hueFor(name)})`;
+const avatarInk = (name: string) => `oklch(var(--avatar-fg-l) var(--avatar-fg-c) ${hueFor(name)})`;
 
 /** The app's initials avatar (glass/Avatar.tsx), pixel-for-pixel. */
 export function Avatar({ name, size = 40, style, ring = true }: { name: string; size?: number; style?: CSSProperties; ring?: boolean }) {
