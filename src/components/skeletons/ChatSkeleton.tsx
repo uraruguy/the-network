@@ -1,36 +1,36 @@
-import { PageHeader } from "@/components/shell/PageHeader";
-import { cn } from "@/lib/utils";
-import { Bar, ComposerSkeleton, SkeletonRegion } from "./parts";
+import "@/components/chat/chat.css";
+import { Bar, SkeletonRegion } from "./parts";
 
-const BUBBLES: { me: boolean; w: number; lines: number }[] = [
-  { me: true, w: 52, lines: 1 },
-  { me: false, w: 78, lines: 3 },
-  { me: true, w: 40, lines: 1 },
-  { me: false, w: 70, lines: 2 },
-];
-
-/**
- * Chat while a thread loads: title, alternating message bubbles, composer pinned at the bottom.
- * In-page: `<ChatSkeleton header={false} />`.
- */
-export function ChatSkeleton({ header = true }: { header?: boolean }) {
+/** A saved conversation while it loads: a question, its answer, and the composer in place. */
+export function ThreadSkeleton() {
   return (
-    <>
-      {header && <PageHeader title="Chat" />}
-      <SkeletonRegion label="Loading conversation" className="flex min-h-[calc(100dvh-var(--page-pt)-var(--page-pb)-7rem)] flex-col">
-        <div className="flex-1 space-y-4">
-          {BUBBLES.map((b, i) => (
-            <div key={i} className={cn("flex", b.me ? "justify-end" : "justify-start")}>
-              <div className={cn("space-y-2 rounded-lg px-4 py-3", b.me ? "bg-accent-soft" : "surface")} style={{ width: `${b.w}%` }}>
-                {Array.from({ length: b.lines }).map((_, j) => (
-                  <Bar key={j} className="h-3" style={{ width: j === b.lines - 1 && b.lines > 1 ? "60%" : "100%" }} />
-                ))}
-              </div>
-            </div>
+    <SkeletonRegion label="Loading conversation" className="chat-stage">
+      <div className="chat-column flex-1 space-y-6 pt-6">
+        <Bar className="ml-auto h-11 w-3/5 rounded-lg" />
+        <div className="space-y-3">
+          {[92, 100, 84, 46].map((w) => (
+            <Bar key={w} style={{ width: `${w}%` }} />
           ))}
         </div>
-        <ComposerSkeleton hint={false} className="sticky bottom-[calc(var(--chrome-bottom)+12px)] mt-6 lg:bottom-6" />
-      </SkeletonRegion>
-    </>
+      </div>
+      <ComposerSkeleton />
+    </SkeletonRegion>
   );
+}
+
+/** Chat before its code has loaded: the title, and the composer where a new chat has it. */
+export function ChatSkeleton() {
+  return (
+    <div className="chat">
+      <h1 className="min-h-11 text-title1 text-fg lg:invisible">Chat</h1>
+      <div className="chat-stage" data-empty="">
+        <div className="chat-greeting lg:pb-[136px]" />
+        <ComposerSkeleton />
+      </div>
+    </div>
+  );
+}
+
+function ComposerSkeleton() {
+  return <div aria-hidden className="chat-composer chat-column surface h-24 shrink-0 rounded-xl elevation-e2" />;
 }

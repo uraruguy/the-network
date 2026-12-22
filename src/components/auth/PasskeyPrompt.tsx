@@ -94,17 +94,17 @@ export function PasskeyPrompt() {
 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && snooze()} hideClose>
-      <div className="flex flex-col items-center gap-4 pt-2 text-center">
+      <div className="flex flex-col items-center gap-5 pt-1 text-center">
         <div className="grid size-16 place-items-center rounded-full bg-accent-soft text-accent-text" aria-hidden>
           <Icon size={30} />
         </div>
         <div className="space-y-1.5">
-          <h2 className="text-title3 text-fg">Sign in faster with {biometric === "passkey" ? "a passkey" : biometric}</h2>
+          <h2 className="text-title2 text-balance text-fg">Sign in faster with {biometric === "passkey" ? "a passkey" : biometric}</h2>
           <p className="mx-auto max-w-[36ch] text-subhead text-balance text-fg-2">
             Add it as a second step after your password, so a leaked password alone can&apos;t open your notes.
           </p>
         </div>
-        <div className="w-full space-y-2 pt-1">
+        <div className="w-full space-y-1">
           <GlassButton variant="primary" size="lg" className="w-full" onClick={enable} loading={busy}>
             Enable {biometric === "passkey" ? "passkey" : biometric}
           </GlassButton>

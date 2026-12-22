@@ -10,7 +10,7 @@ import { highlightSegments, type FlagSentence } from "./text";
 export function SectionLabel({ children, action, className }: { children: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <div className={cn("flex items-center justify-between gap-3", className)}>
-      <h3 className="text-footnote font-semibold tracking-[0.02em] text-fg-3 uppercase">{children}</h3>
+      <h3 className="text-subhead font-semibold text-fg-2">{children}</h3>
       {action}
     </div>
   );

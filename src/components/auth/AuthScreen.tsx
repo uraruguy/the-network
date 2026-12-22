@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { GlassCard } from "@/components/glass/GlassCard";
 import { Logo } from "@/components/shell/Logo";
 import { cn } from "@/lib/utils";
 
@@ -15,26 +14,21 @@ export type AuthScreenProps = {
 };
 
 /**
- * Shared frame for the sign-in surface and the e-mail confirm page: centered on the app's soft
- * background, logo + title, one floating glass card. Safe-area aware; works light and dark.
+ * Shared frame for the sign-in surface and the e-mail confirm page: centered on the app's canvas,
+ * logo + title, one card. Safe-area aware; works light and dark.
  */
 export function AuthScreen({ title, subtitle, icon, children, footer, className }: AuthScreenProps) {
   return (
-    <main className="relative grid min-h-dvh place-items-center px-4 pt-[calc(24px+var(--sat))] pb-[calc(24px+var(--sab))] sm:px-6">
-      <div className="app-bg" aria-hidden />
+    <main className="grid min-h-dvh place-items-center px-4 pt-[calc(24px+var(--sat))] pb-[calc(24px+var(--sab))] sm:px-6">
       <div className={cn("w-full max-w-[400px]", className)}>
         <header className="mb-7 flex flex-col items-center gap-4 text-center">
-          {icon ?? <Logo size={60} />}
+          {icon ?? <Logo size={56} />}
           <div className="space-y-1.5">
             <h1 className="text-title1 text-balance text-fg">{title}</h1>
             {subtitle && <p className="mx-auto max-w-[34ch] text-subhead text-balance text-fg-2">{subtitle}</p>}
           </div>
         </header>
-        {children && (
-          <GlassCard strong className="rounded-xl p-5 sm:p-6">
-            {children}
-          </GlassCard>
-        )}
+        {children && <div className="surface rounded-xl p-5 elevation-e2 sm:p-6">{children}</div>}
         {footer && <div className="mt-6 flex flex-col items-center gap-1 text-center text-footnote text-fg-3">{footer}</div>}
       </div>
     </main>

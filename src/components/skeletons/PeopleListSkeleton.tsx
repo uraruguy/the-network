@@ -1,27 +1,27 @@
-import { PageHeader } from "@/components/shell/PageHeader";
 import { Bar, ListSkeleton, SkeletonRegion } from "./parts";
 
-const CHIP_WIDTHS = [72, 96, 64, 88, 80, 70];
-
 /**
- * People list while the index loads: large title, search field, filter chips, person rows.
- * In-page: `<PeopleListSkeleton header={false} />` under the page's own header.
+ * People list while the index loads, in the page's own metrics: title, search field, facet pills
+ * (from `sm` up) and 64px rows. In-page: `<PeopleListSkeleton header={false} />` for the rows alone.
  */
-export function PeopleListSkeleton({ header = true, rows = 8 }: { header?: boolean; rows?: number }) {
+export function PeopleListSkeleton({ header = true, rows = 10 }: { header?: boolean; rows?: number }) {
   return (
     <>
-      {header && <PageHeader title="People" />}
+      {header && (
+        <>
+          <h1 className="flex h-11 items-center text-title1 text-fg sm:text-large-title">People</h1>
+          <div aria-hidden className="pt-2 pb-2">
+            <div className="surface mr-[98px] h-12 rounded-md sm:mr-[104px]" />
+            <div className="flex gap-1.5 pt-2 max-sm:hidden">
+              {[96, 88, 94, 68, 68].map((width, i) => (
+                <Bar key={i} className="h-8 rounded-full" style={{ width }} />
+              ))}
+            </div>
+          </div>
+        </>
+      )}
       <SkeletonRegion label="Loading people">
-        <div className="flex h-11 items-center gap-2.5 rounded-full bg-fill-1 px-4">
-          <Bar className="size-4 rounded-full" />
-          <Bar className="h-3 w-40" />
-        </div>
-        <div className="no-scrollbar -mx-[var(--page-px)] mt-3 flex gap-2 overflow-hidden px-[var(--page-px)] sm:mx-0 sm:px-0">
-          {CHIP_WIDTHS.map((w, i) => (
-            <Bar key={i} className="h-8 shrink-0 rounded-full" style={{ width: w }} />
-          ))}
-        </div>
-        <ListSkeleton rows={rows} className="mt-4" />
+        <ListSkeleton rows={rows} className="mt-2" />
       </SkeletonRegion>
     </>
   );

@@ -13,7 +13,6 @@ export const inboxKeys = {
 };
 
 export const INBOX_MUT = {
-  capture: ["inbox", "capture"] as const,
   action: ["inbox", "action"] as const,
 };
 
@@ -41,23 +40,8 @@ function invalidateAfterApply(qc: QueryClient) {
   }
 }
 
-/**
- * Mutation defaults (registered once in Providers) so a capture typed offline is persisted with
- * the cache and replayed after a reload.
- */
+/** Mutation defaults (registered once in Providers), so an action taken offline is persisted and replayed. */
 export function registerInboxMutations(qc: QueryClient) {
-  qc.setMutationDefaults(INBOX_MUT.capture, {
-    mutationFn: (text: string) => api.post<InboxRow>("/api/inbox/owner", { text }),
-    // The server saves before it triages: a retry after a triage failure would duplicate the item.
-    retry: 0,
-    // Offline captures wait (paused, persisted) instead of failing.
-    networkMode: "online",
-    onSuccess: (row: InboxRow) => {
-      qc.setQueryData<InboxRow[]>(inboxKeys.all, (prev) => (prev ? [...prev.filter((i) => i.id !== row.id), row] : prev));
-      qc.invalidateQueries({ queryKey: inboxKeys.all });
-    },
-    onError: () => qc.invalidateQueries({ queryKey: inboxKeys.all }),
-  });
   qc.setMutationDefaults(INBOX_MUT.action, {
     mutationFn: ({ id, action, primaryIndex }: InboxAction) => api.post<unknown>(`/api/inbox/owner/${id}`, { action, primaryIndex }),
     onMutate: async ({ id, action }: InboxAction) => {
@@ -70,11 +54,6 @@ export function registerInboxMutations(qc: QueryClient) {
       else qc.invalidateQueries({ queryKey: inboxKeys.all });
     },
   });
-}
-
-/** Quick capture: saves the text and asks the AI who it is about (server triages in one go). */
-export function useCapture() {
-  return useMutation<InboxRow, Error, string>({ mutationKey: INBOX_MUT.capture });
 }
 
 export function useInboxAction() {

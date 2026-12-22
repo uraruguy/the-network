@@ -239,8 +239,8 @@ function ReadyView({ dry, toReview, onReview, onCommit, onRecheck }: { dry: Comm
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-footnote font-semibold tracking-[0.02em] text-fg-3 uppercase">Ready to import</p>
-        <p className="mt-1.5 text-title3 text-balance text-fg">{parts.join(" · ") || "Nothing changes"}</p>
+        <p className="text-subhead font-semibold text-fg-2">Ready to import</p>
+        <p className="mt-1 text-title3 text-balance text-fg">{parts.join(" · ") || "Nothing changes"}</p>
       </div>
       <ul className="space-y-1.5 text-subhead text-fg-2">
         {toReview > 0 && (

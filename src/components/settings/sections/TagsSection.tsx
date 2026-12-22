@@ -43,7 +43,7 @@ export function TagsSection() {
   };
 
   return (
-    <SectionPage id="tags" description="Free-form labels you add on people. Rename them, merge duplicates, or clean up ones you no longer use.">
+    <SectionPage id="tags">
       {isPending ? (
         <div className="surface overflow-hidden rounded-lg">
           <SkeletonRows count={5} avatar={false} />
@@ -55,16 +55,17 @@ export function TagsSection() {
       ) : (
         <>
           {tags.length > 8 && <SearchField value={query} onChange={setQuery} placeholder={`Search ${tags.length} tags`} aria-label="Search tags" />}
-          <InsetGroup footer={query && !visible.length ? undefined : `${tags.length} tag${tags.length === 1 ? "" : "s"}. Unused tags show 0 people.`}>
+          <InsetGroup>
             {visible.length ? (
               visible.map((t) => (
                 <ListRow
                   key={t.id}
-                  icon={<span className="block size-3 rounded-full" style={{ background: t.color ? paletteVar(t.color) : "var(--fg-4)" }} />}
+                  icon={t.color && <span className="block size-3 rounded-full" style={{ background: paletteVar(t.color) }} />}
                   label={t.name}
-                  description={people(t.count)}
                   accessory={
-                    <Menu
+                    <span className="-mr-1.5 flex items-center gap-3 text-subhead text-fg-3 tabular-nums">
+                      {people(t.count)}
+                      <Menu
                       title={t.name}
                       align="end"
                       trigger={<IconButton size="sm" variant="plain" label={`Actions for ${t.name}`} icon={<MoreHorizontal />} />}
@@ -73,8 +74,9 @@ export function TagsSection() {
                         { label: "Merge into…", icon: <GitMerge />, onSelect: () => setMode({ kind: "merge", tag: t }), disabled: tags.length < 2 },
                         "separator",
                         { label: "Delete…", icon: <Trash2 />, destructive: true, onSelect: () => void del(t) },
-                      ]}
-                    />
+                        ]}
+                      />
+                    </span>
                   }
                 />
               ))

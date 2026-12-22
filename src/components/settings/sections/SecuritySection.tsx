@@ -119,7 +119,7 @@ export function SecuritySection() {
     const ok = await confirm({
       title: "Sign out other devices?",
       message: "Every other browser and device will need your password and passkey again. This one stays signed in.",
-      confirmLabel: "Sign Out",
+      confirmLabel: "Sign out",
       destructive: true,
     });
     if (!ok) return;
@@ -149,7 +149,7 @@ export function SecuritySection() {
     : "Optional on this server: a passkey adds a second step after your password.";
 
   return (
-    <div className="space-y-6">
+    <>
       <InsetGroup header="Passkeys" footer={passkeyFooter}>
         {data.passkeys.map((p) => (
           <ListRow
@@ -208,7 +208,7 @@ export function SecuritySection() {
       <Sheet open={!!codes} onOpenChange={() => {}} title="New recovery codes" description="Each code works once. You won't see them again." dismissible={false} hideClose>
         {codes && <RecoveryCodes codes={codes} onDone={() => setCodes(null)} doneLabel="Done" />}
       </Sheet>
-    </div>
+    </>
   );
 }
 

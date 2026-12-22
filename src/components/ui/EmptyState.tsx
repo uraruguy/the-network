@@ -20,7 +20,7 @@ export function EmptyState({ icon, title, description, action, compact, classNam
         <div
           className={cn(
             "mb-1 grid place-items-center rounded-full bg-accent-soft text-accent-text",
-            compact ? "size-11 [&_svg]:size-5" : "size-16 [&_svg]:size-7",
+            compact ? "size-11 [&_svg]:size-5" : "size-14 [&_svg]:size-6",
           )}
           aria-hidden
         >

@@ -85,17 +85,10 @@ export function ConnectedAppsSection() {
   const mcpUrl = data?.mcpUrl ?? "";
 
   return (
-    <section id="connected-apps" className="space-y-6" aria-labelledby="connected-apps-title">
-      <div className="space-y-1 px-1">
-        <h2 id="connected-apps-title" className="text-title3 text-fg">
-          Connected apps
-        </h2>
-        <p className="text-subhead text-fg-2">Use your network from Claude, ChatGPT, Cursor and other AI apps (MCP).</p>
-      </div>
-
+    <>
       <InsetGroup header="Server URL" footer="Paste this into the app you're connecting.">
         <ListRow
-          label={<span className="font-mono text-subhead">{mcpUrl || "…"}</span>}
+          label={<span className="font-mono text-footnote">{mcpUrl || "…"}</span>}
           accessory={
             <GlassButton variant="plain" size="sm" disabled={!mcpUrl} onClick={() => copy(mcpUrl, "URL copied")}>
               <Copy size={14} /> Copy
@@ -143,7 +136,7 @@ export function ConnectedAppsSection() {
       <InsetGroup
         header="Personal access tokens"
         headerAction={
-          <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-1 font-medium text-accent-text normal-case">
+          <button type="button" onClick={() => setCreating(true)} className="pressable hit-44 inline-flex items-center gap-1 rounded-xs font-medium text-accent-text">
             <Plus size={14} strokeWidth={2.6} /> New token
           </button>
         }
@@ -186,7 +179,7 @@ export function ConnectedAppsSection() {
       <HowToConnect mcpUrl={mcpUrl} />
 
       <CreateTokenDialog open={creating} onOpenChange={setCreating} mcpUrl={mcpUrl} onCreated={() => qc.invalidateQueries({ queryKey: KEY })} />
-    </section>
+    </>
   );
 }
 
@@ -198,7 +191,7 @@ type Client = "claude-ai" | "claude-code" | "cursor" | "chatgpt";
 
 function Steps({ items }: { items: React.ReactNode[] }) {
   return (
-    <ol className="list-decimal space-y-1.5 pl-5 text-subhead text-fg-2 marker:text-fg-3">
+    <ol className="list-decimal space-y-1.5 pl-5 text-subhead text-pretty text-fg-2 marker:text-fg-3">
       {items.map((s, i) => (
         <li key={i}>{s}</li>
       ))}
@@ -231,16 +224,17 @@ function HowToConnect({ mcpUrl }: { mcpUrl: string }) {
   const url = mcpUrl || "https://your-network.example/api/mcp";
   return (
     <InsetGroup header="How to connect">
-      <div className="space-y-4 p-4">
+      <div className="space-y-4 p-3 pb-4">
         <SegmentedControl<Client>
           fullWidth
           size="sm"
+          className="[&_button]:px-0.5"
           aria-label="App"
           value={client}
           onChange={setClient}
           items={[
             { value: "claude-ai", label: "claude.ai" },
-            { value: "claude-code", label: "Claude Code" },
+            { value: "claude-code", label: <><span className="max-sm:hidden">Claude </span>Code</>, ariaLabel: "Claude Code" },
             { value: "cursor", label: "Cursor" },
             { value: "chatgpt", label: "ChatGPT" },
           ]}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { IconTile } from "@/components/ui/IconTile";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
@@ -51,9 +52,9 @@ function SourceCard({ icon, tint, title, description, action, children, classNam
   return (
     <section className={cn("surface rounded-lg p-4 sm:p-5", className)}>
       <div className="flex items-start gap-3.5">
-        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-sm text-white [&_svg]:size-[22px]" style={{ background: tint }}>
+        <IconTile color={tint} size={44} className="rounded-sm [&_svg]:size-[22px]">
           {icon}
-        </span>
+        </IconTile>
         <div className="min-w-0 flex-1">
           <h2 className="text-headline text-fg">{title}</h2>
           {description && <p className="mt-0.5 text-subhead text-fg-2">{description}</p>}

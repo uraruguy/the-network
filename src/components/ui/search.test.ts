@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterByQuery, matchesQuery, matchRank, normalizeForSearch } from "./search";
+import { filterByQuery, matchesQuery, matchRank, matchSegments, normalizeForSearch } from "./search";
 
 describe("normalizeForSearch", () => {
   it("strips diacritics and case", () => {
@@ -44,4 +44,17 @@ describe("ranking", () => {
     expect(filterByQuery(people, "zana", (x) => x)).toEqual(["Žana Novak"]);
     expect(filterByQuery(people, "", (x) => x)).toEqual(people);
   });
+});
+
+describe("matchSegments", () => {
+  const hits = (text: string, q: string) => matchSegments(text, q).filter((s) => s.hit).map((s) => s.text);
+  it("marks each term, accents or not, and keeps the text intact", () => {
+    expect(hits("Žiga Kovač", "kov zi")).toEqual(["Ži", "Kov"]);
+    expect(matchSegments("Žiga Kovač", "kov").map((s) => s.text).join("")).toBe("Žiga Kovač");
+  });
+  it("prefers the start of a word", () => {
+    expect(matchSegments("Ivana Ana", "ana")).toEqual([{ text: "Ivana ", hit: false }, { text: "Ana", hit: true }]);
+  });
+  it("copes with letters that fold to two", () => expect(hits("Ærø Bæk", "bae")).toEqual(["Bæ"]));
+  it("marks nothing without a match", () => expect(matchSegments("Ana", "x")).toEqual([{ text: "Ana", hit: false }]));
 });

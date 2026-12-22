@@ -1,0 +1,16 @@
+/* A section slides in from where you tapped it on phones, and settles upwards beside the desktop sidebar. */
+.settings-pane {
+  --from: translateX(20px);
+  animation: settings-in var(--spring-smooth-dur) var(--spring-smooth) backwards;
+}
+@media (min-width: 1024px) {
+  .settings-pane {
+    --from: translateY(8px);
+  }
+}
+@keyframes settings-in {
+  from {
+    opacity: 0;
+    transform: var(--from);
+  }
+}

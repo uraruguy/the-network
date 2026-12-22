@@ -30,8 +30,8 @@ export const ToolPills = memo(function ToolPills({ calls, animateIn = false }: {
             transition={spring.snappy}
             title={error ?? c.errorText ?? undefined}
             className={cn(
-              "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 text-caption font-medium select-none",
-              failed ? "bg-danger-soft text-danger" : running ? "bg-accent-soft text-accent-text" : "bg-fill-2 text-fg-2",
+              "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full pr-3 pl-2 text-footnote select-none",
+              failed ? "bg-danger-soft text-danger" : "bg-fill-1 text-fg-2",
             )}
           >
             <span className="grid size-3.5 shrink-0 place-items-center" aria-hidden>
@@ -47,11 +47,11 @@ export const ToolPills = memo(function ToolPills({ calls, animateIn = false }: {
                   {failed ? (
                     <CircleAlert size={13} strokeWidth={2.4} />
                   ) : running ? (
-                    <Spinner size={12} label="" />
+                    <Spinner size={13} label="" className="text-accent-text" />
                   ) : isWriteTool(c.name) ? (
                     <PencilLine size={12} strokeWidth={2.4} className="text-accent-text" />
                   ) : (
-                    <Check size={13} strokeWidth={2.8} className="text-accent-text" />
+                    <Check size={13} strokeWidth={2.6} className="text-fg-3" />
                   )}
                 </motion.span>
               </AnimatePresence>
@@ -60,7 +60,7 @@ export const ToolPills = memo(function ToolPills({ calls, animateIn = false }: {
               {label}
               {running && "…"}
             </span>
-            {detail && <span className="truncate text-fg-3">· {detail}</span>}
+            {detail && <span className="truncate text-fg-3">{detail}</span>}
           </motion.span>
         );
       })}

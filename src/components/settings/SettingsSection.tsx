@@ -12,6 +12,7 @@ import { ConnectedAppsPage, SecurityPage } from "./sections/MountedSections";
 import { ProfileSection } from "./sections/ProfileSection";
 import { SetupSection } from "./sections/SetupSection";
 import { TagsSection } from "./sections/TagsSection";
+import { SectionPage } from "./SettingsShell";
 
 const PAGES: Record<SectionId, () => React.ReactNode> = {
   profile: ProfileSection,
@@ -30,10 +31,20 @@ const PAGES: Record<SectionId, () => React.ReactNode> = {
 /**
  * The detail page for `/settings/<id>`. Sections render from the offline cache, so they wait for
  * it to be renderable (see useCacheReady): the statically generated HTML and the hydration render
- * then agree on the skeleton. Client-side navigations render the section straight away.
+ * then agree on the title over a skeleton. Client-side navigations render the section straight away.
  */
 export function SettingsSection({ id }: { id: SectionId }) {
   const ready = useCacheReady();
   const Page = PAGES[id];
-  return ready ? <Page /> : <SettingsSkeleton header={false} />;
+  return (
+    <div key={id} className="settings-pane">
+      {ready ? (
+        <Page />
+      ) : (
+        <SectionPage id={id}>
+          <SettingsSkeleton header={false} groups={[3, 2]} />
+        </SectionPage>
+      )}
+    </div>
+  );
 }

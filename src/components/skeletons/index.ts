@@ -11,4 +11,4 @@ export { NoteSkeleton } from "./NoteSkeleton";
 export { ChatSkeleton } from "./ChatSkeleton";
 export { SettingsSkeleton } from "./SettingsSkeleton";
 export { GlobeSkeleton } from "./GlobeSkeleton";
-export { Bar, ComposerSkeleton, InlineBar, InsetGroupSkeleton, ListSkeleton, SectionTitleSkeleton, SkeletonRegion } from "./parts";
+export { Bar, InlineBar, InsetGroupSkeleton, ListSkeleton, SectionTitleSkeleton, SkeletonRegion } from "./parts";

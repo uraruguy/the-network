@@ -9,7 +9,7 @@ import { EmailConnectionCard } from "./connections/EmailConnectionCard";
 
 function CardSkeleton() {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <Skeleton className="mx-4 h-4 w-16 rounded-full" />
       <div className="surface space-y-4 rounded-lg p-4">
         <Skeleton className="h-9 w-full rounded-full" />
@@ -34,7 +34,7 @@ export function ConnectionsSection() {
   }, [ready]);
 
   return (
-    <SectionPage id="connections" description="Bring your own AI key and e-mail sender. You can change providers any time.">
+    <SectionPage id="connections">
       {ai.data ? <AiConnectionCard view={ai.data} /> : ai.isError ? <LoadError what="AI settings" message={ai.error.message} /> : <CardSkeleton />}
       {email.data ? (
         <EmailConnectionCard view={email.data} ownerEmail={profile?.email ?? null} />
@@ -43,11 +43,10 @@ export function ConnectionsSection() {
       ) : (
         <CardSkeleton />
       )}
-      <p className="flex gap-2 px-4 text-footnote text-fg-3">
+      <p className="flex gap-2 px-4 text-footnote text-pretty text-fg-3">
         <ShieldCheck size={16} className="mt-px shrink-0" aria-hidden />
         <span>
-          Keys and passwords are encrypted (AES-256-GCM, with a key derived from your APP_SECRET) before they&apos;re stored, and never sent back to the browser. Values set as environment variables
-          always win and can only be changed in your deployment.
+          Keys and passwords are encrypted (AES-256-GCM, with a key derived from your APP_SECRET) and never sent back to the browser. Environment variables always win; change those in your deployment.
         </span>
       </p>
     </SectionPage>

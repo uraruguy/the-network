@@ -1,5 +1,5 @@
 /**
- * Pure helpers behind the Today screen (no React) — unit-tested in today-data.test.ts.
+ * Pure helpers behind Home (no React) — unit-tested in today-data.test.ts.
  */
 import type { Warmth } from "@/lib/constants";
 
@@ -70,7 +70,7 @@ export function splitReminders<T extends Dated>(rows: readonly T[], now: number 
 export type StatCounts = { overdue: number; dueToday: number; upcoming7d: number };
 
 /**
- * The Today tiles after completing (-1) or un-completing (+1) one open follow-up: the counter
+ * The due count on Home after completing (-1) or un-completing (+1) one open follow-up: the counter
  * its due date falls in (overdue · due today · the next 7 days, as /api/stats counts them), and
  * nothing for later ones.
  */

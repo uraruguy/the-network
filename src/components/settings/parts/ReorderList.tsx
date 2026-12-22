@@ -113,7 +113,7 @@ function Row({ value, label, onDrop, onMove, children }: { value: string; label:
       }}
       className={cn(
         "relative select-none",
-        "after:absolute after:right-0 after:bottom-0 after:left-[58px] after:h-[0.5px] after:bg-separator last:after:hidden",
+        "after:absolute after:right-0 after:bottom-0 after:left-[62px] after:h-[0.5px] after:bg-separator last:after:hidden",
         dragging && "z-10 rounded-sm bg-surface-solid shadow-e3 after:hidden",
       )}
     >

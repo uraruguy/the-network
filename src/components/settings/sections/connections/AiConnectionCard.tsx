@@ -97,14 +97,16 @@ export function AiConnectionCard({ view }: { view: AiConnectionView }) {
       busy={save.isPending || testing}
       status={<ConnectionStatusPill status={status} testing={testing} check={view.check} />}
       footer={
-        <TestFooter status={status} check={view.check} detail={view.check?.model}>
-          {view.provider !== "off" && (env || !dirty) && (
-            <GlassButton size="sm" variant="surface" loading={testing} onClick={runTest}>
-              Test connection
-            </GlassButton>
-          )}
-          {!env && <SaveButton dirty={dirty} loading={save.isPending} onClick={onSave} label={provider === "off" ? "Save" : "Save & test"} />}
-        </TestFooter>
+        (status !== "off" || dirty || save.isPending) && (
+          <TestFooter status={status} check={view.check} detail={view.check?.model}>
+            {view.provider !== "off" && (env || !dirty) && (
+              <GlassButton size="sm" variant="surface" loading={testing} onClick={runTest}>
+                Test connection
+              </GlassButton>
+            )}
+            {!env && <SaveButton dirty={dirty} loading={save.isPending} onClick={onSave} label={provider === "off" ? "Save" : "Save & test"} />}
+          </TestFooter>
+        )
       }
     >
       {env ? (

@@ -5,13 +5,14 @@ import { Avatar } from "@/components/glass/Avatar";
 import { AvatarTransition, NAV_FORWARD } from "@/components/shell/transitions";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useNow } from "@/lib/clock";
+import { formatRelative } from "@/lib/format";
 import { useQueryReady } from "@/lib/offline/useCacheReady";
 import { recentPeople, useRecentIds } from "@/lib/people/recent";
 import { useIntentPrefetch } from "@/lib/queries/intent-prefetch";
 import { usePeopleIndex } from "@/lib/queries/people";
 import type { PersonIndexRow } from "@/lib/queries/types";
 import { flag } from "@/lib/utils";
-import { shortNames, silenceLabel } from "./today-data";
+import { shortNames } from "./today-data";
 
 const COUNT = 8;
 
@@ -50,13 +51,12 @@ function Recent({ person: p, name, i }: { person: PersonIndexRow; name: string; 
 function Card({ person: p }: { person: PersonIndexRow }) {
   const now = useNow();
   const work = [p.headline, p.company].filter(Boolean).join(", ");
-  const silence = silenceLabel(p.lastInteractionAt, now);
   return (
     <span aria-hidden className="recent-card glass-thick rounded-md elevation-e3">
       <span className="block truncate text-subhead font-semibold text-fg">{p.displayName}</span>
       {work && <span className="block truncate text-footnote text-fg-2">{work}</span>}
       <span className="block truncate text-footnote text-fg-3">
-        {[p.homeLocation && `${flag(p.homeLocation.countryCode)} ${p.homeLocation.name}`, silence && `in touch ${silence} ago`].filter(Boolean).join(" · ") || "Nothing logged yet"}
+        {[p.homeLocation && `${flag(p.homeLocation.countryCode)} ${p.homeLocation.name}`, p.lastInteractionAt && `in touch ${formatRelative(p.lastInteractionAt, now)}`].filter(Boolean).join(" · ") || "Nothing logged yet"}
       </span>
     </span>
   );

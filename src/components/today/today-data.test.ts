@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bumpStats, dayKey, daysOverdue, greeting, reconnectCandidates, silenceLabel, splitReminders, weekHorizon } from "./today-data";
+import { bumpStats, dayKey, daysOverdue, greeting, reconnectCandidates, shortNames, silenceLabel, splitReminders, weekHorizon } from "./today-data";
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h, 0, 0);
 const NOW = at(2026, 10, 17, 15);
@@ -88,5 +88,11 @@ describe("silenceLabel", () => {
     expect(silenceLabel(ago(61), NOW)).toBe("8 wk");
     expect(silenceLabel(ago(95), NOW)).toBe("3 mo");
     expect(silenceLabel(ago(800), NOW)).toBe("2 yr");
+  });
+});
+
+describe("shortNames", () => {
+  it("adds an initial only when first names clash", () => {
+    expect(shortNames(["Ana Novak", "Ana Kos", "Jan Nagy", "Cher"])).toEqual(["Ana N.", "Ana K.", "Jan", "Cher"]);
   });
 });

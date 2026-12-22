@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
-import { ChevronRight, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
+import { motion } from "motion/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Avatar } from "@/components/glass/Avatar";
+import { IconTile } from "@/components/ui/IconTile";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { ListRow } from "@/components/ui/ListRow";
 import { SearchField } from "@/components/ui/SearchField";
@@ -11,11 +13,11 @@ import { matchesQuery } from "@/components/ui/search";
 import { confirm } from "@/components/ui/confirm";
 import { preloadSignOut } from "@/lib/auth/signout";
 import { useOnIdle } from "@/lib/idle";
+import { spring } from "@/lib/motion";
 import { useReadyData } from "@/lib/offline/useCacheReady";
 import { useProfile } from "@/lib/queries/settings";
 import { cn } from "@/lib/utils";
 import { GROUPS, SECTIONS, SECTION_IDS, sectionHref, type SectionId } from "./nav";
-import { IconTile } from "./parts/IconTile";
 import { signOut } from "./signOut";
 import { useSectionValues } from "./useSectionValues";
 
@@ -25,7 +27,7 @@ function useSearch() {
   return { query, setQuery, matches };
 }
 
-export function useSignOut() {
+function useSignOut() {
   const qc = useQueryClient();
   useOnIdle(preloadSignOut);
   return async () => {
@@ -34,15 +36,23 @@ export function useSignOut() {
   };
 }
 
+type Account = { displayName: string | null; email: string };
+
+/** Blank (but as tall) until the profile is here, so no placeholder name flashes by. */
+const accountName = (profile?: Account) => (profile ? profile.displayName || "Your name" : "\u00a0");
+
+function AccountAvatar({ profile, size }: { profile?: Account; size: number }) {
+  return profile ? <Avatar name={profile.displayName || profile.email} size={size} /> : <span className="shrink-0 rounded-full bg-fill-1" style={{ width: size, height: size }} />;
+}
+
 /* ---------- phone: grouped index ---------- */
 
-/** iOS Settings index: account card, setup banner, grouped rows, sign out. */
+/** Phone index: account, what is left to set up, grouped sections, sign out. */
 export function SettingsIndexList() {
   const profile = useReadyData(useProfile());
   const values = useSectionValues();
   const { query, setQuery, matches } = useSearch();
   const onSignOut = useSignOut();
-  const name = profile?.displayName || "Your name";
 
   return (
     <div className="space-y-6">
@@ -61,26 +71,15 @@ export function SettingsIndexList() {
           <InsetGroup>
             <ListRow
               href={sectionHref("profile")}
-              leading={<Avatar name={profile?.displayName || profile?.email || "?"} size={56} />}
-              label={<span className="text-title3 font-semibold">{name}</span>}
+              leading={<AccountAvatar profile={profile} size={52} />}
+              label={<span className="text-headline">{accountName(profile)}</span>}
               description={profile?.email ?? " "}
               className="py-1.5"
             />
+            {!!values.setupRemaining && (
+              <ListRow href={sectionHref("setup")} icon={<SECTIONS.setup.icon />} iconColor={SECTIONS.setup.color} label="Finish setting up" accessory={<CountBadge count={values.setupRemaining} />} />
+            )}
           </InsetGroup>
-
-          {values.setupRemaining !== null && values.setupRemaining > 0 && (
-            <InsetGroup>
-              <ListRow
-                href={sectionHref("setup")}
-                icon={<SECTIONS.setup.icon />}
-                iconColor={SECTIONS.setup.color}
-                label="Finish setting up"
-                description="Get everything working"
-                accessory={<CountBadge count={values.setupRemaining} />}
-                chevron
-              />
-            </InsetGroup>
-          )}
 
           {GROUPS.map((g, i) => (
             <InsetGroup key={i} header={g.header}>
@@ -97,7 +96,7 @@ export function SettingsIndexList() {
           )}
 
           <InsetGroup>
-            <ListRow label={<span className="block text-center">Sign out</span>} destructive onClick={onSignOut} className="justify-center" />
+            <ListRow icon={<LogOut />} label="Sign out" destructive onClick={onSignOut} />
           </InsetGroup>
         </>
       )}
@@ -113,7 +112,7 @@ function SectionRow({ id, value }: { id: SectionId; value?: ReactNode }) {
 
 function CountBadge({ count }: { count: number }) {
   return (
-    <span className="grid h-6 min-w-6 place-items-center rounded-full bg-danger-fill px-1.5 text-caption font-semibold text-white tabular-nums" aria-label={`${count} left`}>
+    <span className="grid h-5.5 min-w-5.5 place-items-center rounded-full bg-accent-soft px-1.5 text-caption font-semibold text-accent-text tabular-nums" aria-label={`${count} left`}>
       {count}
     </span>
   );
@@ -121,58 +120,37 @@ function CountBadge({ count }: { count: number }) {
 
 /* ---------- desktop: sidebar ---------- */
 
-/** macOS System Settings sidebar: search, account, sections, sign out. */
+/** Flush section list beside the detail pane: search, account, sections, sign out. */
 export function SettingsSidebar({ active }: { active: SectionId | null }) {
   const profile = useReadyData(useProfile());
   const values = useSectionValues();
   const { query, setQuery, matches } = useSearch();
   const onSignOut = useSignOut();
+  const setupLeft = values.setupRemaining ?? 0;
 
   return (
-    <nav aria-label="Settings" className="surface flex max-h-[calc(100dvh-64px)] flex-col overflow-hidden rounded-lg">
-      <div className="p-2.5 pb-1.5">
-        <SearchField value={query} onChange={setQuery} placeholder="Search" aria-label="Search settings" />
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+    <nav aria-label="Settings" className="flex max-h-[calc(100dvh-64px)] flex-col">
+      <SearchField value={query} onChange={setQuery} placeholder="Search settings" aria-label="Search settings" />
+      <div className="no-scrollbar -mx-1 mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-2">
         {matches ? (
-          <ul className="space-y-0.5 pt-1">
+          <ul className="space-y-0.5">
             {matches.map((id) => (
               <SidebarItem key={id} id={id} active={active === id} />
             ))}
-            {!matches.length && <li className="px-3 py-4 text-footnote text-fg-3">No matches</li>}
+            {!matches.length && <li className="px-2.5 py-3 text-subhead text-fg-3">No matches</li>}
           </ul>
         ) : (
           <>
-            <Link
-              href={sectionHref("profile")}
-              aria-current={active === "profile" ? "page" : undefined}
-              className={cn(
-                "pressable my-1 flex min-h-14 items-center gap-3 rounded-sm px-2 py-1.5 outline-offset-0",
-                active === "profile" ? "bg-accent-soft" : "hover:bg-fill-1",
-              )}
-            >
-              <Avatar name={profile?.displayName || profile?.email || "?"} size={40} />
+            <SidebarLink href={sectionHref("profile")} active={active === "profile"} className="min-h-13">
+              <AccountAvatar profile={profile} size={36} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-subhead font-semibold text-fg">{profile?.displayName || "Your name"}</span>
-                <span className="block truncate text-caption text-fg-3">{profile?.email ?? " "}</span>
+                <span className="block truncate text-subhead font-semibold text-fg">{accountName(profile)}</span>
+                <span className="block min-h-4 truncate text-caption text-fg-3">{profile?.email}</span>
               </span>
-            </Link>
-
-            {values.setupRemaining !== null && values.setupRemaining > 0 && (
-              <Link
-                href={sectionHref("setup")}
-                aria-current={active === "setup" ? "page" : undefined}
-                className={cn("pressable mb-1 flex min-h-11 items-center gap-2.5 rounded-sm px-2 outline-offset-0", active === "setup" ? "bg-accent-soft" : "hover:bg-fill-1")}
-              >
-                <IconTile icon={SECTIONS.setup.icon} color={SECTIONS.setup.color} size={28} />
-                <span className="min-w-0 flex-1 truncate text-subhead text-fg">Finish setting up</span>
-                <CountBadge count={values.setupRemaining} />
-              </Link>
-            )}
-
+            </SidebarLink>
             {GROUPS.map((g, i) => (
-              <div key={i} className="pt-2">
-                {g.header && <p className="px-2 pt-1 pb-1 text-caption font-semibold text-fg-3">{g.header}</p>}
+              <div key={i} className="pt-3">
+                {g.header && <p className="px-2.5 pb-1 text-footnote font-medium text-fg-3">{g.header}</p>}
                 <ul className="space-y-0.5">
                   {g.ids.map((id) => (
                     <SidebarItem key={id} id={id} active={active === id} attention={values.attention[id]} />
@@ -180,44 +158,46 @@ export function SettingsSidebar({ active }: { active: SectionId | null }) {
                 </ul>
               </div>
             ))}
-            {values.setupRemaining === 0 && (
-              <ul className="space-y-0.5 pt-2">
-                <SidebarItem id="setup" active={active === "setup"} />
-              </ul>
-            )}
+            <ul className="space-y-0.5 pt-3">
+              <SidebarItem id="setup" active={active === "setup"} count={setupLeft} />
+              <li>
+                <button type="button" onClick={onSignOut} className="pressable flex min-h-10 w-full items-center gap-2.5 rounded-sm px-2.5 text-left text-subhead text-fg-2 hover:text-danger">
+                  <span className="grid size-6 place-items-center" aria-hidden>
+                    <LogOut size={16} />
+                  </span>
+                  Sign out
+                </button>
+              </li>
+            </ul>
           </>
         )}
-      </div>
-      <div className="border-t-[0.5px] border-separator p-2">
-        <button type="button" onClick={onSignOut} className="pressable flex min-h-11 w-full items-center gap-2.5 rounded-sm px-2 text-left text-subhead text-danger hover:bg-danger-soft">
-          <LogOut size={18} aria-hidden className="mx-[5px]" />
-          Sign out
-        </button>
       </div>
     </nav>
   );
 }
 
-function SidebarItem({ id, active, attention }: { id: SectionId; active: boolean; attention?: "error" | "warn" }) {
+/** One row; the pill behind the active one glides between rows (the sidebar outlives navigations). */
+function SidebarLink({ href, active, className, children }: { href: string; active: boolean; className?: string; children: ReactNode }) {
+  return (
+    <Link href={href} aria-current={active ? "page" : undefined} className={cn("pressable relative isolate flex min-h-10 items-center gap-2.5 rounded-sm px-2.5 outline-offset-0", active ? "text-fg" : "text-fg-2 hover:text-fg", className)}>
+      {active && <motion.span layoutId="settings-pill" transition={spring.smooth} className="surface absolute inset-0 -z-10 rounded-sm" aria-hidden />}
+      {children}
+    </Link>
+  );
+}
+
+function SidebarItem({ id, active, attention, count = 0 }: { id: SectionId; active: boolean; attention?: "error" | "warn"; count?: number }) {
   const s = SECTIONS[id];
   return (
     <li>
-      <Link
-        href={sectionHref(id)}
-        aria-current={active ? "page" : undefined}
-        className={cn(
-          "pressable group flex min-h-11 items-center gap-2.5 rounded-sm px-2 outline-offset-0 transition-colors",
-          active ? "bg-accent-soft text-accent-text" : "text-fg hover:bg-fill-1",
-        )}
-      >
-        <IconTile icon={s.icon} color={s.color} size={28} />
-        <span className={cn("min-w-0 flex-1 truncate text-subhead", active && "font-semibold")}>{s.label}</span>
-        {attention ? (
-          <span className={cn("mr-1 size-2 shrink-0 rounded-full", attention === "error" ? "bg-danger" : "bg-warning")} role="img" aria-label={attention === "error" ? "Needs attention" : "Not finished"} />
-        ) : (
-          <ChevronRight size={15} className="shrink-0 text-fg-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
-        )}
-      </Link>
+      <SidebarLink href={sectionHref(id)} active={active}>
+        <IconTile color={s.color} size={24}>
+          <s.icon strokeWidth={2.2} />
+        </IconTile>
+        <span className="min-w-0 flex-1 truncate text-subhead font-medium">{s.label}</span>
+        {attention && <span className={cn("size-2 shrink-0 rounded-full", attention === "error" ? "bg-danger" : "bg-warning")} role="img" aria-label={attention === "error" ? "Needs attention" : "Not finished"} />}
+        {count > 0 && <CountBadge count={count} />}
+      </SidebarLink>
     </li>
   );
 }
