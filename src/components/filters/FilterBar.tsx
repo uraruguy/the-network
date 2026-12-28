@@ -3,6 +3,7 @@ import "./filters.css";
 import { SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { clearFacets, FACETS, sameFacets, selectedValueCount, type Facet, type PeopleFilters } from "@/lib/filters/people-filters";
+import { useCacheReady } from "@/lib/offline/useCacheReady";
 import type { SortKey } from "@/lib/filters/sort";
 import type { PersonIndexRow } from "@/lib/queries/types";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,8 @@ export type FilterBarProps = {
 export function FilterBar({ filters, onChange, people, facets: all = FACETS, variant = "page", sort, onSortChange, searchPlaceholder = "Search people", searchRef }: FilterBarProps) {
   const map = variant === "map";
   const options = useFacetOptions(people);
-  const facets = all.filter((f) => f !== "list" || options.list.length || filters.listIds.length);
+  const ready = useCacheReady();
+  const facets = all.filter((f) => f !== "list" || (ready && options.list.length) || filters.listIds.length);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   // The facets alone, same object while only the search changes: pills and chips stay out of typing.

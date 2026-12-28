@@ -22,6 +22,12 @@ export function propertiesFor(stage: Stage, mode: "add" | "edit"): readonly Prop
 
 export const WHY_PLACEHOLDER = "Why do you want to meet? What would you talk about?";
 
+/** Drops what was filled in as "I know them" and isn't asked about someone to meet. */
+export const withoutHidden = (v: ComposerValues): ComposerValues =>
+  v.stage === "to_meet" ? PROPERTIES.filter((id) => !TO_MEET.includes(id)).reduce((next, id) => ({ ...next, ...clearProperty(id) }), v) : v;
+
+export const REASON_MAX = 2000;
+
 /** A follow-up to create with the person: a local day and what it is about. */
 type FollowUp = { date: string; message: string };
 export type ComposerValues = PersonFormValues & { followUp: FollowUp | null; stage: Stage };

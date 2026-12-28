@@ -27,9 +27,13 @@ export function ListSheet({ open, onOpenChange, list, onCreated, onDeleted }: Pr
   const writes = useListWrites();
   const [v, setV] = useState(() => values(list));
   const [wasOpen, setWasOpen] = useState(open);
+  const [editing, setEditing] = useState(!!list);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setV(values(list));
+    if (open) {
+      setV(values(list));
+      setEditing(!!list);
+    }
   }
   const patch = (p: Partial<typeof v>) => setV((x) => ({ ...x, ...p }));
 
@@ -46,7 +50,7 @@ export function ListSheet({ open, onOpenChange, list, onCreated, onDeleted }: Pr
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={list ? "Edit list" : "New list"} cancel done={list ? "Save" : "Add"} doneDisabled={!v.name.trim()} onDone={save} width={480}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={editing ? "Edit list" : "New list"} cancel done={editing ? "Save" : "Add"} doneDisabled={!v.name.trim()} onDone={save} width={480}>
       <div className="space-y-5 pt-2 pb-1">
         <div className="flex items-center gap-2">
           <EmojiPicker

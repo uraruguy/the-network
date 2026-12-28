@@ -81,7 +81,7 @@ export function Details({ person, links, onEdit }: Props) {
           ))}
         </Block>
       )}
-      <AddDetails labels={missingDetails(person, links.length > 0).filter((l) => person.stage === "network" || l !== "How you met")} onEdit={onEdit} />
+      <AddDetails labels={missingDetails(person, links.length > 0).filter((l) => person.stage === "network" || !["How you met", "Birthday"].includes(l))} onEdit={onEdit} />
       <p className="px-1 text-caption text-fg-3">
         Added {formatDate(person.createdAt)}
         {person.sourceKind === "apple-notes" && " from Apple Notes"}

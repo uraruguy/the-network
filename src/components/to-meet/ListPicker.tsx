@@ -34,7 +34,7 @@ export function ListPicker({ value, onChange, className }: { value: string[]; on
   );
 }
 
-export function NewListButton(props: React.ComponentPropsWithRef<"button">) {
+export function NewListButton({ children = "New list", ...props }: React.ComponentPropsWithRef<"button">) {
   return (
     <button
       type="button"
@@ -42,7 +42,7 @@ export function NewListButton(props: React.ComponentPropsWithRef<"button">) {
       className="pressable hit-44 relative inline-flex h-8 shrink-0 items-center gap-1 rounded-full border-[0.5px] border-dashed border-hairline-strong px-3 text-footnote font-medium text-accent-text hover:bg-accent-soft"
     >
       <Plus size={14} strokeWidth={2.6} aria-hidden />
-      New list
+      {children}
     </button>
   );
 }

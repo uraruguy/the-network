@@ -152,7 +152,7 @@ export function PersonDetail({ id }: { id: string }) {
         <DeferredMenu title={name} items={moreItems} trigger={<IconButton label="More" variant="plain" icon={<MoreHorizontal strokeWidth={2.2} />} disabled={!person} />} />
       </ProfileBar>
       <Hero head={head} categories={person?.categories ?? (categories ?? []).filter((c) => head.categoryIds.includes(c.id))} ref={heading} />
-      <Dock personId={id} name={name} links={links} onNote={newNote} onFollowUp={() => setSheet("followUp")} onEdit={edit} />
+      <Dock personId={id} name={name} links={links} onNote={newNote} onFollowUp={() => (toMeet && person ? approach.actions.date(person) : setSheet("followUp"))} onEdit={edit} />
 
       <div className="profile-body">
         {person && showBody ? (

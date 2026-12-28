@@ -18,7 +18,7 @@ import type { PersonFormErrors, PersonFormValues } from "../PersonForm";
 import { PersonPicker } from "../PersonPicker";
 import { TagInput } from "../TagInput";
 import { WarmthPicker } from "../WarmthPicker";
-import { WHY_PLACEHOLDER, type ComposerValues, type PropertyId } from "./properties";
+import { REASON_MAX, WHY_PLACEHOLDER, type ComposerValues, type PropertyId } from "./properties";
 
 type EditorProps = {
   values: ComposerValues;
@@ -196,7 +196,7 @@ export function PropertyEditor({ id, ...p }: EditorProps & { id: PropertyId }): 
     case "lists":
       return <ListPicker value={v.listIds} onChange={(listIds) => onChange({ listIds })} />;
     case "why":
-      return <GlassTextarea {...text("meetReason", "Why you want to meet")} placeholder={WHY_PLACEHOLDER} rows={3} className="min-h-0" />;
+      return <GlassTextarea {...text("meetReason", "Why you want to meet")} maxLength={REASON_MAX} placeholder={WHY_PLACEHOLDER} rows={3} className="min-h-0" />;
     case "help":
       return (
         <div className="space-y-3">

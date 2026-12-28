@@ -29,8 +29,11 @@ const subscribe = (l: () => void) => {
   };
 };
 
-/** Opens the app-wide quick-add sheet (mounted by `QuickAddPersonHost`). On To meet it adds someone to meet. */
-export function openQuickAdd({ name = "", stage = window.location.pathname === "/to-meet" ? "to_meet" : "network", listIds = NO_LISTS }: Preset = {}) {
+/** Opens the app-wide quick-add sheet (mounted by `QuickAddPersonHost`). On To meet: someone to meet, on the list that's open. */
+export function openQuickAdd({ name = "", ...preset }: Preset = {}) {
+  const { pathname, search } = window.location;
+  const list = pathname === "/to-meet" && new URLSearchParams(search).get("list");
+  const { stage = pathname === "/to-meet" ? "to_meet" : "network", listIds = list ? [list] : NO_LISTS } = preset;
   state = { open: true, name, stage, listIds };
   emit();
 }

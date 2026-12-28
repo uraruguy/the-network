@@ -64,10 +64,15 @@ export function useListWrites() {
       mutation.execute(vars).catch(() => {});
     };
     return {
-      /** Creates a list and returns its (client-generated) id, or the id of the one that has this name. */
+      /** Creates a list and returns its (client-generated) id, or of the one that has this name, with what was filled in. */
       create(input: Omit<ListInput, "id">): string {
         const same = qc.getQueryData<ListRow[]>(keys.lists())?.find((l) => normalizeForSearch(l.name) === normalizeForSearch(input.name));
-        if (same) return same.id;
+        if (same) {
+          const { name: _name, ...rest } = input;
+          const patch = Object.fromEntries(Object.entries(rest).filter(([, v]) => v)) as ListPatch;
+          if (Object.keys(patch).length) run(LIST_MUT.update, { id: same.id, patch });
+          return same.id;
+        }
         const id = crypto.randomUUID();
         run(LIST_MUT.create, { ...input, id });
         return id;

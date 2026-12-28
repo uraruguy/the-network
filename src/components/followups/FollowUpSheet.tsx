@@ -72,14 +72,14 @@ export function FollowUpSheet({ open, onOpenChange, personId, personName, noteId
     if (editing) writes.update({ id: reminderId, personId }, { dueAt, message, recurrence, recurrenceDays });
     else writes.create({ personId, noteId: noteId ?? null, dueAt, message, recurrence, recurrenceDays });
     onSaved?.(draft);
-    toast.success(editing ? "Follow-up updated" : heading, { description: summary, duration: 3000 });
+    toast.success(editing && !toMeet ? "Follow-up updated" : heading, { description: summary, duration: 3000 });
   };
 
   return (
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title={editing ? "Edit follow-up" : heading}
+      title={editing && !toMeet ? "Edit follow-up" : heading}
       description={<span className="tabular-nums">{summary}</span>}
       cancel
       done={editing ? "Save" : "Add"}

@@ -59,7 +59,6 @@ export function ToMeetView() {
   const cities = citiesOf(people)
     .filter((c) => !taken.has(c.name.toLowerCase()))
     .slice(0, Math.max(0, SUGGESTED_CITIES - lists.length));
-  const add = () => openQuickAdd({ stage: "to_meet", listIds: list ? [list.id] : [] });
 
   return (
     <>
@@ -68,7 +67,7 @@ export function ToMeetView() {
           People
           {toMeet.length > 0 && <span className="ml-2.5 text-title3 font-normal text-fg-3 tabular-nums">{toMeet.length.toLocaleString("en")} to meet</span>}
         </h1>
-        <GlassButton variant="plain" size="sm" onClick={add}>
+        <GlassButton variant="plain" size="sm" onClick={() => openQuickAdd()}>
           <Plus size={16} strokeWidth={2.6} aria-hidden /> Add
         </GlassButton>
       </header>
@@ -93,9 +92,9 @@ export function ToMeetView() {
               </ToggleChip>
             ))}
             {cities.map((c) => (
-              <ToggleChip key={c.id} pressed={false} onPressedChange={() => select(writes.create({ name: c.name, emoji: flag(c.countryCode) || null }))} icon={<Plus aria-hidden />}>
+              <NewListButton key={c.id} onClick={() => select(writes.create({ name: c.name, emoji: flag(c.countryCode) || null }))}>
                 {flag(c.countryCode)} {c.name}
-              </ToggleChip>
+              </NewListButton>
             ))}
             <NewListButton onClick={() => openSheet("new")} />
           </div>
@@ -120,7 +119,7 @@ export function ToMeetView() {
                   : "Someone you noticed on LinkedIn or X, a friend of a friend. They stay out of your network until you’ve met."
               }
               action={
-                <GlassButton variant="primary" onClick={add}>
+                <GlassButton variant="primary" onClick={() => openQuickAdd()}>
                   <Plus size={18} strokeWidth={2.6} aria-hidden /> Add someone to meet
                 </GlassButton>
               }

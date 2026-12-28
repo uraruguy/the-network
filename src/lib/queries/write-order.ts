@@ -3,10 +3,10 @@
  *
  * Writes are serialized per mutation scope, and scopes run concurrently when paused writes resume
  * (reconnect, reload). A write normally runs in its own entity's scope (`note:<id>`,
- * `person:<id>`, `reminder:<id>`, `activity:<id>`, `list:<id>`). When something it references hasn't reached
- * the server yet — a person created offline, a brand-new activity or list, a note whose first save is
- * queued — it joins the scope that parent's write is queued in, so it can't overtake it (the
- * server would answer 404 or drop the reference). Once an entity's writes sit in a joined scope,
+ * `person:<id>`, `reminder:<id>`, `activity:<id>`, `list:<id>`). When something it references hasn't
+ * reached the server yet — a person created offline, a brand-new activity or list, a note whose
+ * first save is queued — it joins the scope that parent's write is queued in, so it can't overtake
+ * it (the server would answer 404 or drop the reference). Once an entity's writes sit in a joined scope,
  * its later writes follow them there, keeping per-entity order.
  *
  * Pure decision (`pickScope`) + thin cache readers; unit-tested in write-order.test.ts.
@@ -71,6 +71,9 @@ export class ParentPendingError extends Error {
     this.name = "ParentPendingError";
   }
 }
+
+/** The default for writes: three more tries, and as long as it takes for one that waits for its parent. */
+export const retryWrite = (count: number, error: unknown) => error instanceof ParentPendingError || count < 3;
 
 /**
  * Turns "404 unknown person" into a retryable error while that person's own writes are still

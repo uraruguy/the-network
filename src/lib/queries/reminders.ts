@@ -13,7 +13,7 @@ import { keys } from "./keys";
 import { deleteNote, saveNote } from "./notes";
 import { applyChange, applyHistory, earliestDue, findIn, type HistoryChange, type ListFilter, type ReminderChange, type ReminderLike, type ReminderPatch } from "./reminders-cache";
 import type { PersonDetailApi, PersonIndexRow } from "./types";
-import { noteEntity, ParentPendingError, personEntity, reminderEntity, scopeFor, waitForParent } from "./write-order";
+import { noteEntity, personEntity, reminderEntity, retryWrite, scopeFor, waitForParent } from "./write-order";
 
 export type { ReminderWithPerson };
 /** An open reminder as embedded in a person's detail (no `person`). */
@@ -77,7 +77,9 @@ export function applyReminderChange(qc: QueryClient, personId: string, change: R
     });
     qc.setQueryData(key, next);
   }
-  // People index: the row's next follow-up (known exactly when the detail is cached).
+  // People index: the row's next follow-up, from the detail or else the list of every open reminder.
+  const all = qc.getQueryData<ReminderWithPerson[]>(keys.reminders({}));
+  if (nextFollowupAt === undefined && all) nextFollowupAt = earliestDue(all.filter((r) => r.personId === personId));
   if (nextFollowupAt !== undefined) {
     qc.setQueryData<PersonIndexRow[]>(keys.peopleIndex(), (rows) =>
       rows?.map((r) => (r.id === personId ? ({ ...r, nextFollowupAt } as unknown as PersonIndexRow) : r)),
@@ -204,7 +206,7 @@ export function registerReminderMutations(qc: QueryClient) {
         throw waitForParent(qc, e, personEntity(input.personId));
       }),
     // A 404 while the person's create is still queued waits for it; anything else a few times.
-    retry: (count: number, e: Error) => e instanceof ParentPendingError || count < 3,
+    retry: retryWrite,
     onMutate: async (v: CreateReminderVars) => {
       const now = new Date().toISOString();
       applyReminderChange(qc, v.personId, {

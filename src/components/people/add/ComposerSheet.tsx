@@ -44,8 +44,8 @@ type BodyHandle = { submit: () => boolean; closePanel: () => boolean };
 
 /**
  * The person composer in a sheet: a big name with a live avatar, an optional first note, and
- * every other property one tap away as a chip. For someone to meet, the note is why. One primary action (also ⌘↩ from anywhere);
- * Escape closes an open property first, then asks before discarding what was typed.
+ * every other property one tap away as a chip. For someone to meet, the note is why. One primary
+ * action (also ⌘↩ from anywhere); Escape closes an open property first, then asks before discarding what was typed.
  */
 export function ComposerSheet({ open, onOpenChange, mode, title, submitLabel, initial, ...rest }: ComposerSheetProps) {
   const body = useRef<BodyHandle>(null);
@@ -358,7 +358,7 @@ const NoteField = memo(function NoteField({ inputRef, initial, onNote, toMeet }:
         rows={2}
         placeholder={toMeet ? WHY_PLACEHOLDER : "What do you want to remember?"}
         aria-label={toMeet ? "Why you want to meet" : "Note"}
-        maxLength={toMeet ? 2000 : 20_000}
+        maxLength={20_000}
         onInput={(e) => {
           e.currentTarget.parentElement!.dataset.value = e.currentTarget.value;
           onNote(e.currentTarget.value);

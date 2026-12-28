@@ -29,6 +29,8 @@ export type DoneSheetProps = {
   onConfirm: (note: DoneNote | null, metAt: string) => void;
 };
 
+const HEADING = { done: "Mark as done", note: "Add a note", met: "We met" };
+
 /** Reaching out comes first here: a message is the usual follow-up. */
 const KINDS = (["message", "call", "meeting", "note"] as const).map((k) => KIND_ITEMS.find((i) => i.value === k)!);
 /** Typing on a phone keyboard is opt-in: only a mouse/trackpad gets the caret right away. */
@@ -39,7 +41,7 @@ const finePointer = () => typeof window !== "undefined" && window.matchMedia("(p
  * meeting or plain note). The note is saved to the person's notes and linked to the follow-up's
  * history entry. ⌘↩ confirms from the text field.
  */
-export function DoneSheet({ open, onOpenChange, mode = "done", heading = mode === "note" ? "Add a note" : mode === "met" ? "We met" : "Mark as done", title, subtitle, personName, repeat, onConfirm }: DoneSheetProps) {
+export function DoneSheet({ open, onOpenChange, mode = "done", heading = HEADING[mode], title, subtitle, personName, repeat, onConfirm }: DoneSheetProps) {
   const [text, setText] = useState("");
   const [kind, setKind] = useState<NoteKind>("message");
   const today = toISODate(new Date(useNow()));
@@ -71,14 +73,12 @@ export function DoneSheet({ open, onOpenChange, mode = "done", heading = mode ==
     }
   };
 
-  const hint =
-    mode === "note"
-      ? `Saved to ${first}’s notes and this follow-up.`
-      : mode === "met"
-        ? `${first} moves into your network, with everything you’ve written so far.`
-      : hasNote
-        ? `Saved to ${first}’s notes and their follow-up history.`
-        : `Kept in ${first}’s follow-up history. A note is optional.`;
+  const asks = mode === "met" ? `What did you and ${first} talk about?` : `What did you send ${first} or talk about?`;
+  const hint = {
+    note: `Saved to ${first}’s notes and this follow-up.`,
+    met: `${first} moves into your network, with everything you’ve written so far.`,
+    done: hasNote ? `Saved to ${first}’s notes and their follow-up history.` : `Kept in ${first}’s follow-up history. A note is optional.`,
+  }[mode];
 
   return (
     <Sheet
@@ -109,7 +109,7 @@ export function DoneSheet({ open, onOpenChange, mode = "done", heading = mode ==
           maxLength={20_000}
           autoCapitalize="sentences"
           aria-label={`Note about ${personName}`}
-          placeholder={mode === "met" ? `What did you and ${first} talk about? (optional)` : mode === "note" ? `What did you send ${first} or talk about?` : `What did you send ${first} or talk about? (optional)`}
+          placeholder={mode === "note" ? asks : `${asks} (optional)`}
         />
         <div role="group" aria-label="Type of note" className="flex flex-wrap gap-1.5">
           {KINDS.map((k) => (

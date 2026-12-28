@@ -11,7 +11,7 @@ import { saveNote } from "@/lib/queries/notes";
 import { useEveryone, usePersonWrites } from "@/lib/queries/people";
 import { useReminderWrites } from "@/lib/queries/reminders";
 import { ComposerSheet } from "./add/ComposerSheet";
-import type { ComposerValues } from "./add/properties";
+import { REASON_MAX, withoutHidden, type ComposerValues } from "./add/properties";
 import { existingMatch } from "./duplicates";
 import { emptyPerson, toPersonInput } from "./PersonForm";
 
@@ -26,8 +26,9 @@ type QuickAddPersonSheetProps = {
 
 /**
  * Meet someone, write it down, done: a name, what to remember (their first note) and any other
- * detail as a chip. Or someone you have yet to meet: then what you write is why. The person exists instantly (optimistic, offline-safe); the note and the
- * follow-up queue behind the person's create (lib/queries/write-order), so they sync in order.
+ * detail as a chip. Or someone you have yet to meet: then what you write is why. The person exists
+ * instantly (optimistic, offline-safe); the note and the follow-up queue behind the person's create
+ * (lib/queries/write-order), so they sync in order.
  */
 export function QuickAddPersonSheet({ open, onOpenChange, name = "", stage = "network", listIds }: QuickAddPersonSheetProps) {
   const router = useRouter();
@@ -44,10 +45,12 @@ export function QuickAddPersonSheet({ open, onOpenChange, name = "", stage = "ne
   }, [index]);
   const initial = useMemo<ComposerValues>(() => ({ ...emptyPerson, displayName: name, listIds: listIds ?? [], stage, followUp: null }), [name, stage, listIds]);
 
-  const create = (v: ComposerValues, note: string) => {
+  const create = (values: ComposerValues, note: string) => {
+    const v = withoutHidden(values);
     const toMeet = v.stage === "to_meet";
-    const personId = people.create({ ...toPersonInput(v), stage: v.stage, ...(toMeet ? { meetReason: note || null } : {}) });
-    if (note && !toMeet) {
+    const personId = people.create({ ...toPersonInput(v), stage: v.stage, ...(toMeet ? { meetReason: note.slice(0, REASON_MAX) || null } : {}) });
+    // Written as a note before switching to "to meet": too long for a reason, so it stays a note as well.
+    if (note && (!toMeet || note.length > REASON_MAX)) {
       const body = { personId, ...noteFromText(note), contentJson: null, kind: "note" as const, occurredAt: new Date().toISOString() };
       void saveNote(qc, crypto.randomUUID(), body, { isNew: true, sync: true });
     }

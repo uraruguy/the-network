@@ -1,8 +1,11 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keys } from "./keys";
+import { LIST_MUT } from "./lists";
 import { personDetailQuery, personWrites, prefetchPerson, registerPeopleMutations } from "./people";
+import { applyReminderChange } from "./reminders";
 import type { PersonDetailApi, PersonIndexRow } from "./types";
+import { retryWrite } from "./write-order";
 
 /** Person reads around queued writes, and what a confirmed save refreshes. */
 
@@ -108,5 +111,50 @@ describe("review regressions", () => {
     gate[`/api/people/${B}`]!(json(200, { ...detail("Bo N."), id: B }));
     await vi.waitFor(() => expect(indexGets).toBe(2));
     unsub();
+  });
+});
+
+describe("someone whose profile was never opened", () => {
+  const row = () => qc.getQueryData<PersonIndexRow[]>(keys.peopleIndex())![0]!;
+  beforeEach(() => qc.removeQueries({ queryKey: keys.person(A) }));
+
+  it("shows a list change at once, so a second quick tap builds on the first", async () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    personWrites(qc).update(A, { listIds: ["l1"] });
+    await vi.waitFor(() => expect(row().listIds).toEqual(["l1"]));
+  });
+
+  it("moves their next follow-up with their reminders", () => {
+    const due = (id: string, dueAt: string) => ({ id, personId: A, dueAt, recurrence: "none", recurrenceDays: null, message: null, status: "open" });
+    qc.setQueryData(keys.reminders({}), [due("r1", "2026-12-28T08:00:00.000Z"), due("r2", "2027-01-05T08:00:00.000Z")]);
+    applyReminderChange(qc, A, { type: "remove", id: "r1" });
+    expect(row().nextFollowupAt).toBe("2027-01-05T08:00:00.000Z");
+    applyReminderChange(qc, A, { type: "remove", id: "r2" });
+    expect(row().nextFollowupAt).toBeNull();
+  });
+});
+
+describe("rejected and waiting writes", () => {
+  it("goes back to the server's version when \"We met\" is refused", async () => {
+    const observer = new QueryObserver(qc, personDetailQuery(A));
+    const stop = observer.subscribe(() => {});
+    fetchMock.mockImplementation(async (_url, init) => (init?.method === "POST" ? json(422, { error: "invalid", message: "No" }) : json(200, { ...detail("Ana"), stage: "to_meet" })));
+    personWrites(qc).meet(A, "2026-12-01");
+    await vi.waitFor(() => expect(qc.getQueryData<PersonDetailApi>(keys.person(A))?.stage).toBe("network"));
+    await vi.waitFor(() => expect(qc.getQueryData<PersonDetailApi>(keys.person(A))?.stage).toBe("to_meet"));
+    stop();
+  });
+
+  it("doesn't send someone onto a list the server doesn't have yet", async () => {
+    qc.setDefaultOptions({ mutations: { retry: retryWrite } });
+    let listLands = () => {};
+    fetchMock.mockImplementation((url) => (String(url).includes("/api/lists") ? new Promise((resolve) => (listLands = () => resolve(json(200, { id: "l1" })))) : Promise.resolve(json(200, detail("Ana")))));
+    const sent = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH").length;
+    qc.getMutationCache().build(qc, { mutationKey: LIST_MUT.create, scope: { id: "list:l1" } }).execute({ id: "l1", name: "Porto" }).catch(() => {});
+    qc.getMutationCache().build(qc, { mutationKey: ["people", "update"], scope: { id: `person:${A}` } }).execute({ id: A, patch: { listIds: ["l1"] } }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 50));
+    expect(sent()).toBe(0);
+    listLands();
+    await vi.waitFor(() => expect(sent()).toBe(1), { timeout: 3000 });
   });
 });

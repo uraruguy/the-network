@@ -27,7 +27,7 @@ export function ApproachList({ rows, today, actions }: { rows: readonly PlannedP
 
 function ApproachRow({ a, today, actions }: { a: PlannedPerson; today: string; actions: ApproachActions }) {
   const { person: p, step } = a;
-  const known = p.stage === "network";
+  const known = p.stage !== "to_meet";
   const href = `/people/${p.id}`;
   const prefetch = useIntentPrefetch(href, { personId: p.id });
   const work = [p.headline, p.company].filter(Boolean).join(" · ");

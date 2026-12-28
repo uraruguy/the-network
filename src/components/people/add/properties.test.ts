@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyPerson } from "../PersonForm";
-import { clearProperty, isCleared, PROPERTIES, propertiesFor, propertyValue, type ComposerValues } from "./properties";
+import { clearProperty, isCleared, PROPERTIES, propertiesFor, propertyValue, withoutHidden, type ComposerValues } from "./properties";
 
 const empty: ComposerValues = { ...emptyPerson, stage: "network", followUp: null };
 const tokyo = { cityId: 1, name: "Tokyo", country: "Japan", countryCode: "JP", lat: 35.7, lng: 139.7, timezone: "Asia/Tokyo" };
@@ -11,6 +11,14 @@ const lookups = {
   activities: [{ id: "a1", name: "Coffee", emoji: "☕️" }, { id: "a2", name: "Chess", emoji: null }],
 };
 const value = (id: (typeof PROPERTIES)[number], patch: Partial<ComposerValues>) => propertyValue(id, { ...empty, ...patch }, lookups);
+
+describe("withoutHidden", () => {
+  const filled = { ...empty, metContext: "Climbing gym", birthday: "1990-05-01", homeLocation: tokyo, listIds: ["l1"] };
+  it("drops what isn't asked about someone to meet, and nothing for a contact", () => {
+    expect(withoutHidden({ ...filled, stage: "to_meet" })).toMatchObject({ metContext: "", birthday: empty.birthday, homeLocation: tokyo, listIds: ["l1"] });
+    expect(withoutHidden(filled)).toBe(filled);
+  });
+});
 
 describe("propertyValue", () => {
   it("is empty for an empty person, except the default warmth", () => {

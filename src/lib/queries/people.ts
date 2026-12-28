@@ -13,11 +13,11 @@ import { matchesText, toLegacyDetail, toPersonListItem } from "./compat";
 import { chatKeys } from "./chat";
 import { keys } from "./keys";
 import { applyPersonPatch, indexRowFromDetail, peopleRefresh, seedPersonDetail, upsertIndexRow, type Lookups, type PeopleRefresh } from "./people-cache";
-import { registerListMutations } from "./lists";
+import { LIST_MUT, registerListMutations } from "./lists";
 import { applyHistoryChange, registerReminderMutations, type HistoryEntry, type NotePreview } from "./reminders";
 import { registerTaxonomyMutations, useActivities } from "./taxonomy";
 import type { ActivityRow, Category, NotesPage, PeopleSearchPage, PersonDetailApi, PersonIndexRow, RecentNoteApi, TagRow } from "./types";
-import { activityEntity, hasQueuedWrite, listEntity, noteEntity, personEntity, scopeFor } from "./write-order";
+import { activityEntity, hasQueuedWrite, listEntity, noteEntity, ParentPendingError, personEntity, scopeFor } from "./write-order";
 
 export type { MergeReport };
 
@@ -33,8 +33,8 @@ export function usePeopleIndex() {
 }
 
 /**
- * Every person as a compact row, people to meet included (cached whole, persisted offline). About 1 MB for 1.5k people, so
- * it isn't refetched on every visit: writes on this device patch or invalidate it, and coming back
+ * Every person as a compact row, people to meet included (cached whole, persisted offline).
+ * About 1 MB for 1.5k people, so it isn't refetched on every visit: writes on this device patch or invalidate it, and coming back
  * to the app refreshes it once it's a minute old. Not tied to the query `signal`: screens that
  * read it unmount and mount within one navigation, which would abort and restart the download.
  */
@@ -217,7 +217,7 @@ function dropFromDeleted(qc: QueryClient, ids: readonly string[]) {
 }
 
 /** Merges `fields` into a person's cached detail and index row, whichever are there. */
-function patchCached(qc: QueryClient, id: string, fields: Record<string, unknown>) {
+export function patchCached(qc: QueryClient, id: string, fields: Record<string, unknown>) {
   qc.setQueryData<PersonDetailApi>(keys.person(id), (p) => (p ? { ...p, ...fields } : p));
   qc.setQueryData<PersonIndexRow[]>(keys.peopleIndex(), (rows) => rows?.map((r) => (r.id === id ? { ...r, ...fields } : r)));
 }
@@ -268,6 +268,17 @@ function invalidatePeople(qc: QueryClient, id?: string, saved?: Partial<PersonPa
   if (need.tags) qc.invalidateQueries({ queryKey: keys.tags() });
   if (need.activities) qc.invalidateQueries({ queryKey: keys.activities() });
   if (need.lists) qc.invalidateQueries({ queryKey: keys.lists() });
+}
+
+/**
+ * Refetches someone after a rejected write, once it has settled: until then it still counts as a
+ * queued write, and the detail's queryFn would answer with the optimistic state (personDetailQuery).
+ */
+function dropOptimistic(qc: QueryClient, id: string) {
+  setTimeout(() => {
+    qc.invalidateQueries({ queryKey: keys.person(id) });
+    qc.invalidateQueries({ queryKey: keys.peopleIndex() });
+  });
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : undefined);
@@ -342,12 +353,12 @@ export class OfflineMergeError extends Error {
 
 /**
  * Registers mutation defaults for people — and, until the providers call each registrar, also
- * for activities/tags, lists and reminders (safe to call more than once). Optimistic cache changes run in
- * `onMutate`, so they happen once (a persisted mutation resuming after a reload skips it).
+ * for activities/tags, lists and reminders (safe to call more than once). Optimistic cache changes
+ * run in `onMutate`, so they happen once (a persisted mutation resuming after a reload skips it).
  */
 export function registerPeopleMutations(qc: QueryClient) {
   qc.setMutationDefaults<PersonDetailApi, Error, CreatePersonVars>(MUT.createPerson, {
-    mutationFn: (input: CreatePersonVars) => api.post<PersonDetailApi>("/api/people", input),
+    mutationFn: (input: CreatePersonVars) => afterLists(qc, input.listIds, () => api.post<PersonDetailApi>("/api/people", input)),
     onMutate: async (input: CreatePersonVars) => {
       if (!qc.getQueryData(keys.person(input.id))) putPerson(qc, seedPersonDetail(input, cachedLookups(qc)));
     },
@@ -364,21 +375,17 @@ export function registerPeopleMutations(qc: QueryClient) {
     onSettled: (_d: unknown, e: unknown, input: CreatePersonVars) => invalidatePeople(qc, input.id, e ? undefined : input),
   });
   qc.setMutationDefaults<PersonDetailApi, Error, UpdatePersonVars>(MUT.updatePerson, {
-    mutationFn: ({ id, patch }: UpdatePersonVars) => api.patch<PersonDetailApi>(`/api/people/${id}`, patch),
+    mutationFn: ({ id, patch }: UpdatePersonVars) => afterLists(qc, patch.listIds, () => api.patch<PersonDetailApi>(`/api/people/${id}`, patch)),
     onMutate: async ({ id, patch }: UpdatePersonVars) => {
       await qc.cancelQueries({ queryKey: keys.person(id) });
       const current = qc.getQueryData<PersonDetailApi>(keys.person(id));
       if (current) putPerson(qc, applyPersonPatch(current, patch, cachedLookups(qc)));
+      else if (patch.listIds) patchCached(qc, id, { listIds: patch.listIds });
     },
     onSuccess: (data: PersonDetailApi) => putPerson(qc, data),
     onError: (e: unknown, { id }: UpdatePersonVars) => {
       toast.error("Couldn’t save changes", { description: errorText(e) });
-      // After the mutation has settled: until then it still counts as a queued write, and the
-      // detail's queryFn would answer with the rejected optimistic state (personDetailQuery).
-      setTimeout(() => {
-        qc.invalidateQueries({ queryKey: keys.person(id) });
-        qc.invalidateQueries({ queryKey: keys.peopleIndex() });
-      });
+      dropOptimistic(qc, id);
     },
     onSettled: (_d: unknown, e: unknown, { id, patch }: UpdatePersonVars) => invalidatePeople(qc, id, e ? undefined : patch),
   });
@@ -473,7 +480,10 @@ export function registerPeopleMutations(qc: QueryClient) {
   /** What the three below share: the server's answer replaces the optimistic one, failures toast and resync. */
   const journey = {
     onSuccess: (data: PersonDetailApi) => putPerson(qc, data),
-    onError: (e: unknown) => toast.error("Couldn’t save that", { description: errorText(e) }),
+    onError: (e: unknown, { id }: { id: string }) => {
+      toast.error("Couldn’t save that", { description: errorText(e) });
+      dropOptimistic(qc, id);
+    },
     onSettled: (_d: unknown, e: unknown, v: { id: string }) => {
       qc.invalidateQueries({ queryKey: ["reminders"] });
       invalidatePeople(qc, v.id, e ? undefined : {});
@@ -497,7 +507,8 @@ export function registerPeopleMutations(qc: QueryClient) {
     mutationFn: ({ id, metAt }: MeetVars) => api.post<PersonDetailApi>(`/api/people/${id}/meet`, { metAt }),
     onMutate: async ({ id, metAt }: MeetVars) => {
       const now = new Date().toISOString();
-      patchCached(qc, id, { stage: "network", joinedAt: now, metAt, lastInteractionAt: now, nextFollowupAt: null });
+      const day = new Date(`${metAt}T12:00`).toISOString();
+      patchCached(qc, id, { stage: "network", joinedAt: now, metAt, lastInteractionAt: day < now ? day : now, nextFollowupAt: null });
       qc.setQueryData<PersonDetailApi>(keys.person(id), (p) => (p ? { ...p, reminders: [] } : p));
       removeReminderRows(qc, id);
     },
@@ -513,6 +524,17 @@ export function registerPeopleMutations(qc: QueryClient) {
   registerTaxonomyMutations(qc);
   registerListMutations(qc);
   registerReminderMutations(qc);
+}
+
+/**
+ * A person can only go on a list the server has. Usually their write waits in the new list's scope,
+ * but not when they had one queued already, or when there are two new lists.
+ */
+async function afterLists<T>(qc: QueryClient, listIds: readonly string[] | undefined, send: () => Promise<T>): Promise<T> {
+  const creating = qc.getMutationCache().findAll({ mutationKey: LIST_MUT.create, status: "pending" }).map((m) => (m.state.variables as { id: string }).id);
+  const waitFor = listIds?.find((id) => creating.includes(id));
+  if (waitFor) throw new ParentPendingError(listEntity(waitFor));
+  return send();
 }
 
 /** Entities a person write references that may still be queued: new activities and lists, the introducer, a note. */

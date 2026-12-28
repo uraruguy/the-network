@@ -4,6 +4,7 @@ import { firstName } from "@/components/people/first-name";
 import { toast } from "@/components/ui/Toast";
 import { WhenOpened } from "@/components/ui/WhenOpened";
 import { useOnIdle } from "@/lib/idle";
+import { useReminders } from "@/lib/queries/reminders";
 import { useToMeetWrites } from "@/lib/queries/to-meet";
 import type { PersonIndexRow } from "@/lib/queries/types";
 
@@ -23,17 +24,18 @@ export function useApproachActions(): { actions: ApproachActions; sheets: ReactN
   const writes = useToMeetWrites();
   const [person, setPerson] = useState<ApproachPerson | null>(null);
   const [sheet, setSheet] = useState<Which | null>(null);
+  const { data: open } = useReminders();
   useOnIdle(() => [loadDone, loadFollowUp, loadLists].forEach((load) => load().catch(() => {})));
 
-  const open = useCallback((which: Which) => (p: ApproachPerson) => {
+  const opener = useCallback((which: Which) => (p: ApproachPerson) => {
     setPerson(p);
     setSheet(which);
   }, []);
-  const actions = useMemo(() => ({ approach: open("approach"), meet: open("meet"), date: open("date"), lists: open("lists") }), [open]);
+  const actions = useMemo(() => ({ approach: opener("approach"), meet: opener("meet"), date: opener("date"), lists: opener("lists") }), [opener]);
   const toggle = (which: Which) => (on: boolean) => setSheet((s) => (on ? which : s === which ? null : s));
   const name = person?.displayName ?? "";
   const first = firstName(name);
-  const known = person?.stage === "network";
+  const known = person?.stage !== "to_meet";
 
   const sheets = (
     <>
@@ -63,7 +65,7 @@ export function useApproachActions(): { actions: ApproachActions; sheets: ReactN
         )}
       </WhenOpened>
       <WhenOpened open={sheet === "date"}>
-        {(shown) => <FollowUpSheet open={shown} onOpenChange={toggle("date")} personId={person?.id ?? ""} personName={name} toMeet={!known} />}
+        {(shown) => <FollowUpSheet open={shown} onOpenChange={toggle("date")} personId={person?.id ?? ""} personName={name} toMeet={!known} reminderId={open?.find((r) => r.personId === person?.id)?.id} />}
       </WhenOpened>
       <WhenOpened open={sheet === "lists"}>{(shown) => <PersonListsSheet open={shown} onOpenChange={toggle("lists")} person={person} />}</WhenOpened>
     </>
