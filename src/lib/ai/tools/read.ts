@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { CIRCLES, NOTE_KINDS, STAGES, WARMTH } from "@/lib/constants";
+import { CIRCLES, NOTE_KINDS, STAGES, WARMTH, type Stage } from "@/lib/constants";
 import { listNotes, searchNotes } from "@/lib/data/notes";
 import { getPerson, peopleByPlace, recentInteractions, searchPeople, type PersonIndexRow } from "@/lib/data/people";
 import { listReminders } from "@/lib/data/reminders";
@@ -17,6 +17,9 @@ const personRef = {
   personId: z.string().uuid().optional().describe("The person's id (preferred; from the people index or search_people)"),
   personName: z.string().min(1).max(200).optional().describe("Full name, when you don't have the id"),
 };
+
+/** Rows only name the stage of people who aren't in the network. */
+const toMeetOnly = (stage: Stage) => (stage === "to_meet" ? stage : null);
 
 export const searchPeopleOp = defineOp({
   name: "search_people",
@@ -177,7 +180,7 @@ export const recentInteractionsOp = defineOp({
       return {
         days: input.days,
         count: rows.length,
-        interactions: rows.map((r) => compact({ noteId: r.noteId, personId: r.personId, person: r.personName, date: day(r.occurredAt, ctx.timezone), kind: r.kind, title: r.title, excerpt: clip(r.excerpt, 200) })),
+        interactions: rows.map((r) => compact({ noteId: r.noteId, personId: r.personId, person: r.personName, stage: toMeetOnly(r.stage), date: day(r.occurredAt, ctx.timezone), kind: r.kind, title: r.title, excerpt: clip(r.excerpt, 200) })),
       };
     }
     const [rows, n] = await Promise.all([recentInteractions(ctx.ownerId, { days: input.days, limit: input.limit }), names(ctx)]);
@@ -216,7 +219,7 @@ export const searchNotesOp = defineOp({
     });
     return {
       count: rows.length,
-      notes: rows.map((r) => compact({ id: r.id, personId: r.personId, person: r.personName, date: day(r.occurredAt, ctx.timezone), kind: r.kind, title: r.title, snippet: clip(r.snippet, 320) })),
+      notes: rows.map((r) => compact({ id: r.id, personId: r.personId, person: r.personName, stage: toMeetOnly(r.stage), date: day(r.occurredAt, ctx.timezone), kind: r.kind, title: r.title, snippet: clip(r.snippet, 320) })),
     };
   },
 });
@@ -247,7 +250,7 @@ export const peopleByPlaceOp = defineOp({
 export const dueFollowupsOp = defineOp({
   name: "due_followups",
   title: "Due follow-ups",
-  description: "Open follow-up reminders due within the next `days` (default 7), soonest first. Overdue ones are included unless includeOverdue is false.",
+  description: "Open follow-up reminders due within the next `days` (default 7), soonest first. Overdue ones are included unless includeOverdue is false. `stage: to_meet` marks people the user hasn't met yet: there it's the day to approach them.",
   access: "read",
   input: z.object({
     days: z.number().int().min(0).max(365).default(7),
@@ -266,6 +269,7 @@ export const dueFollowupsOp = defineOp({
           id: r.id,
           personId: r.person.id,
           person: r.person.displayName,
+          stage: toMeetOnly(r.person.stage),
           due: day(r.dueAt, ctx.timezone),
           overdue: +new Date(r.dueAt) < now || null,
           message: clip(r.message, 200),
@@ -305,7 +309,7 @@ export const peopleToMeetOp = defineOp({
 export const listTaxonomyOp = defineOp({
   name: "list_taxonomy",
   title: "List categories, activities, tags and lists",
-  description: "The categories, activities, tags and lists in use, with how many people have each. A list's from/until are the days the user is there. Use the names as filters in search_people.",
+  description: "The categories, activities, tags and lists in use, with how many people have each (people to meet included). A list's from/until are the days the user is there. Use the names as filters in search_people.",
   access: "read",
   input: z.object({}),
   async run(ctx) {

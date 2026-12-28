@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
@@ -116,7 +117,7 @@ export async function loadLink(id: string, action: LinkAction): Promise<Link | n
       title: p.stage === "to_meet" ? `Approach ${name}` : `Get in touch with ${name}`,
       subtitle: p.reason ?? "They’re on your list for today.",
       settled: p.open ? null : { title: "All set", subtitle: `${name} is off today’s list.`, done: true },
-      apply: () => (action === "approached" ? approachPerson(p.ownerId, id, { via: "email" }) : postponeApproach(p.ownerId, id, SNOOZE_DAYS)),
+      apply: () => (action === "approached" ? approachPerson(p.ownerId, id, { via: "email", completionId: dailyId(id, action) }) : postponeApproach(p.ownerId, id, SNOOZE_DAYS, dailyId(id, action))),
     };
   }
   const r = await loadLinkedReminder(id);
@@ -136,6 +137,12 @@ export async function loadLink(id: string, action: LinkAction): Promise<Link | n
           : { title: "All set", subtitle: `Next follow-up with ${name} on ${formatDay(r.dueAt)}.`, done },
     apply: () => (action === "done" ? completeReminder(r.ownerId, r.id, { via: "email" }) : snoozeReminder(r.ownerId, r.id, SNOOZE_DAYS)),
   };
+}
+
+/** The same id for the same tap on the same day, so a double submit writes one row. */
+function dailyId(personId: string, action: LinkAction): string {
+  const h = createHash("sha256").update(`${personId}:${action}:${new Date().toISOString().slice(0, 10)}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
 const firstWord = (name: string) => name.split(" ")[0] ?? name;

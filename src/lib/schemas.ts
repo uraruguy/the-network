@@ -11,9 +11,12 @@ import { MAX_BASE_VERSIONS } from "@/lib/notes/version";
  */
 
 const optStr = z.string().trim().max(2000).nullish().transform((v) => (v ? v : null));
-const optDate = z
+/** A day that exists: 2026-02-30 is not one, and Postgres would refuse it. */
+export const calendarDay = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((s) => new Date(`${s}T00:00Z`).toJSON()?.startsWith(s) ?? false, "No such day");
+const optDate = calendarDay
   .nullish()
   .transform((v) => (v ? v : null));
 const uuid = z.string().uuid();
@@ -225,7 +228,7 @@ export const activityPatch = z.object({ name: name60, emoji, sort: z.number().in
 export type ActivityInput = z.input<typeof activityInput>;
 export type ActivityPatch = z.input<typeof activityPatch>;
 
-const listDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish();
+const listDate = calendarDay.nullish();
 /** `startsOn`/`endsOn`: the first and last day the owner is there. */
 const listFields = { name: name60, emoji, startsOn: listDate, endsOn: listDate };
 export const listInput = z.object({ ...listFields, id: uuid.optional() });

@@ -15,6 +15,7 @@ vi.mock("@/lib/data/reminders", () => ({ completeReminder, snoozeReminder }));
 
 const person = { ownerId: "owner-1", name: "Marija Novak", reason: null, stage: "to_meet", open: true };
 const linkedPerson = vi.fn(async (): Promise<typeof person | null> => person);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/;
 const approachPerson = vi.fn(async () => null);
 const postponeApproach = vi.fn(async () => null);
 vi.mock("@/lib/data/to-meet", () => ({ linkedPerson, approachPerson, postponeApproach }));
@@ -88,9 +89,9 @@ describe("POST /api/reminders/:id/:action", () => {
   it("records an approach, or puts it off a week, for someone a list brought up", async () => {
     const send = async (action: "approached" | "later") => (await POST(post(action, signAction([ID, action])), ctx(action))).json();
     expect(await send("approached")).toEqual({ ok: true, action: "approached", already: false });
-    expect(approachPerson).toHaveBeenCalledWith("owner-1", ID, { via: "email" });
+    expect(approachPerson).toHaveBeenCalledWith("owner-1", ID, { via: "email", completionId: expect.stringMatching(UUID) });
     await send("later");
-    expect(postponeApproach).toHaveBeenCalledWith("owner-1", ID, 7);
+    expect(postponeApproach).toHaveBeenCalledWith("owner-1", ID, 7, expect.stringMatching(UUID));
     linkedPerson.mockResolvedValueOnce({ ...person, open: false });
     expect(await send("approached")).toMatchObject({ already: true });
     expect(approachPerson).toHaveBeenCalledTimes(1);

@@ -1,9 +1,11 @@
 import "server-only";
 import { and, desc, eq, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { db, schema, type Tx } from "@/lib/db";
+import { forgetContact } from "./last-contact";
 import { qcol } from "./sql";
 import { HttpError } from "@/lib/errors";
 import { planNoteWrite } from "@/lib/notes/write-rules";
+import type { Stage } from "@/lib/constants";
 import type { NoteData, NotePatchData, NoteUpsertData } from "@/lib/schemas";
 import { EXCERPT_LENGTH } from "./people";
 import { likePattern, toTsQuery } from "./search-query";
@@ -264,12 +266,15 @@ export async function upsertNote(ownerId: string, id: string, input: NoteUpsertD
 
 /** Soft delete. Returns false if there was nothing to delete. */
 export async function deleteNote(ownerId: string, id: string): Promise<boolean> {
-  const rows = await db
-    .update(notes)
-    .set({ deletedAt: new Date() })
-    .where(and(eq(notes.ownerId, ownerId), eq(notes.id, id), isNull(notes.deletedAt)))
-    .returning({ id: notes.id });
-  return rows.length > 0;
+  return db.transaction(async (tx) => {
+    const [gone] = await tx
+      .update(notes)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(notes.ownerId, ownerId), eq(notes.id, id), isNull(notes.deletedAt)))
+      .returning({ personId: notes.personId, at: sql<string>`${notes.occurredAt}::text` });
+    if (gone) await forgetContact(tx, ownerId, gone.personId, gone.at);
+    return !!gone;
+  });
 }
 
 /**
@@ -356,6 +361,7 @@ export async function recentNotes(ownerId: string, limit = 10) {
 }
 
 export type NoteSearchHit = {
+  stage: Stage;
   id: string;
   personId: string;
   personName: string;
@@ -393,6 +399,7 @@ export async function searchNotes(
     title: notes.title,
     kind: notes.kind,
     occurredAt: notes.occurredAt,
+    stage: people.stage,
   };
 
   const tsq = toTsQuery(text);

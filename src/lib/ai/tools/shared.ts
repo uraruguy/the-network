@@ -89,6 +89,9 @@ export function names(ctx: ToolCtx): Promise<Names> {
   return p;
 }
 
+/** After creating or renaming something, so the same turn finds it. */
+export const forgetNames = (ctx: ToolCtx) => namesCache.delete(ctx);
+
 /**
  * Resolves names or ids to ids (case-, accent- and emoji-insensitive). Unknown values throw a ToolError
  * listing what exists, so the model can retry with a real value instead of returning nothing.

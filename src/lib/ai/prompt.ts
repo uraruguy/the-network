@@ -80,6 +80,7 @@ export function peopleIndex(people: PromptPerson[]): string {
 export function contextBlock(input: Pick<PromptInput, "categories" | "activities" | "tags" | "lists" | "people">): string {
   const activities = input.activities.map((a) => (a.emoji ? `${a.emoji} ${a.name}` : a.name));
   const omitted = Math.max(0, input.people.length - MAX_INDEX_PEOPLE);
+  const toMeet = input.people.filter((p) => p.toMeet).length;
   return [
     "TAXONOMY",
     `Categories: ${input.categories.join(", ") || "(none)"}`,
@@ -88,7 +89,7 @@ export function contextBlock(input: Pick<PromptInput, "categories" | "activities
     `Lists: ${input.lists?.join(", ") || "(none)"}`,
     "Warmth: inner (closest), active, dormant, archive. Circles: nice_to_know, hang_out_more, potential_close.",
     "",
-    `PEOPLE INDEX (${Math.min(input.people.length, MAX_INDEX_PEOPLE)} people${omitted ? `; ${omitted} less recent people omitted — use search_people for them` : ""})`,
+    `PEOPLE INDEX (${input.people.length - toMeet} in the network${toMeet ? `, ${toMeet} to meet` : ""}${omitted ? `; ${omitted} less recent people omitted — use search_people for them` : ""})`,
     "id|name|city|categories|tags|to meet",
     peopleIndex(input.people) || "(nobody yet)",
   ].join("\n");

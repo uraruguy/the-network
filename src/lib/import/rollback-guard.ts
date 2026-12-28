@@ -1,14 +1,14 @@
 /**
  * Rollback safety (pure): imported people that can't be hard-deleted because the user has built on
  * them since — anything referencing the person that the rolled-back commits did not write. Deleting
- * the person would cascade it away (notes, reminders, categories, tags, activities, mentions in the
+ * the person would cascade it away (notes, reminders, categories, tags, activities, lists, mentions in the
  * user's own notes) or silently unlink it (other people's introducedBy, chat threads).
  */
 
 export type CommitLogRow = { tableName: string; op: string; rowKey: Record<string, string>; before: unknown };
 
-/** `other`: the referencing row (note, reminder, category, tag, activity, note of the mention, introduced person, chat thread). */
-export type BlockerRef = { kind: "note" | "reminder" | "category" | "tag" | "activity" | "mention" | "introduced" | "chat"; personId: string; other: string };
+/** `other`: the referencing row (note, reminder, category, tag, activity, list, note of the mention, introduced person, chat thread). */
+export type BlockerRef = { kind: "note" | "reminder" | "category" | "tag" | "activity" | "list" | "mention" | "introduced" | "chat"; personId: string; other: string };
 
 const LABEL: Record<BlockerRef["kind"], string> = {
   note: "note",
@@ -16,6 +16,7 @@ const LABEL: Record<BlockerRef["kind"], string> = {
   category: "category",
   tag: "tag",
   activity: "activity",
+  list: "list",
   mention: "mentioned in note",
   introduced: "introduced person",
   chat: "chat thread",
@@ -46,6 +47,7 @@ export function rollbackBlockers(insertedPeople: string[], rows: CommitLogRow[],
       case "introduced":
         // Set by the import, or on someone the rollback deletes anyway (their own refs are checked).
         return introductions.has(r.other) || inserted.has(r.other);
+      case "list":
       case "chat":
         return false;
     }

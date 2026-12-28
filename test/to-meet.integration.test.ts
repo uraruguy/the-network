@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ToolCtx } from "@/lib/ai/tools";
-import { personInput } from "@/lib/schemas";
+import { noteInput, personInput } from "@/lib/schemas";
 
 const url = process.env.TEST_DATABASE_URL;
 const local = !!url && /@(127\.0\.0\.1|localhost)[:/]/.test(url);
@@ -16,17 +16,18 @@ if (local) process.env.DATABASE_URL = url;
 describe.skipIf(!local)("to meet (local database)", () => {
   const sql = postgres(url ?? "", { max: 1 });
   const load = async () => {
-    const [people, toMeet, lists, reminders, digest, profile, tools, { localDate }] = await Promise.all([
+    const [people, toMeet, lists, notes, reminders, digest, profile, tools, { localDate }] = await Promise.all([
       import("@/lib/data/people"),
       import("@/lib/data/to-meet"),
       import("@/lib/data/lists"),
+      import("@/lib/data/notes"),
       import("@/lib/data/reminders"),
       import("@/lib/data/digest"),
       import("@/lib/data/profile"),
       import("@/lib/ai/tools"),
       import("@/lib/time/zoned"),
     ]);
-    return { ...people, ...toMeet, ...lists, ...reminders, ...digest, ...profile, ...tools, localDate };
+    return { ...people, ...toMeet, ...lists, ...notes, ...reminders, ...digest, ...profile, ...tools, localDate };
   };
   let m: Awaited<ReturnType<typeof load>>;
   let ownerId = "";
@@ -107,6 +108,47 @@ describe.skipIf(!local)("to meet (local database)", () => {
     expect((await m.getPerson(ownerId, id))!).toMatchObject({ nextFollowupAt: null, metAt: m.localDate(new Date(), TZ) });
     await m.unmeetPerson(ownerId, id);
     expect((await m.getPerson(ownerId, id))!).toMatchObject({ stage: "to_meet", joinedAt: null, metAt: null, nextFollowupAt: due });
+  });
+
+  it("gives a contact their last contact back when 'In touch' is undone", async () => {
+    const id = await person("Finn Example");
+    await m.meetPerson(ownerId, id, "2026-06-01");
+    const before = (await m.getPerson(ownerId, id))!.lastInteractionAt;
+    const completionId = randomUUID();
+    const note = await m.createNote(ownerId, noteInput.parse({ personId: id, contentText: "Hi", occurredAt: new Date().toISOString() }));
+    await m.approachPerson(ownerId, id, { completionId, noteId: note.id });
+    expect((await m.getPerson(ownerId, id))!.lastInteractionAt).not.toEqual(before);
+    await m.deleteHistoryEntry(ownerId, completionId);
+    await m.deleteNote(ownerId, note.id);
+    const after = (await m.getPerson(ownerId, id))!.lastInteractionAt!;
+    expect(m.localDate(after, TZ)).toBe("2026-06-01");
+  });
+
+  it("never dates a meeting in the future", async () => {
+    const id = await person("Gail Example");
+    expect((await m.meetPerson(ownerId, id, "2099-01-01"))!.metAt).toBe(m.localDate(new Date(), TZ));
+  });
+
+  it("puts someone off once, however often the button is pressed", async () => {
+    const id = await person("Hal Example");
+    const reminderId = randomUUID();
+    await Promise.all([m.postponeApproach(ownerId, id, 7, reminderId), m.postponeApproach(ownerId, id, 7, reminderId)]);
+    expect((await m.getPerson(ownerId, id))!.reminders).toHaveLength(1);
+  });
+
+  it("saves a trip on a list made earlier in the same chat turn, and starts the next one open-ended", async () => {
+    const turn: ToolCtx = { ownerId, scopes: ["network:read", "network:write"], actor: { via: "chat", client: "chat", credential: "session" }, timezone: TZ };
+    const call = (name: string, input: object) => m.runOp(m.OPS.find((o) => o.name === name)!, turn, input);
+    await call("list_taxonomy", {});
+    await call("add_person_to_meet", { name: "Ida Example", why: "Paints", lists: ["Testport"] });
+    const [row] = await sql`select id from people where owner_id = ${ownerId} and display_name = 'Ida Example'`;
+    const [port] = await sql`select id from lists where owner_id = ${ownerId} and name = 'Testport'`;
+    made.people.push(row!.id);
+    made.lists.push(port!.id);
+    expect(await call("save_list", { name: "Testport", from: "2027-01-03", until: "2027-01-10" })).toMatchObject({ data: { from: "2027-01-03", until: "2027-01-10" } });
+    expect(await call("save_list", { name: "Testport", from: "2027-03-01" })).toMatchObject({ data: { from: "2027-03-01", until: null } });
+    expect(await call("save_list", { name: "Testport", from: "2027-02-30" })).toMatchObject({ ok: false });
+    expect(await call("search_people", { lists: ["Testport"], stage: "to_meet" })).toMatchObject({ data: { count: 1 } });
   });
 
   it("hands out three people a day while a list is on, the same in the e-mail", async () => {

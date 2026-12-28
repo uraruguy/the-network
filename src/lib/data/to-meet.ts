@@ -3,6 +3,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { planApproaches, type Approach, type PlanPerson } from "@/lib/lists/plan";
 import { localDate, safeTimeZone, zonedTimeToUtc, type ISODate } from "@/lib/time/zoned";
+import { forgetContact } from "./last-contact";
 import { listLists, type ListRow } from "./lists";
 import { getPerson, listPeopleIndex, OPEN_REMINDER_STATUSES, type PersonIndexRow } from "./people";
 import { completeReminder, createReminder, ownerTimeZone, ownNoteId, snoozeUntil, type CompleteOptions } from "./reminders";
@@ -15,6 +16,11 @@ import { completeReminder, createReminder, ownerTimeZone, ownNoteId, snoozeUntil
 
 const { people, reminders, reminderCompletions } = schema;
 const ownPerson = (ownerId: string, id: string) => and(eq(people.ownerId, ownerId), eq(people.id, id), isNull(people.deletedAt));
+
+export async function stageOf(ownerId: string, id: string) {
+  const [row] = await db.select({ stage: people.stage }).from(people).where(ownPerson(ownerId, id));
+  return row?.stage;
+}
 
 /** `planApproaches` over the owner's people and lists, on their calendar. */
 export async function approachPlan(ownerId: string, timeZone: string, now = new Date()): Promise<Approach<PersonIndexRow, ListRow>[]> {
@@ -64,9 +70,9 @@ export async function approachPerson(ownerId: string, personId: string, opts: Co
 const touched = (at: Date) => sql`greatest(coalesce(${people.lastInteractionAt}, 'epoch'::timestamptz), ${at.toISOString()}::timestamptz)`;
 
 /** "Not today": a follow-up `days` from now, which takes them out of their list's queue until then. */
-export async function postponeApproach(ownerId: string, personId: string, days: number) {
+export async function postponeApproach(ownerId: string, personId: string, days: number, id?: string) {
   const dueAt = snoozeUntil(days, await ownerTimeZone(ownerId)).toISOString();
-  return createReminder(ownerId, { personId, dueAt, message: null, recurrence: "none" });
+  return createReminder(ownerId, { id, personId, dueAt, message: null, recurrence: "none" });
 }
 
 /**
@@ -77,7 +83,8 @@ export async function meetPerson(ownerId: string, id: string, metAt?: ISODate | 
   const now = new Date();
   const tz = await ownerTimeZone(ownerId);
   const today = localDate(now, tz);
-  const day = metAt ?? today;
+  // A device ahead of the owner's time zone may already be on tomorrow.
+  const day = metAt && metAt < today ? metAt : today;
   await db.transaction(async (tx) => {
     const met = await tx
       .update(people)
@@ -100,6 +107,7 @@ export async function unmeetPerson(ownerId: string, id: string) {
     if (row?.stage !== "network") return;
     await tx.update(people).set({ stage: "to_meet", joinedAt: null, ...(row.joinedAt ? { metAt: null } : {}) }).where(ownPerson(ownerId, id));
     if (row.joinedAt) {
+      await forgetContact(tx, ownerId, id, row.joinedAt.toISOString());
       await tx
         .update(reminders)
         .set({ status: "pending", doneAt: null, sentAt: null })

@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
-import { db, schema } from "@/lib/db";
+import { and, asc, eq, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
+import { db, schema, type Tx } from "@/lib/db";
 import { HISTORY_EXCERPT, HISTORY_LIMIT, toHistoryEntry, type HistoryEntry } from "./history";
+import { forgetContact } from "./last-contact";
 import type { ReminderData } from "@/lib/schemas";
 import { addDays, localDate, parseISODate, safeTimeZone, toISODate, zonedParts, zonedTimeToUtc, type ISODate } from "@/lib/time/zoned";
 import { OPEN_REMINDER_STATUSES } from "./people";
@@ -80,8 +81,9 @@ export async function createReminder(ownerId: string, input: ReminderData) {
       recurrence: input.recurrence,
       recurrenceDays: input.recurrenceDays ?? null,
     })
+    .onConflictDoNothing()
     .returning({ id: reminders.id });
-  return getReminder(ownerId, row!.id);
+  return getReminder(ownerId, row?.id ?? input.id!);
 }
 
 /** `date` plus `months` on the calendar, clamped to the month's last day (31 Jan + 1 → 28/29 Feb). Pure. */
@@ -189,11 +191,7 @@ export async function completeReminder(ownerId: string, id: string, opts: Comple
 /** Undo of "done": removes that history entry and re-opens the follow-up at `dueAt`. */
 export async function reopenReminder(ownerId: string, id: string, dueAt: Date, completionId?: string) {
   const found = await db.transaction(async (tx) => {
-    if (completionId) {
-      await tx
-        .delete(reminderCompletions)
-        .where(and(eq(reminderCompletions.ownerId, ownerId), eq(reminderCompletions.id, completionId), eq(reminderCompletions.reminderId, id)));
-    }
+    if (completionId) await removeCompletion(tx, ownerId, and(eq(reminderCompletions.id, completionId), eq(reminderCompletions.reminderId, id)));
     const rows = await tx
       .update(reminders)
       .set({ dueAt, status: "pending", sentAt: null, doneAt: null })
@@ -283,11 +281,17 @@ export async function linkHistoryNote(ownerId: string, id: string, noteId: strin
   return rows.length ? { id, noteId: owned } : null;
 }
 
+/** Deletes a history entry, and what it did to "last in touch". */
+async function removeCompletion(tx: Tx, ownerId: string, which: SQL | undefined): Promise<boolean> {
+  const [gone] = await tx
+    .delete(reminderCompletions)
+    .where(and(eq(reminderCompletions.ownerId, ownerId), which))
+    .returning({ personId: reminderCompletions.personId, at: sql<string>`${reminderCompletions.completedAt}::text` });
+  if (gone) await forgetContact(tx, ownerId, gone.personId, gone.at);
+  return !!gone;
+}
+
 /** Removes an entry from the history (its note stays with the person). */
 export async function deleteHistoryEntry(ownerId: string, id: string): Promise<boolean> {
-  const rows = await db
-    .delete(reminderCompletions)
-    .where(and(eq(reminderCompletions.ownerId, ownerId), eq(reminderCompletions.id, id)))
-    .returning({ id: reminderCompletions.id });
-  return rows.length > 0;
+  return db.transaction((tx) => removeCompletion(tx, ownerId, eq(reminderCompletions.id, id)));
 }

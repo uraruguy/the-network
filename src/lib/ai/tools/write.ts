@@ -2,16 +2,17 @@ import "server-only";
 import { z } from "zod";
 import { CIRCLES, NOTE_KINDS, WARMTH } from "@/lib/constants";
 import { createActivity } from "@/lib/data/activities";
-import { createList, updateList, type ListWriteResult } from "@/lib/data/lists";
+import { createList, listLists, updateList, type ListWriteResult } from "@/lib/data/lists";
 import { searchCities } from "@/lib/data/locations";
 import { createNote } from "@/lib/data/notes";
 import { createPerson, getPerson, searchPeople, updatePerson } from "@/lib/data/people";
 import { completeReminder, createReminder, reminderPersonId } from "@/lib/data/reminders";
 import { approachPerson, meetPerson } from "@/lib/data/to-meet";
-import { personInput, personPatch, reminderInput, type LocationInput } from "@/lib/schemas";
+import { calendarDay, personInput, personPatch, reminderInput, type LocationInput } from "@/lib/schemas";
 import { normalizeForSearch } from "@/components/ui/search";
+import { localDate } from "@/lib/time/zoned";
 import { defineOp, noteSourceOf, sourceOf, ToolError, type ToolCtx } from "./registry";
-import { day, idsFor, names, parseDate, resolvePersonId } from "./shared";
+import { day, forgetNames, idsFor, names, parseDate, resolvePersonId } from "./shared";
 import { resolveDue } from "./time";
 
 /**
@@ -44,6 +45,7 @@ async function idsCreating(ctx: ToolCtx, kind: "activities" | "lists", values: r
     } catch {
       const row = kind === "lists" ? savedList(await createList(ctx.ownerId, { name: v })) : await createActivity(ctx.ownerId, { name: v }).then((r) => (r.status === "ok" ? r.activity : null));
       if (!row) throw new ToolError("invalid_input", `Can't create activity “${v}”.`);
+      forgetNames(ctx);
       ids.push(row.id);
     }
   }
@@ -101,7 +103,7 @@ const personFields = {
   company: shortText(200).optional(),
   city: shortText(120).optional().describe("Home city; resolved automatically"),
   metContext: shortText(2000).optional().describe("How/where you met"),
-  metOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("YYYY-MM-DD"),
+  metOn: calendarDay.optional().describe("YYYY-MM-DD"),
   warmth: z.enum(WARMTH).optional(),
   circle: z.enum(CIRCLES).optional(),
   email: shortText(200).optional(),
@@ -110,7 +112,7 @@ const personFields = {
   x: shortText(200).optional().describe("X (Twitter) handle or profile URL"),
   instagram: shortText(200).optional(),
   website: shortText(300).optional(),
-  birthday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("YYYY-MM-DD"),
+  birthday: calendarDay.optional().describe("YYYY-MM-DD"),
   howICanHelp: shortText(2000).optional(),
   whatICanAsk: shortText(2000).optional(),
 };
@@ -125,7 +127,7 @@ const newPersonFields = {
   introducedBy: z.string().uuid().optional().describe("Id of the person who introduced them"),
   allowDuplicate: z.boolean().default(false),
 };
-type NewPerson = z.output<z.ZodObject<typeof newPersonFields>>;
+type NewPerson = Omit<z.output<z.ZodObject<typeof newPersonFields>>, "metOn"> & { metOn?: string };
 
 /** Shared by create_person and add_person_to_meet. */
 async function addPerson(ctx: ToolCtx, input: NewPerson, extra: Record<string, unknown>) {
@@ -321,8 +323,7 @@ export const addPersonToMeetOp = defineOp({
   description:
     "Put someone the user wants to meet, approach or invite for coffee on their To meet list: people noticed on LinkedIn or X, or recommended, whom they haven't met. They stay out of the network until mark_met. Say why in `why` (specific: what they do, what to talk about) and link their profile. Put them on a list (usually a city, e.g. \"Lisbon\"): while the user is there, the list brings a few people up every day. Give approachOn or inDays only for a specific date.",
   access: "write",
-  input: z.object({
-    ...newPersonFields,
+  input: z.object(newPersonFields).omit({ metOn: true }).extend({
     why: z.string().trim().min(1).max(2000).describe("Why the user wants to meet them; shown when it's time to approach them"),
     approachOn: z.string().max(40).optional().describe("Day to approach them (YYYY-MM-DD)"),
     inDays: z.number().int().min(0).max(3650).optional(),
@@ -360,10 +361,11 @@ export const markMetOp = defineOp({
   access: "write",
   input: z.object({
     ...personRef,
-    metOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("YYYY-MM-DD; default today"),
+    metOn: calendarDay.optional().describe("YYYY-MM-DD; default today"),
     note: z.string().trim().min(1).max(20_000).optional().describe("What they talked about"),
   }),
   async run(ctx, input) {
+    if (input.metOn && input.metOn > localDate(new Date(), ctx.timezone)) throw new ToolError("invalid_input", "metOn is in the future.", "Mark them met once it has happened.");
     const { id } = await resolvePersonId(ctx, input);
     const before = await getPerson(ctx.ownerId, id);
     if (before?.stage === "network") throw new ToolError("invalid_input", `${before.displayName} is already in the network.`, "Use add_note to record the meeting.");
@@ -385,15 +387,15 @@ export const saveListOp = defineOp({
     name: z.string().trim().min(1).max(60),
     newName: z.string().trim().min(1).max(60).optional(),
     emoji: shortText(16).optional(),
-    from: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).optional().describe("First day, YYYY-MM-DD"),
-    until: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).optional().describe("Last day, YYYY-MM-DD"),
+    from: calendarDay.or(z.literal("")).optional().describe("First day, YYYY-MM-DD"),
+    until: calendarDay.or(z.literal("")).optional().describe("Last day, YYYY-MM-DD"),
   }),
   async run(ctx, input) {
-    const n = await names(ctx);
-    const existing = [...n.lists].find(([, name]) => normalizeForSearch(name) === normalizeForSearch(input.name))?.[0];
+    const existing = (await listLists(ctx.ownerId)).find((l) => normalizeForSearch(l.name) === normalizeForSearch(input.name));
     const text = (v: string | undefined) => (v === undefined ? undefined : v || null);
-    const fields = { emoji: text(input.emoji), startsOn: text(input.from), endsOn: text(input.until) };
-    const list = savedList(existing ? await updateList(ctx.ownerId, existing, { ...fields, name: input.newName }) : await createList(ctx.ownerId, { ...fields, name: input.newName ?? input.name }));
+    const fields = { emoji: text(input.emoji), startsOn: text(input.from), endsOn: text(input.until ?? (input.from ? "" : undefined)) };
+    const list = savedList(existing ? await updateList(ctx.ownerId, existing.id, { ...fields, name: input.newName }) : await createList(ctx.ownerId, { ...fields, name: input.newName ?? input.name }));
+    forgetNames(ctx);
     return { ok: true, listId: list.id, name: list.name, from: list.startsOn, until: list.endsOn, people: list.count, url: `/to-meet?list=${list.id}` };
   },
   audit: (r) => ({ entity: "list", entityId: r.listId }),
