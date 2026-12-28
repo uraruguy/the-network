@@ -15,6 +15,7 @@ describe("prompt", () => {
     const lines = peopleIndex([person(2, { name: "Žiga | Kovač", city: "Ljubljana/SI", categories: ["Friend"], tags: ["climber", "ski"] }), person(1, { name: "Ana" })]).split("\n");
     expect(lines[0]).toBe("00000000-0000-4000-8000-000000000001|Ana|||");
     expect(lines[1]).toBe("00000000-0000-4000-8000-000000000002|Žiga Kovač|Ljubljana/SI|Friend|climber,ski");
+    expect(peopleIndex([{ ...person(3, { name: "Eva" }), toMeet: true }])).toBe("00000000-0000-4000-8000-000000000003|Eva||||to meet");
   });
 
   it("caps the index and says how many were left out", () => {

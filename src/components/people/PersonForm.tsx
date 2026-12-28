@@ -16,6 +16,8 @@ export type PersonFormValues = {
   circle: Circle | null;
   activityIds: string[];
   tagNames: string[];
+  listIds: string[];
+  meetReason: string;
   introducedBy: PersonPick | null;
   metContext: string;
   metAt: string | null;
@@ -45,6 +47,8 @@ export const emptyPerson: PersonFormValues = {
   circle: null,
   activityIds: [],
   tagNames: [],
+  listIds: [],
+  meetReason: "",
   introducedBy: null,
   metContext: "",
   metAt: null,
@@ -77,6 +81,8 @@ export function personToFormValues(p: PersonDetailApi): PersonFormValues {
     circle: p.circle,
     activityIds: p.activityIds ?? [],
     tagNames: (p.tags ?? []).map((t) => t.name),
+    listIds: p.listIds ?? [],
+    meetReason: p.meetReason ?? "",
     introducedBy: p.introducedBy ? { id: p.introducedBy.id, displayName: p.introducedBy.displayName, avatarUrl: p.introducedBy.avatarUrl } : null,
     metContext: p.metContext ?? "",
     metAt: p.metAt ? String(p.metAt).slice(0, 10) : null,
@@ -110,6 +116,8 @@ export function toPersonInput(v: PersonFormValues): PersonInput {
     circle: v.circle,
     activityIds: v.activityIds,
     tagNames: v.tagNames,
+    listIds: v.listIds,
+    meetReason: str(v.meetReason),
     introducedById: v.introducedBy?.id ?? null,
     metContext: str(v.metContext),
     metAt: v.metAt,

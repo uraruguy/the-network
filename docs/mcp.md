@@ -108,8 +108,8 @@ your computer. Tokens are created behind password + passkey instead.
 
 | Access | Scopes | Can |
 | --- | --- | --- |
-| Read only | `network:read` | `search_people`, `get_person`, `list_notes`, `recent_interactions`, `search_notes`, `people_by_place`, `due_followups`, `list_taxonomy` |
-| Read & write | `network:read network:write` | everything above, plus `add_note`, `create_person`, `update_person`, `create_followup`, `complete_followup` |
+| Read only | `network:read` | `search_people`, `get_person`, `list_notes`, `recent_interactions`, `search_notes`, `people_by_place`, `due_followups`, `people_to_meet`, `list_taxonomy` |
+| Read & write | `network:read network:write` | everything above, plus `add_note`, `create_person`, `update_person`, `create_followup`, `complete_followup`, `add_person_to_meet`, `mark_approached`, `mark_met`, `save_list` |
 
 There are no delete tools. Write calls from a read-only connection fail with a message telling the
 assistant to ask you to reconnect with Read & write. Every write is recorded in the audit log, and

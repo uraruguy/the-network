@@ -37,7 +37,7 @@ const MapCanvas = dynamic(loadMap, { ssr: false, loading: () => <GlobeSkeleton /
 export const preloadMap = () => loadMap();
 
 /** The city facet is the globe's selection, so the filter bar offers everything else. */
-const GLOBE_FACETS: Facet[] = ["category", "warmth", "activity", "tag"];
+const GLOBE_FACETS: Facet[] = ["category", "warmth", "activity", "tag", "list"];
 const FALLBACK_CENTER: LngLatPair = [14.5, 46];
 const CITY_ZOOM = 10.5;
 const HOME_ZOOM = 9;
@@ -48,8 +48,8 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} 
 export function GlobeView() {
   const { filters: state, setFilters } = usePeopleFilters();
   // Memoised without the city: a city tap must not re-filter and re-upload the map's data mid-fly.
-  const { q, categoryIds, warmth, activityIds, tagIds } = state;
-  const filters = useMemo<PeopleFilters>(() => ({ q, categoryIds, warmth, activityIds, tagIds, locationIds: [] }), [q, categoryIds, warmth, activityIds, tagIds]);
+  const { q, categoryIds, warmth, activityIds, tagIds, listIds } = state;
+  const filters = useMemo<PeopleFilters>(() => ({ q, categoryIds, warmth, activityIds, tagIds, listIds, locationIds: [] }), [q, categoryIds, warmth, activityIds, tagIds, listIds]);
   const selectedId = state.locationIds.length === 1 ? state.locationIds[0]! : null;
   /** Selects a city (`null` clears it) on top of the latest filters, a still-rendering change included. */
   const setCity = (city: string | null) => setFilters((prev) => ({ ...prev, locationIds: city ? [city] : [] }));

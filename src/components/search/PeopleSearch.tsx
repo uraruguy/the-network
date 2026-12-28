@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Avatar } from "@/components/glass/Avatar";
+import { Chip } from "@/components/glass/Chip";
 import { openQuickAdd } from "@/components/people/QuickAddPersonHost";
 import { NAV_FORWARD, TAB } from "@/components/shell/transitions";
 import { Highlight, Snippet } from "@/components/ui/Highlight";
@@ -13,7 +14,7 @@ import { EMPTY_FILTERS } from "@/lib/filters/people-filters";
 import { recentPeople, useRecentIds } from "@/lib/people/recent";
 import { useIntentPrefetch } from "@/lib/queries/intent-prefetch";
 import { useNewNote } from "@/lib/queries/notes";
-import { usePeopleList, usePeopleNoteSearch } from "@/lib/queries/people-index";
+import { useEveryoneList, usePeopleNoteSearch } from "@/lib/queries/people-index";
 import type { NoteSearchHit, PersonIndexRow } from "@/lib/queries/types";
 import { cn, flag } from "@/lib/utils";
 
@@ -139,14 +140,15 @@ export function PeopleSearch({ inputRef, variant = "hero", onNavigate, onSearchi
 function useOptions(query: string, recents: boolean): { options: Option[]; term: string } {
   const term = useDeferredValue(query.trim());
   const filters = useMemo(() => ({ ...EMPTY_FILTERS, q: term }), [term]);
-  const { rows, all, isPending } = usePeopleList(filters, "recent");
+  const { rows, all, isPending } = useEveryoneList(filters, "recent");
   const notes = usePeopleNoteSearch(term);
   const opened = useRecentIds();
   if (isPending || (!term && !recents)) return { options: [], term };
   const people = term ? rows.slice(0, MAX_PEOPLE) : recentPeople(all, opened, MAX_PEOPLE);
   const options: Option[] = people.map((person) => ({ kind: "person", id: person.id, href: `/people/${person.id}`, person }));
   if (!term) return { options, term };
-  if (rows.length > MAX_PEOPLE) options.push({ kind: "all", id: "all", href: `/people?q=${encodeURIComponent(term)}`, count: rows.length });
+  const known = rows.filter((p) => p.stage !== "to_meet").length;
+  if (known > MAX_PEOPLE) options.push({ kind: "all", id: "all", href: `/people?q=${encodeURIComponent(term)}`, count: known });
   options.push({ kind: "add", id: "add", name: term });
   // Last, as they arrive later: nothing above them moves under the highlight.
   for (const hit of notes.hits.slice(0, MAX_NOTES)) options.push({ kind: "note", id: hit.id, href: `/people/${hit.personId}/notes/${hit.id}`, hit });
@@ -290,6 +292,7 @@ function PersonResult({ p, term }: { p: PersonIndexRow; term: string }) {
           </span>
         )}
       </span>
+      {p.stage === "to_meet" && <Chip size="sm">To meet</Chip>}
       {city && <span aria-hidden>{flag(city.countryCode)}</span>}
     </>
   );

@@ -9,6 +9,7 @@ import { FollowUpSheet } from "@/components/followups/FollowUpSheet";
 import { NAV_FORWARD } from "@/components/shell/transitions";
 import { PeopleListSkeleton } from "@/components/skeletons";
 import { confirm } from "@/components/ui/confirm";
+import { PeopleTabs } from "@/components/to-meet/PeopleTabs";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IconButton, iconButtonVariants } from "@/components/ui/IconButton";
 import { toast } from "@/components/ui/Toast";
@@ -111,6 +112,7 @@ export function PeopleList() {
           ))}
       </header>
 
+      <PeopleTabs value="network" />
       <FilterBar filters={filters} onChange={setFilters} people={list.all} sort={sort} onSortChange={setSort} searchRef={searchRef} searchPlaceholder="Name, company, city" />
 
       {list.isPending ? (

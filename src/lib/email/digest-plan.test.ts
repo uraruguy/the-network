@@ -74,7 +74,8 @@ describe("birthdays", () => {
   });
 
   it("a birthday alone is enough content to send", () => {
-    expect(hasDigestContent({ due: [], overdue: [], birthdays: [{}] })).toBe(true);
-    expect(hasDigestContent({ due: [], overdue: [], birthdays: [] })).toBe(false);
+    expect(hasDigestContent({ approach: [], due: [], overdue: [], birthdays: [{}] })).toBe(true);
+    expect(hasDigestContent({ approach: [{}], due: [], overdue: [], birthdays: [] })).toBe(true);
+    expect(hasDigestContent({ approach: [], due: [], overdue: [], birthdays: [] })).toBe(false);
   });
 });

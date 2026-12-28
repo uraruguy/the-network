@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import { Avatar } from "@/components/glass/Avatar";
 import { Combobox, filterByQuery } from "@/components/ui/Combobox";
 import { Sheet } from "@/components/ui/Sheet";
-import { usePeopleIndex } from "@/lib/queries/people";
+import { useEveryone } from "@/lib/queries/people";
 import type { PersonIndexRow } from "@/lib/queries/types";
 
 const MAX_RESULTS = 50;
@@ -20,7 +20,7 @@ export function MovePersonSheet({
   currentPersonId: string;
   onMove: (person: Pick<PersonIndexRow, "id" | "displayName">) => void;
 }) {
-  const { data: people = [] } = usePeopleIndex();
+  const { data: people = [] } = useEveryone();
   const search = useCallback(
     (q: string) =>
       filterByQuery(

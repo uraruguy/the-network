@@ -10,7 +10,7 @@ import { cleanNames, slugify } from "@/lib/text";
 import { searchCities, upsertLocation } from "./locations";
 import { afterRecencyCursor, decodeCursor, encodeCursor, peopleConditions, recencyKey, relevance, type PeopleFilters } from "./people-filters";
 
-const { people, personCategories, personActivities, personTags, locations, categories, activities, tags } = schema;
+const { people, personCategories, personActivities, personTags, personLists, locations, categories, activities, tags, lists } = schema;
 
 /** Open (not completed) reminder statuses. */
 export const OPEN_REMINDER_STATUSES = ["pending", "sent", "snoozed"] as const;
@@ -40,6 +40,12 @@ export type PersonIndexRow = {
   lastInteractionAt: Date | null;
   nextFollowupAt: Date | null;
   createdAt: Date;
+  stage: schema.Stage;
+  meetReason: string | null;
+  listIds: string[];
+  /** Last time a follow-up with them was marked done. For people to meet: when they were approached. */
+  approachedAt: Date | null;
+  joinedAt: Date | null;
 };
 
 const homeLocationJson = sql<IndexLocation | null>`case when ${locations.id} is null then null else json_build_object(
@@ -50,6 +56,8 @@ const homeLocationJson = sql<IndexLocation | null>`case when ${locations.id} is 
 const categoryIdsSql = sql<string[]>`array(select pc.category_id::text from ${personCategories} pc join ${categories} c on c.id = pc.category_id where pc.person_id = ${qcol(people.id)} order by c.sort, c.name)`;
 const activityIdsSql = sql<string[]>`array(select pa.activity_id::text from ${personActivities} pa join ${activities} a on a.id = pa.activity_id where pa.person_id = ${qcol(people.id)} order by a.sort, a.name)`;
 const tagIdsSql = sql<string[]>`array(select pt.tag_id::text from ${personTags} pt join ${tags} t on t.id = pt.tag_id where pt.person_id = ${qcol(people.id)} order by lower(t.name))`;
+const listIdsSql = sql<string[]>`array(select pl.list_id::text from ${personLists} pl join ${lists} l on l.id = pl.list_id where pl.person_id = ${qcol(people.id)} order by l.sort, lower(l.name))`;
+const approachedAtSql = sql<Date | null>`(select max(c.completed_at) from reminder_completions c where c.person_id = ${qcol(people.id)})`;
 
 const indexFields = {
   id: people.id,
@@ -66,6 +74,11 @@ const indexFields = {
   lastInteractionAt: people.lastInteractionAt,
   nextFollowupAt: people.nextFollowupAt,
   createdAt: people.createdAt,
+  stage: people.stage,
+  meetReason: people.meetReason,
+  listIds: listIdsSql,
+  approachedAt: approachedAtSql.mapWith(people.createdAt),
+  joinedAt: people.joinedAt,
 };
 
 function indexQuery<T extends SelectedFields>(extra: T, where: SQL[]) {
@@ -77,11 +90,12 @@ function indexQuery<T extends SelectedFields>(extra: T, where: SQL[]) {
 }
 
 /**
- * Every live person as a compact row, most recently in touch first — one SQL statement.
- * Small enough to cache whole on the client and filter locally (works offline).
+ * Every live person as a compact row, most recently in touch first — one SQL statement. People to
+ * meet are in it too (`stage`); the client shows them apart from the network. Small enough to
+ * cache whole on the client and filter locally (works offline).
  */
 export async function listPeopleIndex(ownerId: string): Promise<PersonIndexRow[]> {
-  return indexQuery({}, peopleConditions(ownerId)).orderBy(desc(recencyKey), asc(people.id));
+  return indexQuery({}, peopleConditions(ownerId, { stage: "any" })).orderBy(desc(recencyKey), asc(people.id));
 }
 
 /**
@@ -155,6 +169,7 @@ export async function getPerson(ownerId: string, id: string) {
       categories: { columns: {}, with: { category: true } },
       activities: { columns: {}, with: { activity: { columns: { id: true, sort: true, name: true } } } },
       tags: { columns: {}, with: { tag: { columns: { id: true, name: true, color: true } } } },
+      lists: { columns: {}, with: { list: { columns: { id: true, sort: true, name: true } } } },
       notes: {
         columns: { id: true, personId: true, title: true, kind: true, occurredAt: true, pinned: true, updatedAt: true },
         extras: (t, { sql }) => ({ excerpt: sql<string>`left(${t.contentText}, ${EXCERPT_LENGTH})`.as("excerpt") }),
@@ -195,7 +210,7 @@ export async function getPerson(ownerId: string, id: string) {
   });
   if (!row) return null;
 
-  const { categories: pcs, activities: pas, tags: pts, introducedBy, mentions, completions, ...rest } = row;
+  const { categories: pcs, activities: pas, tags: pts, lists: pls, introducedBy, mentions, completions, ...rest } = row;
   const cats = pcs.map((pc) => pc.category).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
   const acts = pas.map((pa) => pa.activity).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
   const tagList = pts.map((pt) => pt.tag).sort((a, b) => a.name.localeCompare(b.name));
@@ -207,6 +222,7 @@ export async function getPerson(ownerId: string, id: string) {
     activityIds: acts.map((a) => a.id),
     tags: tagList,
     tagIds: tagList.map((t) => t.id),
+    listIds: pls.map((pl) => pl.list).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name)).map((l) => l.id),
     history: completions.map(toHistoryEntry),
     mentions: mentions.map((m) => ({
       note: { id: m.note.id, personId: m.note.personId, title: m.note.title, excerpt: m.note.excerpt, occurredAt: m.note.occurredAt, personName: m.note.person.displayName },
@@ -226,6 +242,7 @@ function columnsFrom(input: PersonPatchData): Partial<schema.NewPerson> {
     categoryIds: _categories,
     activityIds: _activities,
     tagNames: _tags,
+    listIds: _lists,
     hobbies: _hobbies,
     hobbiesOther: _hobbiesOther,
     introducedById: _introducer,
@@ -241,6 +258,7 @@ const LINKS = {
   categories: { link: personCategories, column: "category_id", target: categories },
   activities: { link: personActivities, column: "activity_id", target: activities },
   tags: { link: personTags, column: "tag_id", target: tags },
+  lists: { link: personLists, column: "list_id", target: lists },
 } as const;
 
 /** Adds links to `ids` (keeping existing ones), ignoring ids that aren't the owner's. */
@@ -312,6 +330,7 @@ async function applyRelations(tx: Tx, ownerId: string, personId: string, input: 
   if (activities && "replace" in activities) await replaceLinks(tx, "activities", ownerId, personId, activities.replace);
   else if (activities) await addLinks(tx, "activities", ownerId, personId, await legacyActivityIds(tx, ownerId, activities.addLegacy.hobbies, activities.addLegacy.other));
   if (input.tagNames) await replaceLinks(tx, "tags", ownerId, personId, await tagIdsForNames(tx, ownerId, input.tagNames));
+  if (input.listIds) await replaceLinks(tx, "lists", ownerId, personId, input.listIds);
 }
 
 /** Creates a person and returns their detail. Throws HttpError(409) if a client id is taken. */
@@ -339,6 +358,7 @@ export async function createPersonIdempotent(ownerId: string, input: PersonData,
         ...(input.id ? { id: input.id } : {}),
         ownerId,
         displayName: input.displayName,
+        stage: input.stage,
         homeLocationId: homeId,
         metLocationId: metId,
         introducedById: await ownedPersonId(tx, ownerId, input.introducedById),

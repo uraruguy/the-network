@@ -115,6 +115,7 @@ const SCALARS = [
   "whatICanAsk",
   "followupCadenceDays",
   "nextFollowupAt",
+  "meetReason",
 ] as const;
 
 const blank = (v: unknown) => (typeof v === "string" ? (v.trim() ? v.trim() : null) : v);
@@ -147,6 +148,7 @@ export function applyPersonPatch(detail: PersonDetailApi, patch: PersonPatch, lo
     next.categoryIds = cats.map((c) => c.id);
   }
   if (patch.activityIds) next.activityIds = sortActivityIds(patch.activityIds, lookups);
+  if (patch.listIds) next.listIds = [...new Set(patch.listIds)];
   if (patch.tagNames) {
     const tags = resolveTags(patch.tagNames, lookups, detail.tags);
     next.tags = tags;
@@ -205,11 +207,17 @@ export function seedPersonDetail(input: PersonInput & { id: string }, lookups: L
     activityIds: [],
     tags: [],
     tagIds: [],
+    listIds: [],
+    stage: input.stage ?? "network",
+    meetReason: null,
+    joinedAt: null,
+    history: [],
+    historyCount: 0,
     notes: [],
     reminders: [],
     mentions: [],
   } as unknown as PersonDetailApi;
-  const { id: _id, hobbies: _h, hobbiesOther: _ho, ...patch } = input;
+  const { id: _id, stage: _s, hobbies: _h, hobbiesOther: _ho, ...patch } = input;
   return applyPersonPatch(base, patch as PersonPatch, lookups, now);
 }
 
@@ -230,6 +238,11 @@ export function indexRowFromDetail(p: PersonDetailApi): PersonIndexRow {
     lastInteractionAt: p.lastInteractionAt,
     nextFollowupAt: p.nextFollowupAt,
     createdAt: p.createdAt,
+    stage: p.stage,
+    meetReason: p.meetReason,
+    listIds: p.listIds,
+    approachedAt: p.history?.[0]?.completedAt ?? null,
+    joinedAt: p.joinedAt,
   };
 }
 
@@ -243,7 +256,7 @@ export function upsertIndexRow(rows: readonly PersonIndexRow[], row: PersonIndex
 }
 
 /** What a settled person write leaves stale, besides the person, the maps and the stats. */
-export type PeopleRefresh = { index: boolean; tags: boolean; activities: boolean; taxonomy: boolean };
+export type PeopleRefresh = { index: boolean; tags: boolean; activities: boolean; lists: boolean; taxonomy: boolean };
 
 const touches = (fields: Partial<PersonPatch>, ...names: (keyof PersonPatch)[]) => names.some((k) => fields[k] !== undefined);
 
@@ -258,6 +271,7 @@ export function peopleRefresh(saved: Partial<PersonPatch> | undefined, owed?: Pe
     index: !saved || !!owed?.index,
     tags: !saved || touches(saved, "tagNames") || !!owed?.tags,
     activities: !saved || touches(saved, "activityIds", "hobbies", "hobbiesOther") || !!owed?.activities,
-    taxonomy: !saved || touches(saved, "tagNames", "activityIds", "hobbies", "hobbiesOther", "categoryIds") || !!owed?.taxonomy,
+    lists: !saved || touches(saved, "listIds") || !!owed?.lists,
+    taxonomy: !saved || touches(saved, "tagNames", "activityIds", "listIds", "hobbies", "hobbiesOther", "categoryIds") || !!owed?.taxonomy,
   };
 }

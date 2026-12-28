@@ -15,12 +15,13 @@ export type PeopleFilters = {
   tagIds: string[];
   /** `locations.id` of a person's home city. */
   locationIds: string[];
+  listIds: string[];
 };
 
-export type Facet = "category" | "warmth" | "activity" | "tag" | "city";
+export type Facet = "category" | "warmth" | "activity" | "tag" | "city" | "list";
 
 /** Display order of the facet pills. */
-export const FACETS: readonly Facet[] = ["category", "warmth", "activity", "tag", "city"];
+export const FACETS: readonly Facet[] = ["category", "warmth", "activity", "tag", "city", "list"];
 
 export const FACET_LABEL: Record<Facet, string> = {
   category: "Category",
@@ -28,6 +29,7 @@ export const FACET_LABEL: Record<Facet, string> = {
   activity: "Activities",
   tag: "Tags",
   city: "City",
+  list: "Lists",
 };
 
 /** Which `PeopleFilters` list each facet edits. */
@@ -37,16 +39,19 @@ export const FACET_KEY = {
   activity: "activityIds",
   tag: "tagIds",
   city: "locationIds",
+  list: "listIds",
 } as const satisfies Record<Facet, keyof Omit<PeopleFilters, "q">>;
 
-export const EMPTY_FILTERS: PeopleFilters = { q: "", categoryIds: [], warmth: [], activityIds: [], tagIds: [], locationIds: [] };
+export const EMPTY_FILTERS: PeopleFilters = { q: "", categoryIds: [], warmth: [], activityIds: [], tagIds: [], locationIds: [], listIds: [] };
 
 /** Row shape on the wire: dates are ISO strings after JSON. */
-export type PeopleRow = Omit<PersonIndexRow, "lastInteractionAt" | "nextFollowupAt" | "createdAt"> & {
+type Added = "stage" | "meetReason" | "listIds" | "approachedAt" | "joinedAt";
+export type PeopleRow = Omit<PersonIndexRow, "lastInteractionAt" | "nextFollowupAt" | "createdAt" | Added> & {
   lastInteractionAt: string | Date | null;
   nextFollowupAt: string | Date | null;
   createdAt: string | Date;
-};
+  // Rows cached offline by an older version don't have these yet.
+} & Partial<Pick<PersonIndexRow, "stage" | "meetReason" | "listIds">>;
 type Row = PeopleRow;
 
 /* ---------- matching ---------- */
@@ -57,7 +62,7 @@ const haystacks = new WeakMap<object, string>();
 export function searchText(p: Row): string {
   let h = haystacks.get(p);
   if (h === undefined) {
-    h = normalizeForSearch([p.displayName, p.headline, p.company, p.homeLocation?.name, p.homeLocation?.country].filter(Boolean).join(" "));
+    h = normalizeForSearch([p.displayName, p.headline, p.company, p.homeLocation?.name, p.homeLocation?.country, p.meetReason].filter(Boolean).join(" "));
     haystacks.set(p, h);
   }
   return h;
@@ -116,6 +121,7 @@ export function compileFilters(f: PeopleFilters): Predicate {
   const act = f.activityIds.length ? new Set(f.activityIds) : null;
   const tag = f.tagIds.length ? new Set(f.tagIds) : null;
   const city = f.locationIds.length ? new Set(f.locationIds) : null;
+  const list = f.listIds.length ? new Set(f.listIds) : null;
   const any = (set: Set<string> | null, values: readonly string[]) => !set || values.some((v) => set.has(v));
   return (p) => {
     if (terms.length) {
@@ -127,7 +133,8 @@ export function compileFilters(f: PeopleFilters): Predicate {
       (!warm || warm.has(p.warmth)) &&
       any(act, p.activityIds) &&
       any(tag, p.tagIds) &&
-      (!city || (!!p.homeLocation && city.has(p.homeLocation.id)))
+      (!city || (!!p.homeLocation && city.has(p.homeLocation.id))) &&
+      any(list, p.listIds ?? [])
     );
   };
 }
@@ -142,17 +149,17 @@ export function filterPeople<T extends Row>(rows: readonly T[], f: PeopleFilters
 }
 
 export function isEmpty(f: PeopleFilters): boolean {
-  return !f.q.trim() && !f.categoryIds.length && !f.warmth.length && !f.activityIds.length && !f.tagIds.length && !f.locationIds.length;
+  return !f.q.trim() && !activeFacetCount(f);
 }
 
 /** Number of facets with at least one selection (search not included). */
 export function activeFacetCount(f: PeopleFilters): number {
-  return [f.categoryIds, f.warmth, f.activityIds, f.tagIds, f.locationIds].filter((s) => s.length > 0).length;
+  return FACETS.filter((facet) => facetSelection(f, facet).length > 0).length;
 }
 
 /** Total selected values across all facets (search not included). */
 export function selectedValueCount(f: PeopleFilters): number {
-  return f.categoryIds.length + f.warmth.length + f.activityIds.length + f.tagIds.length + f.locationIds.length;
+  return FACETS.reduce((n, facet) => n + facetSelection(f, facet).length, 0);
 }
 
 /* ---------- facets ---------- */
@@ -180,6 +187,8 @@ export function facetValues(p: Row, facet: Facet): readonly string[] {
       return p.tagIds;
     case "city":
       return p.homeLocation ? [p.homeLocation.id] : [];
+    case "list":
+      return p.listIds ?? [];
   }
 }
 
@@ -227,9 +236,9 @@ export function citiesOf<T extends Row>(rows: readonly T[]): NonNullable<Row["ho
   return [...byId.values()].sort((a, b) => b.n - a.n || a.loc.name.localeCompare(b.loc.name)).map((x) => x.loc);
 }
 
-/* ---------- URL params: ?q=&cat=a,b&w=inner&act=&tag=&city= ---------- */
+/* ---------- URL params: ?q=&cat=a,b&w=inner&act=&tag=&city=&list= ---------- */
 
-const PARAMS = { categoryIds: "cat", warmth: "w", activityIds: "act", tagIds: "tag", locationIds: "city" } as const;
+const PARAMS = { categoryIds: "cat", warmth: "w", activityIds: "act", tagIds: "tag", locationIds: "city", listIds: "list" } as const;
 
 /** Every query param the filters own (other params, e.g. `sort` or `new`, are left alone). */
 export const FILTER_PARAM_NAMES: readonly string[] = ["q", ...Object.values(PARAMS)];
@@ -245,6 +254,7 @@ export function filtersFromParams(params: URLSearchParams | { get(name: string):
     activityIds: list(PARAMS.activityIds),
     tagIds: list(PARAMS.tagIds),
     locationIds: list(PARAMS.locationIds),
+    listIds: list(PARAMS.listIds),
   };
 }
 

@@ -3,10 +3,11 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { clientEnv } from "@/lib/env";
 import { getEmailTransport } from "@/lib/email";
-import { digestHtml, digestSubject, digestText, type DigestBirthday } from "@/lib/email/digest";
+import { digestHtml, digestSubject, digestText, type DigestApproach, type DigestBirthday, type DigestParts } from "@/lib/email/digest";
 import { DECISION_LABEL, digestDecision, hasDigestContent, upcomingBirthdays } from "@/lib/email/digest-plan";
 import { localDate, safeTimeZone } from "@/lib/time/zoned";
 import { listReminders, type ReminderWithPerson } from "./reminders";
+import { approachPlan } from "./to-meet";
 
 const { profiles, reminders, people } = schema;
 
@@ -17,6 +18,7 @@ export type DigestResult = { email: string; sent: boolean; reason?: string; coun
 export type DigestContent = {
   today: string;
   timeZone: string;
+  approach: DigestApproach[];
   due: ReminderWithPerson[];
   overdue: ReminderWithPerson[];
   birthdays: DigestBirthday[];
@@ -40,12 +42,24 @@ async function dayBounds(today: string, timeZone: string): Promise<{ start: Date
 export async function buildDigest(profile: Profile, today: string, timeZone: string, now: Date): Promise<DigestContent> {
   const { start, end } = await dayBounds(today, timeZone);
   // Open reminders due before the end of today (listReminders' `until` is inclusive).
-  const open = await listReminders(profile.id, { until: new Date(end.getTime() - 1) });
+  const [dueByTonight, plan] = await Promise.all([listReminders(profile.id, { until: new Date(end.getTime() - 1) }), approachPlan(profile.id, timeZone, now)]);
+  const open = dueByTonight.filter((r) => r.person.stage === "network");
+  const toMeet = dueByTonight.filter((r) => r.person.stage === "to_meet");
   const overdue = open.filter((r) => new Date(r.dueAt) < start);
   const due = open.filter((r) => new Date(r.dueAt) >= start);
 
+  // One entry per person, even with several follow-ups; then whoever a list picked for today.
+  const approach: DigestApproach[] = [
+    ...toMeet.filter((r) => toMeet.find((x) => x.personId === r.personId) === r).map((r) => ({ person: r.person, message: r.message, reminderId: r.id, list: null })),
+    ...plan.flatMap(({ person, step, list }) => (step === "today" && list ? [{ person, message: null, reminderId: null, list }] : [])),
+  ];
+  const more: DigestParts["more"] = [...new Set(plan.flatMap((a) => (a.step === "next" && a.list ? [a.list] : [])))].map((list) => ({
+    list,
+    count: plan.filter((a) => a.step === "next" && a.list === list).length,
+  }));
+
   const withBirthdays = await db.query.people.findMany({
-    where: and(eq(people.ownerId, profile.id), isNull(people.deletedAt), sql`${people.birthday} is not null`),
+    where: and(eq(people.ownerId, profile.id), isNull(people.deletedAt), eq(people.stage, "network"), sql`${people.birthday} is not null`),
     columns: { id: true, displayName: true, birthday: true },
   });
   const birthdays: DigestBirthday[] = upcomingBirthdays(withBirthdays, today, 7).map((b) => ({ id: b.id, displayName: b.displayName, birthday: b.birthday, inDays: b.inDays, turning: b.turning }));
@@ -53,8 +67,8 @@ export async function buildDigest(profile: Profile, today: string, timeZone: str
   const base = clientEnv.NEXT_PUBLIC_APP_URL;
   const name = profile.displayName?.split(" ")[0] || "there";
   const dateLabel = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone }).format(now);
-  const parts = { base, name, dateLabel, due, overdue, birthdays };
-  return { today, timeZone, due, overdue, birthdays, subject: digestSubject([...overdue, ...due], birthdays), html: digestHtml(parts), text: digestText(parts) };
+  const parts: DigestParts = { base, name, dateLabel, approach, more, due, overdue, birthdays };
+  return { today, timeZone, approach, due, overdue, birthdays, subject: digestSubject(parts), html: digestHtml(parts), text: digestText(parts) };
 }
 
 /**
@@ -94,7 +108,7 @@ export async function runDigest(opts: { force?: boolean; preview?: boolean; now?
       results.push({ email: p.email, sent: false, reason: "preview", html: content.html });
       continue;
     }
-    const count = content.due.length + content.overdue.length;
+    const count = content.approach.length + content.due.length + content.overdue.length;
     if (!hasDigestContent(content)) {
       results.push({ email: p.email, sent: false, reason: "nothing due" });
       continue;
@@ -118,14 +132,14 @@ export async function runDigest(opts: { force?: boolean; preview?: boolean; now?
       continue;
     }
     if (opts.force) await db.update(profiles).set({ lastDigestOn: decision.today }).where(eq(profiles.id, p.id));
-    const ids = [...content.due, ...content.overdue].map((r) => r.id);
+    const ids = [...content.due.map((r) => r.id), ...content.overdue.map((r) => r.id), ...content.approach.flatMap((a) => a.reminderId ?? [])];
     if (ids.length) {
       await db
         .update(reminders)
         .set({ sentAt: now, status: sql`case when ${reminders.status} = 'pending' then 'sent'::reminder_status else ${reminders.status} end` })
         .where(and(inArray(reminders.id, ids), or(eq(reminders.status, "pending"), eq(reminders.status, "snoozed"), eq(reminders.status, "sent"))));
     }
-    results.push({ email: p.email, sent: true, count: ids.length });
+    results.push({ email: p.email, sent: true, count });
   }
   return results;
 }

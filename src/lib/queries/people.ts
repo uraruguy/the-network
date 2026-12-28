@@ -13,10 +13,11 @@ import { matchesText, toLegacyDetail, toPersonListItem } from "./compat";
 import { chatKeys } from "./chat";
 import { keys } from "./keys";
 import { applyPersonPatch, indexRowFromDetail, peopleRefresh, seedPersonDetail, upsertIndexRow, type Lookups, type PeopleRefresh } from "./people-cache";
-import { registerReminderMutations } from "./reminders";
+import { registerListMutations } from "./lists";
+import { applyHistoryChange, registerReminderMutations, type HistoryEntry, type NotePreview } from "./reminders";
 import { registerTaxonomyMutations, useActivities } from "./taxonomy";
 import type { ActivityRow, Category, NotesPage, PeopleSearchPage, PersonDetailApi, PersonIndexRow, RecentNoteApi, TagRow } from "./types";
-import { activityEntity, hasQueuedWrite, personEntity, scopeFor } from "./write-order";
+import { activityEntity, hasQueuedWrite, listEntity, noteEntity, personEntity, scopeFor } from "./write-order";
 
 export type { MergeReport };
 
@@ -24,20 +25,26 @@ export type PeopleFilters = { q?: string; category?: string; warmth?: string; co
 
 /* ---------- reads ---------- */
 
+const inNetwork = (rows: PersonIndexRow[]) => rows.filter((p) => p.stage !== "to_meet");
+
+/** The network: everyone you know, without the people you have yet to meet. See `useEveryone`. */
+export function usePeopleIndex() {
+  return useQuery({ ...everyone, select: inNetwork });
+}
+
 /**
- * Every person as a compact row (cached whole, persisted offline). About 1 MB for 1.5k people, so
+ * Every person as a compact row, people to meet included (cached whole, persisted offline). About 1 MB for 1.5k people, so
  * it isn't refetched on every visit: writes on this device patch or invalidate it, and coming back
  * to the app refreshes it once it's a minute old. Not tied to the query `signal`: screens that
  * read it unmount and mount within one navigation, which would abort and restart the download.
  */
-export function usePeopleIndex() {
-  return useQuery({
-    queryKey: keys.peopleIndex(),
-    queryFn: () => api.get<PersonIndexRow[]>("/api/people"),
-    staleTime: 5 * 60_000,
-    refetchOnWindowFocus: (q) => (Date.now() - q.state.dataUpdatedAt > 60_000 ? "always" : false),
-  });
-}
+const everyone = queryOptions({
+  queryKey: keys.peopleIndex(),
+  queryFn: () => api.get<PersonIndexRow[]>("/api/people"),
+  staleTime: 5 * 60_000,
+  refetchOnWindowFocus: (q) => (Date.now() - q.state.dataUpdatedAt > 60_000 ? "always" : false),
+});
+export const useEveryone = () => useQuery(everyone);
 
 export function useCategories() {
   return useQuery({ queryKey: keys.categories(), queryFn: () => api.get<Category[]>("/api/categories"), staleTime: 5 * 60_000 });
@@ -125,7 +132,7 @@ export function usePersonDetail(id: string | null) {
 export function usePersonProfile(id: string) {
   const creating = useIsMutating({ mutationKey: MUT.createPerson, predicate: (m) => (m.state.variables as { id?: string } | undefined)?.id === id });
   const detail = useQuery({ ...personDetailQuery(id), enabled: !!id && creating === 0 });
-  const { data: index } = usePeopleIndex();
+  const { data: index } = useEveryone();
   const preview = useMemo(() => index?.find((p) => p.id === id), [index, id]);
   const notFound = !detail.data && detail.error instanceof ApiError && detail.error.status === 404;
   return { ...detail, person: detail.data, preview, notFound, creating: creating > 0 };
@@ -209,12 +216,22 @@ function dropFromDeleted(qc: QueryClient, ids: readonly string[]) {
   qc.setQueryData<DeletedPerson[]>(keys.deletedPeople(), (list) => list?.filter((p) => !back.has(p.id)));
 }
 
+/** Merges `fields` into a person's cached detail and index row, whichever are there. */
+function patchCached(qc: QueryClient, id: string, fields: Record<string, unknown>) {
+  qc.setQueryData<PersonDetailApi>(keys.person(id), (p) => (p ? { ...p, ...fields } : p));
+  qc.setQueryData<PersonIndexRow[]>(keys.peopleIndex(), (rows) => rows?.map((r) => (r.id === id ? { ...r, ...fields } : r)));
+}
+
 /** A removed person's follow-ups and notes leave Today (and every other list) at once. */
 function removePersonRows(qc: QueryClient, id: string) {
+  removeReminderRows(qc, id);
+  qc.setQueryData<RecentNoteApi[]>(keys.recentNotes(), (list) => list?.filter((n) => n.personId !== id));
+}
+
+function removeReminderRows(qc: QueryClient, id: string) {
   for (const [key, list] of qc.getQueriesData<{ personId: string }[]>({ queryKey: ["reminders"] })) {
     if (list?.some((r) => r.personId === id)) qc.setQueryData(key, list.filter((r) => r.personId !== id));
   }
-  qc.setQueryData<RecentNoteApi[]>(keys.recentNotes(), (list) => list?.filter((n) => n.personId !== id));
 }
 
 /** Lists that hold a person's follow-ups and notes (Today): refreshed after a removal or restore. */
@@ -250,6 +267,7 @@ function invalidatePeople(qc: QueryClient, id?: string, saved?: Partial<PersonPa
   if (need.taxonomy) qc.invalidateQueries({ queryKey: keys.taxonomy() });
   if (need.tags) qc.invalidateQueries({ queryKey: keys.tags() });
   if (need.activities) qc.invalidateQueries({ queryKey: keys.activities() });
+  if (need.lists) qc.invalidateQueries({ queryKey: keys.lists() });
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : undefined);
@@ -297,6 +315,9 @@ export const MUT = {
   mergePeople: ["people", "merge"] as const,
   deletePeople: ["people", "deleteMany"] as const,
   restorePeople: ["people", "restoreMany"] as const,
+  approachPerson: ["people", "approach"] as const,
+  meetPerson: ["people", "meet"] as const,
+  unmeetPerson: ["people", "unmeet"] as const,
 };
 
 /** One bulk request (≤ BULK_MAX ids) → the ids that changed. */
@@ -306,6 +327,9 @@ export type CreatePersonVars = PersonInput & { id: string };
 export type UpdatePersonVars = { id: string; patch: PersonPatch };
 /** Merge person `id` (the duplicate, removed) into `into` (kept). */
 export type MergePeopleVars = { id: string; into: string };
+/** Reached out to someone without a follow-up; `notePreview` shows until the server's copy arrives, never sent. */
+export type ApproachVars = { id: string; completionId: string; noteId?: string | null; notePreview?: NotePreview; message: string | null };
+export type MeetVars = { id: string; metAt: string };
 export type MergePeopleResult = { person: PersonDetailApi; report: MergeReport };
 
 /** A merge never queues: it rewrites two people at once, so it runs now or fails loudly. */
@@ -318,7 +342,7 @@ export class OfflineMergeError extends Error {
 
 /**
  * Registers mutation defaults for people — and, until the providers call each registrar, also
- * for activities/tags and reminders (safe to call more than once). Optimistic cache changes run in
+ * for activities/tags, lists and reminders (safe to call more than once). Optimistic cache changes run in
  * `onMutate`, so they happen once (a persisted mutation resuming after a reload skips it).
  */
 export function registerPeopleMutations(qc: QueryClient) {
@@ -446,16 +470,57 @@ export function registerPeopleMutations(qc: QueryClient) {
       invalidatePeople(qc, into);
     },
   });
+  /** What the three below share: the server's answer replaces the optimistic one, failures toast and resync. */
+  const journey = {
+    onSuccess: (data: PersonDetailApi) => putPerson(qc, data),
+    onError: (e: unknown) => toast.error("Couldn’t save that", { description: errorText(e) }),
+    onSettled: (_d: unknown, e: unknown, v: { id: string }) => {
+      qc.invalidateQueries({ queryKey: ["reminders"] });
+      invalidatePeople(qc, v.id, e ? undefined : {});
+    },
+  };
+  qc.setMutationDefaults<PersonDetailApi, Error, ApproachVars>(MUT.approachPerson, {
+    ...journey,
+    mutationFn: ({ id, completionId, noteId }: ApproachVars) => api.post<PersonDetailApi>(`/api/people/${id}/approach`, { completionId, noteId }),
+    onMutate: async ({ id, completionId, noteId, notePreview, message }: ApproachVars) => {
+      const now = new Date().toISOString();
+      const note = noteId && notePreview ? { id: noteId, ...notePreview } : null;
+      patchCached(qc, id, { lastInteractionAt: now });
+      applyHistoryChange(qc, id, {
+        type: "add",
+        entry: { id: completionId, personId: id, reminderId: null, noteId: noteId ?? null, message, dueAt: now, recurrence: "none", via: "app", completedAt: now, note } as unknown as HistoryEntry,
+      });
+    },
+  });
+  qc.setMutationDefaults<PersonDetailApi, Error, MeetVars>(MUT.meetPerson, {
+    ...journey,
+    mutationFn: ({ id, metAt }: MeetVars) => api.post<PersonDetailApi>(`/api/people/${id}/meet`, { metAt }),
+    onMutate: async ({ id, metAt }: MeetVars) => {
+      const now = new Date().toISOString();
+      patchCached(qc, id, { stage: "network", joinedAt: now, metAt, lastInteractionAt: now, nextFollowupAt: null });
+      qc.setQueryData<PersonDetailApi>(keys.person(id), (p) => (p ? { ...p, reminders: [] } : p));
+      removeReminderRows(qc, id);
+    },
+  });
+  qc.setMutationDefaults<PersonDetailApi, Error, { id: string }>(MUT.unmeetPerson, {
+    ...journey,
+    mutationFn: ({ id }: { id: string }) => api.delete<PersonDetailApi>(`/api/people/${id}/meet`),
+    onMutate: async ({ id }: { id: string }) => {
+      const row = qc.getQueryData<PersonIndexRow[]>(keys.peopleIndex())?.find((r) => r.id === id);
+      patchCached(qc, id, { stage: "to_meet", joinedAt: null, ...(row?.joinedAt ? { metAt: null } : {}) });
+    },
+  });
   registerTaxonomyMutations(qc);
+  registerListMutations(qc);
   registerReminderMutations(qc);
 }
 
-/** Entities a person write references that may still be queued: new activities, the introducer. */
+/** Entities a person write references that may still be queued: new activities and lists, the introducer, a note. */
 function personDeps(variables: unknown): string[] {
-  const v = variables as (Partial<PersonInput> & { patch?: PersonPatch }) | string | undefined;
+  const v = variables as (Partial<PersonInput> & { patch?: PersonPatch; noteId?: string | null }) | string | undefined;
   if (!v || typeof v === "string") return [];
   const fields = v.patch ?? v;
-  return [...(fields.activityIds ?? []).map(activityEntity), personEntity(fields.introducedById)].filter((e): e is string => !!e);
+  return [...(fields.activityIds ?? []).map(activityEntity), ...(fields.listIds ?? []).map(listEntity), personEntity(fields.introducedById), noteEntity(v.noteId)].filter((e): e is string => !!e);
 }
 
 /**
@@ -493,6 +558,16 @@ export function personWrites(qc: QueryClient) {
     },
     remove(id: string) {
       runPerson(qc, MUT.deletePerson, id, id).catch(ignore);
+    },
+    approach(vars: ApproachVars) {
+      runPerson(qc, MUT.approachPerson, vars, vars.id).catch(ignore);
+    },
+    meet(id: string, metAt: string) {
+      runPerson(qc, MUT.meetPerson, { id, metAt }, id).catch(ignore);
+    },
+    /** Back to To meet: the undo of `meet`, or for someone added as a contact too early. */
+    unmeet(id: string) {
+      runPerson(qc, MUT.unmeetPerson, { id }, id).catch(ignore);
     },
     restore(id: string): Promise<PersonDetailApi> {
       return runPerson<PersonDetailApi, string>(qc, MUT.restorePerson, id, id);

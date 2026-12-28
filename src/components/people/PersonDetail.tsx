@@ -1,12 +1,14 @@
 "use client";
 import "./profile/profile.css";
-import { Bell, ClipboardPaste, Merge, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Bell, ClipboardPaste, Merge, MoreHorizontal, Pencil, Trash2, UserRoundSearch } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { lazy, useDeferredValue, useEffect, useEffectEvent, useRef, useState } from "react";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { FollowUpHistory } from "@/components/followups/FollowUpHistory";
 import { primeKeyboard } from "@/components/notes/keyboard";
 import { PersonNotesSection } from "@/components/notes/PersonNotesSection";
+import { ToMeetCard } from "@/components/to-meet/ToMeetCard";
+import { useApproachActions } from "@/components/to-meet/useApproachActions";
 import { PersonBodySkeleton, PersonSkeleton } from "@/components/skeletons/PersonSkeleton";
 import { confirm } from "@/components/ui/confirm";
 import { IconButton } from "@/components/ui/IconButton";
@@ -61,6 +63,7 @@ export function PersonDetail({ id }: { id: string }) {
   const showBody = useDeferredValue(!!person, whole && !!person);
   const [sheet, setSheet] = useState<SheetName | null>(deepLink ? "followUp" : null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const approach = useApproachActions();
 
   // ?reminder=1 (deep link from elsewhere) opens the follow-up sheet once; drop it from the URL.
   useEffect(() => {
@@ -91,6 +94,7 @@ export function PersonDetail({ id }: { id: string }) {
 
   const name = head.displayName;
   const links = person && contactLinks(person);
+  const toMeet = head.stage === "to_meet";
   const toggle = (which: SheetName) => (open: boolean) => setSheet((s) => (open ? which : s === which ? null : s));
 
   // Same path as every "New note": a local draft first (opens offline too), caret in it.
@@ -109,7 +113,7 @@ export function PersonDetail({ id }: { id: string }) {
     if (!ok) return;
     writes.remove(id);
     // Back to the list you came from (same filters), at the same spot (list-memory restores it).
-    router.replace(listReturnHref(), { scroll: false });
+    router.replace(toMeet ? "/to-meet" : listReturnHref(), { scroll: false });
     toast.undo(
       `${name} removed`,
       () => {
@@ -120,13 +124,23 @@ export function PersonDetail({ id }: { id: string }) {
     );
   };
 
+  const moveToMeet = async () => {
+    const ok = await confirm({
+      title: `Move ${name} to To meet?`,
+      message: "They leave your network, the globe and your counts until you mark that you’ve met. Notes and follow-ups stay.",
+      confirmLabel: "Move",
+    });
+    if (ok) writes.unmeet(id);
+  };
+
   const moreItems: MenuItem[] = [
     { label: "Edit", icon: <Pencil />, onSelect: edit, shortcut: "E" },
     { label: "Add follow-up", icon: <Bell />, onSelect: () => setSheet("followUp") },
     { label: "Paste from Apple Notes", icon: <ClipboardPaste />, onSelect: () => setSheet("import") },
     { label: "Merge with…", icon: <Merge />, onSelect: () => setSheet("merge") },
+    ...(toMeet ? [] : [{ label: "Haven’t met yet", icon: <UserRoundSearch />, onSelect: () => void moveToMeet() }]),
     "separator",
-    { label: "Remove from Network", icon: <Trash2 />, destructive: true, onSelect: () => void remove() },
+    { label: toMeet ? "Remove" : "Remove from Network", icon: <Trash2 />, destructive: true, onSelect: () => void remove() },
   ];
 
   return (
@@ -144,6 +158,7 @@ export function PersonDetail({ id }: { id: string }) {
         {person && showBody ? (
           <>
             <div className="min-w-0">
+              {toMeet && <ToMeetCard person={person} actions={approach.actions} />}
               <FollowUps person={person} />
               <PersonNotesSection personId={id} personName={name} />
               <FollowUpHistory person={person} className="mt-8" />
@@ -156,7 +171,7 @@ export function PersonDetail({ id }: { id: string }) {
       </div>
 
       {person && <WhenOpened open={sheet === "edit"}>{(open) => <EditPersonSheet person={person} open={open} onClose={() => toggle("edit")(false)} />}</WhenOpened>}
-      <WhenOpened open={sheet === "followUp"}>{(open) => <FollowUpSheet open={open} onOpenChange={toggle("followUp")} personId={id} personName={name} />}</WhenOpened>
+      <WhenOpened open={sheet === "followUp"}>{(open) => <FollowUpSheet open={open} onOpenChange={toggle("followUp")} personId={id} personName={name} toMeet={toMeet} />}</WhenOpened>
       <WhenOpened open={sheet === "import"}>{(open) => <QuickImportSheet open={open} onOpenChange={toggle("import")} personId={id} personName={name} />}</WhenOpened>
       <WhenOpened open={sheet === "merge"}>
         {(open) => (
@@ -169,6 +184,7 @@ export function PersonDetail({ id }: { id: string }) {
           />
         )}
       </WhenOpened>
+      {approach.sheets}
     </div>
   );
 }

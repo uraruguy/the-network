@@ -21,12 +21,12 @@ const { reminders, reminderCompletions, people, notes, profiles } = schema;
 const DEFAULT_HOUR = 9;
 
 /** The owner's time zone, safe for Intl (unknown → UTC). */
-async function ownerTimeZone(ownerId: string): Promise<string> {
+export async function ownerTimeZone(ownerId: string): Promise<string> {
   const [row] = await db.select({ timezone: profiles.timezone }).from(profiles).where(eq(profiles.id, ownerId));
   return safeTimeZone(row?.timezone);
 }
 
-const personCols = { columns: { id: true, displayName: true, avatarUrl: true, headline: true, company: true } } as const;
+const personCols = { columns: { id: true, displayName: true, avatarUrl: true, headline: true, company: true, stage: true, meetReason: true } } as const;
 
 /** Open reminders (optionally due by `until` / for one person), soonest first. Skips deleted people. */
 export async function listReminders(ownerId: string, opts: { until?: Date; personId?: string } = {}) {
@@ -133,7 +133,7 @@ export function snoozeUntil(days: number, timeZone: string, now = new Date()): D
 }
 
 /** The owner's note `id`, if it exists and isn't deleted. */
-async function ownNoteId(ownerId: string, id: string | null | undefined): Promise<string | null> {
+export async function ownNoteId(ownerId: string, id: string | null | undefined): Promise<string | null> {
   if (!id) return null;
   const [note] = await db.select({ id: notes.id }).from(notes).where(and(eq(notes.ownerId, ownerId), eq(notes.id, id), isNull(notes.deletedAt)));
   return note?.id ?? null;

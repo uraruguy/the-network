@@ -1,13 +1,14 @@
 import "server-only";
 import { z } from "zod";
-import { CIRCLES, NOTE_KINDS, WARMTH } from "@/lib/constants";
+import { CIRCLES, NOTE_KINDS, STAGES, WARMTH } from "@/lib/constants";
 import { listNotes, searchNotes } from "@/lib/data/notes";
 import { getPerson, peopleByPlace, recentInteractions, searchPeople, type PersonIndexRow } from "@/lib/data/people";
 import { listReminders } from "@/lib/data/reminders";
 import { listTaxonomy } from "@/lib/data/tags";
+import { approachPlan } from "@/lib/data/to-meet";
 import { countryCodeFor, locationIdsForCity, recentNotesIn } from "./queries";
 import { defineOp, ToolError } from "./registry";
-import { clip, compact, day, idsFor, names, parseDate, personRow, place, resolvePersonId } from "./shared";
+import { clip, compact, day, idsFor, names, namesOf, parseDate, personRow, place, resolvePersonId } from "./shared";
 
 /** Read-only operations. */
 
@@ -21,13 +22,15 @@ export const searchPeopleOp = defineOp({
   name: "search_people",
   title: "Search people",
   description:
-    "Find people by free text (name, role, company, how you met — fuzzy and accent-insensitive) and/or filters. Filters combine with AND; values inside one filter with OR. Categories, tags and activities accept names (e.g. \"Mentor\", \"Hiking\") or ids. Use it for questions like \"who can I go hiking with in Lisbon\" (activities + city) or \"investors I haven't talked to since June\" (categories + lastContactBefore). Returns up to `limit` compact rows, best match first (or most recently in touch without a query); pass `nextCursor` back as `cursor` for more.",
+    "Find people by free text (name, role, company, how you met — fuzzy and accent-insensitive) and/or filters. Filters combine with AND; values inside one filter with OR. Categories, tags, activities and lists accept names (e.g. \"Mentor\", \"Hiking\") or ids. Covers the user's network; people they want to meet but haven't yet are left out unless you set `stage`. Use it for questions like \"who can I go hiking with in Lisbon\" (activities + city) or \"investors I haven't talked to since June\" (categories + lastContactBefore). Returns up to `limit` compact rows, best match first (or most recently in touch without a query); pass `nextCursor` back as `cursor` for more.",
   access: "read",
   input: z.object({
     query: z.string().max(200).optional().describe("Free text: name, role, company, context"),
     categories: z.array(z.string().max(80)).max(20).optional().describe("Category names or ids, e.g. [\"Mentor\", \"Investor\"]"),
     tags: z.array(z.string().max(80)).max(20).optional().describe("Tag names or ids"),
     activities: z.array(z.string().max(80)).max(20).optional().describe("Activity names or ids, e.g. [\"Hiking\", \"Football\"]"),
+    lists: z.array(z.string().max(80)).max(20).optional().describe("List names or ids, e.g. [\"Lisbon\"]"),
+    stage: z.enum([...STAGES, "any"]).default("network").describe("network = people they know, to_meet = people they want to meet, any = both"),
     warmth: z.array(z.enum(WARMTH)).max(4).optional().describe("inner = closest, active, dormant, archive"),
     circle: z.array(z.enum(CIRCLES)).max(3).optional(),
     city: z.string().max(120).optional().describe("Home city name, e.g. \"Lisbon\" (exact city; use people_by_place for a radius)"),
@@ -45,6 +48,8 @@ export const searchPeopleOp = defineOp({
       categoryIds: idsFor(input.categories, n.categories, "categories"),
       tagIds: idsFor(input.tags, n.tags, "tags"),
       activityIds: idsFor(input.activities, n.activities, "activities"),
+      listIds: idsFor(input.lists, n.lists, "lists"),
+      stage: input.stage,
       warmth: input.warmth,
       circle: input.circle,
       countryCode: countryCode ?? undefined,
@@ -73,7 +78,7 @@ export const getPersonOp = defineOp({
   name: "get_person",
   title: "Get person",
   description:
-    "Everything important about one person: profile, how you met, categories/activities/tags, counts, the 5 latest note excerpts, open follow-ups, the 10 latest follow-ups done (with the note written then), who introduced them and whom they introduced. Give personId (preferred) or personName. For the full text of past conversations use list_notes.",
+    "Everything important about one person: profile, how you met (or, at stage to_meet, why the user wants to meet them), categories/activities/tags/lists, counts, the 5 latest note excerpts, open follow-ups, the 10 latest follow-ups done (with the note written then), who introduced them and whom they introduced. Give personId (preferred) or personName. For the full text of past conversations use list_notes.",
   access: "read",
   input: z.object(personRef),
   async run(ctx, input) {
@@ -93,6 +98,10 @@ export const getPersonOp = defineOp({
       categories: p.categories.map((c) => c.name),
       activities: p.activityIds.map((a) => n.activities.get(a)).filter(Boolean),
       tags: p.tags.map((t) => t.name),
+      lists: namesOf(p.listIds, n.lists),
+      stage: p.stage,
+      whyMeet: clip(p.meetReason, 600),
+      inNetworkSince: day(p.joinedAt, ctx.timezone),
       warmth: p.warmth,
       circle: p.circle,
       metContext: clip(p.metContext, 600),
@@ -267,10 +276,36 @@ export const dueFollowupsOp = defineOp({
   },
 });
 
+export const peopleToMeetOp = defineOp({
+  name: "people_to_meet",
+  title: "People to meet",
+  description:
+    "Who the user wants to meet or approach, and when: \"who should I approach today?\", \"who's on my Lisbon list?\". `when`: today = up today (their date came, or a list that is on picked them); next = same list, after today's; planned = `date` is ahead; waiting = approached on `date`, no follow-up planned; someday = no date. Contacts the user already knows show up (stage network) while a list they're on is on.",
+  access: "read",
+  input: z.object({
+    list: z.string().max(80).optional().describe("Only this list (name or id)"),
+    when: z.array(z.enum(["today", "next", "planned", "waiting", "someday"])).max(5).optional(),
+    limit: z.number().int().min(1).max(100).default(50),
+  }),
+  async run(ctx, input) {
+    const [plan, n] = await Promise.all([approachPlan(ctx.ownerId, ctx.timezone), names(ctx)]);
+    const listId = input.list ? idsFor([input.list], n.lists, "lists")![0]! : null;
+    const order = ["today", "next", "planned", "waiting", "someday"];
+    const rows = plan
+      .filter((a) => (!listId || a.person.listIds.includes(listId)) && (!input.when?.length || input.when.includes(a.step)))
+      .sort((a, b) => order.indexOf(a.step) - order.indexOf(b.step) || (a.date ?? "").localeCompare(b.date ?? ""));
+    return {
+      count: Math.min(rows.length, input.limit),
+      more: rows.length > input.limit || undefined,
+      people: rows.slice(0, input.limit).map((a) => compact({ when: a.step, date: a.date, becauseOfList: a.list?.name, ...personRow(a.person, n, ctx.timezone) })),
+    };
+  },
+});
+
 export const listTaxonomyOp = defineOp({
   name: "list_taxonomy",
-  title: "List categories, activities and tags",
-  description: "The categories, activities and tags in use, with how many people have each. Use the names as filters in search_people.",
+  title: "List categories, activities, tags and lists",
+  description: "The categories, activities, tags and lists in use, with how many people have each. A list's from/until are the days the user is there. Use the names as filters in search_people.",
   access: "read",
   input: z.object({}),
   async run(ctx) {
@@ -279,10 +314,11 @@ export const listTaxonomyOp = defineOp({
       categories: t.categories.map((c) => ({ name: c.name, people: c.count })),
       activities: t.activities.map((a) => compact({ name: a.name, emoji: a.emoji, people: a.count })),
       tags: t.tags.map((x) => ({ name: x.name, people: x.count })),
+      lists: t.lists.map((l) => compact({ name: l.name, emoji: l.emoji, from: l.startsOn, until: l.endsOn, people: l.count })),
       warmth: ["inner", "active", "dormant", "archive"],
       circles: ["nice_to_know", "hang_out_more", "potential_close"],
     };
   },
 });
 
-export const READ_OPS = [searchPeopleOp, getPersonOp, listNotesOp, recentInteractionsOp, searchNotesOp, peopleByPlaceOp, dueFollowupsOp, listTaxonomyOp] as const;
+export const READ_OPS = [searchPeopleOp, getPersonOp, listNotesOp, recentInteractionsOp, searchNotesOp, peopleByPlaceOp, dueFollowupsOp, peopleToMeetOp, listTaxonomyOp] as const;

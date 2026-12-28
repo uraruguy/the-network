@@ -118,7 +118,7 @@ export function FollowUps() {
   };
 
   const loading = !ready;
-  const { due, week } = splitReminders(data ?? [], now);
+  const { due, week } = splitReminders((data ?? []).filter((r) => r.person.stage !== "to_meet"), now);
 
   return (
     <>

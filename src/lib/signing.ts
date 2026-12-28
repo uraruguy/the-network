@@ -62,9 +62,9 @@ export function verifyAction(parts: string[], exp: number, sig: string, opts: Op
   return false;
 }
 
-/** Link for a digest button. "open" is a plain app link; the others go through the confirm page. */
-export function actionUrl(base: string, reminderId: string, action: "done" | "snooze" | "open") {
+/** Link for a digest button. "open" is a plain app link; the others go through the confirm page. `id`: a reminder's, or a person's for "approached" and "later". */
+export function actionUrl(base: string, id: string, action: "done" | "snooze" | "approached" | "later" | "open") {
   if (action === "open") return `${base}/today`;
-  const { exp, sig } = signAction([reminderId, action]);
-  return `${base}/r/${reminderId}/${action}?exp=${exp}&sig=${sig}`;
+  const { exp, sig } = signAction([id, action]);
+  return `${base}/r/${id}/${action}?exp=${exp}&sig=${sig}`;
 }

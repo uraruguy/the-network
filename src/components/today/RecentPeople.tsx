@@ -9,7 +9,7 @@ import { formatRelative } from "@/lib/format";
 import { useQueryReady } from "@/lib/offline/useCacheReady";
 import { recentPeople, useRecentIds } from "@/lib/people/recent";
 import { useIntentPrefetch } from "@/lib/queries/intent-prefetch";
-import { usePeopleIndex } from "@/lib/queries/people";
+import { useEveryone } from "@/lib/queries/people";
 import type { PersonIndexRow } from "@/lib/queries/types";
 import { flag } from "@/lib/utils";
 import { shortNames } from "./today-data";
@@ -18,7 +18,7 @@ const COUNT = 8;
 
 /** One tap to whoever you had open last. */
 export function RecentPeople() {
-  const index = usePeopleIndex();
+  const index = useEveryone();
   const opened = useRecentIds();
   const ready = useQueryReady(index);
   const people = ready ? recentPeople(index.data ?? [], opened, COUNT) : [];

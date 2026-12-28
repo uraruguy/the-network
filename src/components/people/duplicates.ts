@@ -81,6 +81,7 @@ export const MOVED_LABELS = [
   ["person_categories", "Categories"],
   ["person_tags", "Tags"],
   ["person_activities", "Activities"],
+  ["person_lists", "Lists"],
 ] as const;
 
 export type MovedKind = (typeof MOVED_LABELS)[number][0];
@@ -124,6 +125,7 @@ const FIELD_LABELS: Record<string, string> = {
   followupCadenceDays: "Follow-up rhythm",
   languages: "Languages",
   interests: "Interests",
+  meetReason: "Why you want to meet",
 };
 
 /** Filled-in details, labelled, in FIELD_LABELS order; legacy and bookkeeping fields (hobbies, last interaction) are left out. */

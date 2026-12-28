@@ -32,14 +32,15 @@ export const FILL_FIELDS = [
   "howICanHelp",
   "whatICanAsk",
   "followupCadenceDays",
+  "meetReason",
 ] as const satisfies readonly (keyof Person)[];
 
 const ARRAY_FIELDS = ["hobbies", "languages", "interests"] as const satisfies readonly (keyof Person)[];
 
 /**
  * What the kept person gains from the duplicate: blank scalars filled, list fields unioned, the
- * later last interaction. Never overwrites a value the kept person already has, and never points
- * the kept person's introducer at either of the two. Pure.
+ * later last interaction; if either is in the network, the result is. Never overwrites a value the
+ * kept person already has, and never points the kept person's introducer at either of the two. Pure.
  */
 export function mergePatch(keep: Person, drop: Person): Partial<Person> {
   const patch: Partial<Person> = {};
@@ -51,6 +52,7 @@ export function mergePatch(keep: Person, drop: Person): Partial<Person> {
     if (union.length !== keep[f].length) patch[f] = union;
   }
   if (drop.lastInteractionAt && (!keep.lastInteractionAt || drop.lastInteractionAt > keep.lastInteractionAt)) patch.lastInteractionAt = drop.lastInteractionAt;
+  if (keep.stage === "to_meet" && drop.stage === "network") Object.assign(patch, { stage: drop.stage, joinedAt: drop.joinedAt });
   return patch;
 }
 
@@ -67,7 +69,7 @@ const FACTS_PREFIX = "apple-notes:facts:";
 
 /**
  * Merges person `dropId` into `keepId` (same owner) in one transaction: notes, mentions,
- * reminders, chat threads, categories/tags/activities and introductions move over; two imported
+ * reminders, chat threads, categories/tags/activities/lists and introductions move over; two imported
  * key-facts notes become one; blank fields are filled; import proposals point at the kept person
  * (so a re-import fills them instead of recreating the duplicate); the duplicate is soft-deleted.
  * Without `write` everything is rolled back and only the report is returned.
@@ -116,8 +118,7 @@ export async function mergePeople(db: Db, ownerId: string, keepId: string, dropI
       where m.owner_id = ${ownerId} and m.person_id = ${dropId} and nt.person_id <> ${keepId}
       on conflict do nothing`));
     await tx.execute(sql`delete from note_mentions where owner_id = ${ownerId} and person_id = ${dropId}`);
-    for (const t of ["person_categories", "person_tags", "person_activities"] as const) {
-      const col = t === "person_categories" ? "category_id" : t === "person_tags" ? "tag_id" : "activity_id";
+    for (const [t, col] of [["person_categories", "category_id"], ["person_tags", "tag_id"], ["person_activities", "activity_id"], ["person_lists", "list_id"]] as const) {
       count(t, await tx.execute(sql`
         insert into ${sql.identifier(t)} (owner_id, person_id, ${sql.identifier(col)})
         select owner_id, ${keepId}::uuid, ${sql.identifier(col)} from ${sql.identifier(t)} where owner_id = ${ownerId} and person_id = ${dropId}

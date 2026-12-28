@@ -90,6 +90,7 @@ export function isReplayableWrite(mutationKey: readonly unknown[] | undefined, v
       return op !== "merge";
     case "notes":
     case "activities":
+    case "lists":
     case "settings":
     case "chat":
       return true;

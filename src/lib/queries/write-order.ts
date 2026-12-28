@@ -3,8 +3,8 @@
  *
  * Writes are serialized per mutation scope, and scopes run concurrently when paused writes resume
  * (reconnect, reload). A write normally runs in its own entity's scope (`note:<id>`,
- * `person:<id>`, `reminder:<id>`, `activity:<id>`). When something it references hasn't reached
- * the server yet — a person created offline, a brand-new activity, a note whose first save is
+ * `person:<id>`, `reminder:<id>`, `activity:<id>`, `list:<id>`). When something it references hasn't reached
+ * the server yet — a person created offline, a brand-new activity or list, a note whose first save is
  * queued — it joins the scope that parent's write is queued in, so it can't overtake it (the
  * server would answer 404 or drop the reference). Once an entity's writes sit in a joined scope,
  * its later writes follow them there, keeping per-entity order.
@@ -15,7 +15,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
 
 /** Mutation key root → entity kind. Writes under other roots (tags, inbox…) aren't tracked. */
-const ENTITY_KIND: Record<string, string> = { people: "person", notes: "note", reminders: "reminder", activities: "activity" };
+const ENTITY_KIND: Record<string, string> = { people: "person", notes: "note", reminders: "reminder", activities: "activity", lists: "list" };
 
 /** The entity a write is about — `"<kind>:<id>"`, which is also that entity's own scope id — or null. */
 export function writeEntity(mutationKey: readonly unknown[] | undefined, variables: unknown): string | null {
@@ -82,5 +82,6 @@ export function waitForParent(qc: QueryClient, error: unknown, parent: string | 
 
 export const personEntity = (id: string | null | undefined) => (id ? `person:${id}` : null);
 export const activityEntity = (id: string) => `activity:${id}`;
+export const listEntity = (id: string) => `list:${id}`;
 export const noteEntity = (id: string | null | undefined) => (id ? `note:${id}` : null);
 export const reminderEntity = (id: string) => `reminder:${id}`;

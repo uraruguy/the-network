@@ -8,6 +8,7 @@ const tags = vi.hoisted(() => ({
     categories: [{ id: "c1", name: "Mentor", count: 3 }],
     activities: [{ id: "a1", name: "Hiking", emoji: "🥾", count: 2 }],
     tags: [{ id: "t1", name: "climber", count: 1 }],
+    lists: [],
   })),
 }));
 vi.mock("@/lib/data/tags", () => tags);
@@ -29,12 +30,17 @@ const EXPECTED = [
   "search_notes",
   "people_by_place",
   "due_followups",
+  "people_to_meet",
   "list_taxonomy",
   "add_note",
   "create_person",
   "update_person",
   "create_followup",
   "complete_followup",
+  "add_person_to_meet",
+  "mark_approached",
+  "mark_met",
+  "save_list",
 ];
 
 beforeEach(() => vi.clearAllMocks());
@@ -61,7 +67,7 @@ describe("operation catalogue", () => {
 
 describe("toAiSdkTools", () => {
   it("includes write tools only for write-scoped contexts", () => {
-    expect(Object.keys(toAiSdkTools(ctx(["network:read"])))).toEqual(EXPECTED.slice(0, 8));
+    expect(Object.keys(toAiSdkTools(ctx(["network:read"])))).toEqual(EXPECTED.slice(0, 9));
     expect(Object.keys(toAiSdkTools(ctx(["network:read", "network:write"])))).toEqual(EXPECTED);
   });
 

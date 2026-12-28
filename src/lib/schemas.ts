@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CIRCLES, NOTE_KINDS, RECURRENCE, WARMTH } from "@/lib/constants";
+import { CIRCLES, NOTE_KINDS, RECURRENCE, STAGES, WARMTH } from "@/lib/constants";
 import { MAX_BASE_VERSIONS } from "@/lib/notes/version";
 
 /*
@@ -72,17 +72,25 @@ const personFields = {
   whatICanAsk: optStr,
   followupCadenceDays: z.number().int().positive().max(3650).nullish(),
   nextFollowupAt: isoDateTime.nullish(),
+  /** Why the owner wants to meet them. */
+  meetReason: optStr,
+  /** Replaces the lists the person is on. */
+  listIds: z.array(uuid).max(100),
 };
 
 export const personInput = z.object({
   ...personFields,
   /** Optional client-generated id (offline creation). Re-sending the same id is idempotent. */
   id: uuid.optional(),
+  /** Only settable here: moving someone between stages goes through /api/people/[id]/meet, which logs it. */
+  stage: z.enum(STAGES).optional(),
   warmth: personFields.warmth.default("active"),
   categoryIds: personFields.categoryIds.default([]),
   activityIds: personFields.activityIds.optional(),
   tagNames: personFields.tagNames.optional(),
   hobbies: personFields.hobbies.optional(),
+  listIds: personFields.listIds.optional(),
+  meetReason: personFields.meetReason.optional(),
   languages: personFields.languages.default([]),
   interests: personFields.interests.default([]),
 });
@@ -91,6 +99,11 @@ export type PersonData = z.output<typeof personInput>;
 export const personPatch = z.object(personFields).partial();
 export type PersonPatch = z.input<typeof personPatch>;
 export type PersonPatchData = z.output<typeof personPatch>;
+
+/** "We met": the day it happened (default today, on the owner's calendar). */
+export const meetInput = z.object({ metAt: optDate });
+/** "Approached", for someone without a follow-up to mark done. Ids as in `reminderAction`'s "done". */
+export const approachInput = z.object({ completionId: uuid.optional(), noteId: uuid.nullish() });
 
 /* ------------------------------------------------------------------ */
 /*  Notes                                                              */
@@ -211,6 +224,14 @@ export const activityInput = z.object({
 export const activityPatch = z.object({ name: name60, emoji, sort: z.number().int() }).partial();
 export type ActivityInput = z.input<typeof activityInput>;
 export type ActivityPatch = z.input<typeof activityPatch>;
+
+const listDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish();
+/** `startsOn`/`endsOn`: the first and last day the owner is there. */
+const listFields = { name: name60, emoji, startsOn: listDate, endsOn: listDate };
+export const listInput = z.object({ ...listFields, id: uuid.optional() });
+export const listPatch = z.object({ ...listFields, emoji: emoji.optional() }).partial();
+export type ListInput = z.input<typeof listInput>;
+export type ListPatch = z.input<typeof listPatch>;
 
 export const reorderInput = z.object({ ids: z.array(uuid).min(1).max(500) });
 

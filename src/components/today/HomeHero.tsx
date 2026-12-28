@@ -11,6 +11,7 @@ import { formatDate } from "@/lib/format";
 import { MQ } from "@/lib/media";
 import { useReadyData } from "@/lib/offline/useCacheReady";
 import { useProfile, useStats } from "@/lib/queries/misc";
+import { useApproachPlan } from "@/lib/queries/to-meet";
 import { greeting } from "./today-data";
 
 /**
@@ -65,6 +66,7 @@ function Greeting() {
 function Counts() {
   const stats = useReadyData(useStats());
   const due = stats ? stats.overdue + stats.dueToday : 0;
+  const approach = useApproachPlan().plan.filter((a) => a.step === "today").length;
   const link = "rounded-xs hover:text-fg";
   return (
     <p className="mt-1 min-h-5 text-subhead text-fg-2 tabular-nums">
@@ -77,6 +79,14 @@ function Counts() {
           <Link href="/globe" transitionTypes={TAB} className={link}>
             {stats.cities.toLocaleString("en")} {stats.cities === 1 ? "city" : "cities"}
           </Link>
+          {approach > 0 && (
+            <>
+              {" · "}
+              <a href="#approach" className="rounded-xs font-medium text-accent-text">
+                {approach} to approach
+              </a>
+            </>
+          )}
           {due > 0 && (
             <>
               {" · "}

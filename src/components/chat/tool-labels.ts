@@ -16,12 +16,17 @@ const LABELS: Record<string, Labels> = {
   search_notes: { running: "Searching notes", done: "Searched notes", failed: "Couldn't search notes", summary: count("match", "matches") },
   people_by_place: { running: "Searching nearby", done: "Searched nearby", failed: "Couldn't find that place", summary: count("person", "people") },
   due_followups: { running: "Checking follow-ups", done: "Checked follow-ups", failed: "Couldn't check follow-ups", summary: count("follow-up") },
+  people_to_meet: { running: "Checking who to meet", done: "Checked who to meet", failed: "Couldn't check who to meet", summary: count("person", "people") },
   list_taxonomy: { running: "Reading categories", done: "Read categories", failed: "Couldn't read categories" },
   add_note: { running: "Adding note", done: "Note added", failed: "Couldn't add note", summary: (o) => (typeof o.person === "string" ? o.person : null) },
   create_person: { running: "Adding person", done: "Person added", failed: "Couldn't add person", summary: (o) => (typeof o.name === "string" ? o.name : null) },
   update_person: { running: "Updating person", done: "Person updated", failed: "Couldn't update person", summary: (o) => (typeof o.name === "string" ? o.name : null) },
   create_followup: { running: "Scheduling follow-up", done: "Follow-up scheduled", failed: "Couldn't schedule follow-up", summary: (o) => (typeof o.person === "string" ? o.person : null) },
   complete_followup: { running: "Completing follow-up", done: "Follow-up done", failed: "Couldn't complete follow-up" },
+  add_person_to_meet: { running: "Adding to To meet", done: "Added to To meet", failed: "Couldn't add to To meet", summary: (o) => (typeof o.name === "string" ? o.name : null) },
+  mark_approached: { running: "Marking approached", done: "Marked approached", failed: "Couldn't mark approached", summary: (o) => (typeof o.name === "string" ? o.name : null) },
+  mark_met: { running: "Moving into your network", done: "Moved into your network", failed: "Couldn't move into your network", summary: (o) => (typeof o.name === "string" ? o.name : null) },
+  save_list: { running: "Saving list", done: "List saved", failed: "Couldn't save list", summary: (o) => (typeof o.name === "string" ? o.name : null) },
 };
 
 export type ToolState = "running" | "done" | "failed";
@@ -36,4 +41,4 @@ export function toolLabel(name: string, state: ToolState, output?: unknown): { l
   return { label: l.done, detail: o && l.summary ? l.summary(o) : null, error: null };
 }
 
-export const isWriteTool = (name: string) => ["add_note", "create_person", "update_person", "create_followup", "complete_followup"].includes(name);
+export const isWriteTool = (name: string) => ["add_note", "create_person", "update_person", "create_followup", "complete_followup", "add_person_to_meet", "mark_approached", "mark_met", "save_list"].includes(name);

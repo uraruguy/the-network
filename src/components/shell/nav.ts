@@ -20,7 +20,7 @@ const preloadChat = () => void import("@/components/chat/ChatView").catch(() => 
 
 export const NAV: readonly NavItem[] = [
   { href: "/today", label: "Home", icon: House },
-  { href: "/people", label: "People", icon: Users },
+  { href: "/people", label: "People", icon: Users, also: ["/to-meet"] },
   { href: "/globe", label: "Globe", icon: Globe2, also: ["/graph"], preload: preloadGlobe },
   { href: "/chat", label: "Chat", icon: MessageCircle, preload: preloadChat },
   { href: "/settings", label: "Settings", icon: Settings },

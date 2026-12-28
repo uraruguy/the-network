@@ -29,13 +29,14 @@ export type FilterBarProps = {
 };
 
 /**
- * Search + facets (Category / Warmth / Activities / Tags / City), multi-select with live counts.
+ * Search + facets (Category / Warmth / Activities / Tags / City / Lists), multi-select with live counts.
  * Page: sticky; facets are pills from `sm` up, on phones a Filters sheet with the active values as
  * chips below the field. `variant="map"` is the compact glass version over the globe.
  */
-export function FilterBar({ filters, onChange, people, facets = FACETS, variant = "page", sort, onSortChange, searchPlaceholder = "Search people", searchRef }: FilterBarProps) {
+export function FilterBar({ filters, onChange, people, facets: all = FACETS, variant = "page", sort, onSortChange, searchPlaceholder = "Search people", searchRef }: FilterBarProps) {
   const map = variant === "map";
   const options = useFacetOptions(people);
+  const facets = all.filter((f) => f !== "list" || options.list.length || filters.listIds.length);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   // The facets alone, same object while only the search changes: pills and chips stay out of typing.

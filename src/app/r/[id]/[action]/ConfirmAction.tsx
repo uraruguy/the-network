@@ -5,13 +5,17 @@ import { useState } from "react";
 import { buttonVariants, GlassButton } from "@/components/glass/GlassButton";
 import { cn } from "@/lib/utils";
 
-type Signed = { action: "done" | "snooze"; exp: number; sig: string };
+type Action = "done" | "snooze" | "approached" | "later";
+type Signed = { action: Action; exp: number; sig: string };
 
-const LABEL = { done: "Mark as done", snooze: "Snooze 1 week" } as const;
-const RESULT = {
+const LABEL: Record<Action, string> = { done: "Mark as done", snooze: "Snooze 1 week", approached: "I’ve reached out", later: "Remind me in a week" };
+const completes = (action: Action) => action === "done" || action === "approached";
+const RESULT: Record<Action, (name: string) => { title: string; text: string }> = {
   done: (name: string) => ({ title: "Done", text: `${name} is off your list.` }),
   snooze: (name: string) => ({ title: "Snoozed", text: `${name} will be back in a week.` }),
-} as const;
+  approached: (name: string) => ({ title: "Nice", text: `Noted: you reached out to ${name}.` }),
+  later: (name: string) => ({ title: "Later, then", text: `${name} will be back in a week.` }),
+};
 
 /**
  * The two buttons on the e-mail confirm page. Each is a real form posting the signed link, so it
@@ -48,7 +52,7 @@ export function ConfirmAction({ id, primary, secondary, name }: { id: string; pr
     return (
       <div className="flex flex-col items-center gap-3 py-2 text-center" role="status">
         <div className="grid size-12 place-items-center rounded-full bg-success-soft text-success" aria-hidden>
-          {done === "done" ? <Check size={24} strokeWidth={2.6} /> : <CalendarClock size={22} />}
+          {completes(done) ? <Check size={24} strokeWidth={2.6} /> : <CalendarClock size={22} />}
         </div>
         <div>
           <p className="text-headline text-fg">{r.title}</p>
@@ -64,7 +68,7 @@ export function ConfirmAction({ id, primary, secondary, name }: { id: string; pr
       <input type="hidden" name="exp" value={signed.exp} />
       <input type="hidden" name="sig" value={signed.sig} />
       <GlassButton type="submit" variant={variant} size="lg" className="w-full" loading={busy === signed.action} disabled={!!busy && busy !== signed.action}>
-        {signed.action === "done" ? <Check size={18} strokeWidth={2.6} /> : <CalendarClock size={18} />}
+        {completes(signed.action) ? <Check size={18} strokeWidth={2.6} /> : <CalendarClock size={18} />}
         {LABEL[signed.action]}
       </GlassButton>
     </form>

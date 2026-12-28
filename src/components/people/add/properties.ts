@@ -4,20 +4,32 @@
  */
 import { formatBirthday } from "@/components/ui/date/birthday";
 import { fromISODate } from "@/components/ui/date/presets";
+import type { Stage } from "@/lib/constants";
 import { formatShortDate } from "@/lib/format";
 import { CIRCLE_META, flag, WARMTH_META } from "@/lib/utils";
 import { emptyPerson, type PersonFormValues } from "../PersonForm";
 
-export const PROPERTIES = ["city", "work", "activities", "categories", "tags", "met", "followUp", "contact", "birthday", "warmth", "circle", "about", "help"] as const;
-export type PropertyId = (typeof PROPERTIES)[number];
+export const PROPERTIES = ["city", "work", "activities", "categories", "tags", "met", "followUp", "contact", "birthday", "warmth", "circle", "about", "help", "lists"] as const;
+export type PropertyId = (typeof PROPERTIES)[number] | "why";
+/** For someone to meet: where and when first, and nothing that needs having met. */
+const TO_MEET: readonly PropertyId[] = ["lists", "followUp", "city", "work", "contact", "categories", "tags", "activities", "about"];
+
+/** The chips of the composer. Editing leaves out the follow-up; adding asks "why" in the note field. */
+export function propertiesFor(stage: Stage, mode: "add" | "edit"): readonly PropertyId[] {
+  const ids: readonly PropertyId[] = stage === "to_meet" ? (mode === "edit" ? ["why", ...TO_MEET] : TO_MEET) : PROPERTIES;
+  return mode === "edit" ? ids.filter((id) => id !== "followUp") : ids;
+}
+
+export const WHY_PLACEHOLDER = "Why do you want to meet? What would you talk about?";
 
 /** A follow-up to create with the person: a local day and what it is about. */
 type FollowUp = { date: string; message: string };
-export type ComposerValues = PersonFormValues & { followUp: FollowUp | null };
+export type ComposerValues = PersonFormValues & { followUp: FollowUp | null; stage: Stage };
 
 type Lookups = {
   categories?: readonly { id: string; name: string }[];
   activities?: readonly { id: string; name: string; emoji: string | null }[];
+  lists?: readonly { id: string; name: string }[];
   now?: number;
 };
 
@@ -59,12 +71,16 @@ export function propertyValue(id: PropertyId, v: ComposerValues, l: Lookups = {}
       return v.circle ? CIRCLE_META[v.circle].short : "";
     case "about":
       return few([...v.languages, ...v.interests]);
+    case "lists":
+      return few(named(v.listIds, l.lists, v.listIds.length === 1 ? "list" : "lists"));
+    case "why":
+      return v.meetReason.trim();
     case "help":
       return join([v.howICanHelp.trim(), v.whatICanAsk.trim()]);
   }
 }
 
-const pick = <K extends keyof ComposerValues>(...ks: K[]) => Object.fromEntries(ks.map((k) => [k, k === "followUp" ? null : emptyPerson[k as keyof PersonFormValues]])) as Pick<ComposerValues, K>;
+const pick = <K extends Exclude<keyof ComposerValues, "stage">>(...ks: K[]) => Object.fromEntries(ks.map((k) => [k, k === "followUp" ? null : emptyPerson[k as keyof PersonFormValues]])) as Pick<ComposerValues, K>;
 
 const CLEAR: Record<PropertyId, Partial<ComposerValues>> = {
   city: pick("homeLocation"),
@@ -80,6 +96,8 @@ const CLEAR: Record<PropertyId, Partial<ComposerValues>> = {
   circle: pick("circle"),
   about: pick("languages", "interests"),
   help: pick("howICanHelp", "whatICanAsk"),
+  lists: pick("listIds"),
+  why: pick("meetReason"),
 };
 
 /** The patch that empties a property (warmth goes back to its default). */

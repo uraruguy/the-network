@@ -6,6 +6,7 @@ import { CategoryIcon } from "@/components/people/CategoryIcon";
 import { WARMTH } from "@/lib/constants";
 import { paletteVar } from "@/lib/constants/palette";
 import { citiesOf, type Facet, type PeopleRow } from "@/lib/filters/people-filters";
+import { useLists } from "@/lib/queries/lists";
 import { useCategories } from "@/lib/queries/people";
 import { useActivities, useTags } from "@/lib/queries/taxonomy";
 import { flag, WARMTH_META } from "@/lib/utils";
@@ -29,11 +30,11 @@ export type FacetOption = {
 export type FacetOptions = Record<Facet, FacetOption[]>;
 
 /** Long, open-ended facets get a search field and selected-first ordering. */
-export const SEARCHABLE: Record<Facet, boolean> = { category: false, warmth: false, activity: true, tag: true, city: true };
+export const SEARCHABLE: Record<Facet, boolean> = { category: false, warmth: false, activity: true, tag: true, city: true, list: false };
 
 /**
  * Display order for a facet's options, captured when a picker opens so rows don't jump while you
- * tick: categories/warmth keep their natural order; activities keep the user's order with
+ * tick: categories, warmth and lists keep their natural order; activities keep the user's order with
  * selected first and empty ones last; tags and cities go selected first, then most people.
  */
 export function freezeOrder(facet: Facet, options: readonly FacetOption[], selected: readonly string[], counts: ReadonlyMap<string, number>): Map<string, number> {
@@ -49,7 +50,7 @@ export function freezeOrder(facet: Facet, options: readonly FacetOption[], selec
   return new Map(sorted.map((o, i) => [o.value, i]));
 }
 
-const UNKNOWN_LABEL: Record<Facet, string> = { category: "Unknown category", warmth: "Unknown", activity: "Unknown activity", tag: "Unknown tag", city: "Unknown city" };
+const UNKNOWN_LABEL: Record<Facet, string> = { category: "Unknown category", warmth: "Unknown", activity: "Unknown activity", tag: "Unknown tag", city: "Unknown city", list: "Unknown list" };
 
 /**
  * `options` plus a row for every selected value that no longer exists (a deleted tag in an old
@@ -86,11 +87,18 @@ export function WarmthSwatch({ color, className }: { color: string; className?: 
   return <span aria-hidden className={className ?? "size-2.5 shrink-0 rounded-full"} style={{ background: color }} />;
 }
 
+const EmojiSlot = ({ emoji }: { emoji: string | null }) => (
+  <span aria-hidden className="grid size-6 shrink-0 place-items-center text-callout">
+    {emoji || <span className="size-1.5 rounded-full bg-fg-4" />}
+  </span>
+);
+
 /** Options for every facet, from the taxonomy caches and (for cities) the people index itself. */
 export function useFacetOptions(people: readonly PeopleRow[]): FacetOptions {
   const { data: categories } = useCategories();
   const { data: activities } = useActivities();
   const { data: tags } = useTags();
+  const { data: lists } = useLists();
   return useMemo(() => {
     const category = [...(categories ?? [])]
       .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))
@@ -122,11 +130,7 @@ export function useFacetOptions(people: readonly PeopleRow[]): FacetOptions {
           value: a.id,
           label: a.name,
           glyph: a.emoji ?? undefined,
-          leading: (
-            <span aria-hidden className="grid size-6 shrink-0 place-items-center text-callout">
-              {a.emoji ?? <span className="size-1.5 rounded-full bg-fg-4" />}
-            </span>
-          ),
+          leading: <EmojiSlot emoji={a.emoji} />,
         }),
       );
     const tag = [...(tags ?? [])]
@@ -151,15 +155,12 @@ export function useFacetOptions(people: readonly PeopleRow[]): FacetOptions {
         label: l.name,
         detail: l.country,
         glyph: f || undefined,
-        leading: (
-          <span aria-hidden className="grid size-6 shrink-0 place-items-center text-callout">
-            {f || <span className="size-1.5 rounded-full bg-fg-4" />}
-          </span>
-        ),
+        leading: <EmojiSlot emoji={f} />,
       });
     });
-    return { category, warmth, activity, tag, city };
-  }, [categories, activities, tags, people]);
+    const list = (lists ?? []).map((l) => opt({ value: l.id, label: l.name, glyph: l.emoji ?? undefined, leading: <EmojiSlot emoji={l.emoji} /> }));
+    return { category, warmth, activity, tag, city, list };
+  }, [categories, activities, tags, lists, people]);
 }
 
 /** Pill text for a facet's selection: "Filter name", "⚽️ Football", "Activities · 2". */

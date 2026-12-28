@@ -9,6 +9,7 @@ import { ToggleChip } from "@/components/ui/ToggleChip";
 import { useNow } from "@/lib/clock";
 import { useTags } from "@/lib/queries/taxonomy";
 import { cn } from "@/lib/utils";
+import { ListPicker } from "@/components/to-meet/ListPicker";
 import { ActivityPicker } from "../ActivityPicker";
 import { CategoryPicker } from "../CategoryPicker";
 import { CirclePicker } from "../CirclePicker";
@@ -17,7 +18,7 @@ import type { PersonFormErrors, PersonFormValues } from "../PersonForm";
 import { PersonPicker } from "../PersonPicker";
 import { TagInput } from "../TagInput";
 import { WarmthPicker } from "../WarmthPicker";
-import type { ComposerValues, PropertyId } from "./properties";
+import { WHY_PLACEHOLDER, type ComposerValues, type PropertyId } from "./properties";
 
 type EditorProps = {
   values: ComposerValues;
@@ -83,7 +84,7 @@ function FollowUpEditor({ values: v, onChange }: EditorProps) {
         })}
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
-        <DateField value={v.followUp?.date ?? null} onChange={set} min={toISODate(addDays(today, 1))} clearable label="Follow up on" placeholder="Pick a date" />
+        <DateField value={v.followUp?.date ?? null} onChange={set} min={toISODate(addDays(today, 1))} clearable label={v.stage === "to_meet" ? "Approach on" : "Follow up on"} placeholder="Pick a date" />
         <GlassInput
           value={message}
           onChange={(e) => v.followUp && onChange({ followUp: { ...v.followUp, message: e.target.value } })}
@@ -192,6 +193,10 @@ export function PropertyEditor({ id, ...p }: EditorProps & { id: PropertyId }): 
           </Row>
         </div>
       );
+    case "lists":
+      return <ListPicker value={v.listIds} onChange={(listIds) => onChange({ listIds })} />;
+    case "why":
+      return <GlassTextarea {...text("meetReason", "Why you want to meet")} placeholder={WHY_PLACEHOLDER} rows={3} className="min-h-0" />;
     case "help":
       return (
         <div className="space-y-3">

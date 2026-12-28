@@ -120,6 +120,7 @@ export async function POST(req: Request) {
     city: p.homeLocation ? `${p.homeLocation.name}${p.homeLocation.countryCode ? `/${p.homeLocation.countryCode}` : ""}` : null,
     categories: p.categoryIds.map((id) => names.categories.get(id)).filter((n): n is string => !!n),
     tags: p.tagIds.map((id) => names.tags.get(id)).filter((n): n is string => !!n),
+    toMeet: p.stage === "to_meet",
   }));
   const focus = focusId ? people.find((p) => p.id === focusId) : undefined;
   const instructions = buildSystem({
@@ -129,6 +130,7 @@ export async function POST(req: Request) {
     categories: taxonomy.categories.map((c) => c.name),
     activities: taxonomy.activities.map((a) => ({ name: a.name, emoji: a.emoji })),
     tags: taxonomy.tags.map((t) => t.name),
+    lists: taxonomy.lists.map((l) => l.name),
     people,
     focus: focus ? { id: focus.id, name: focus.name } : null,
   });
