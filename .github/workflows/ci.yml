@@ -92,8 +92,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Database tests (test/db.integration.test.ts)
-        run: pnpm exec vitest run test/db.integration.test.ts
+      - name: Database tests (test/*.integration.test.ts)
+        run: pnpm exec vitest run test/db.integration.test.ts test/to-meet.integration.test.ts
 
       - name: Stop Postgres
         if: always()
