@@ -508,7 +508,9 @@ export function registerPeopleMutations(qc: QueryClient) {
     onMutate: async ({ id, metAt }: MeetVars) => {
       const now = new Date().toISOString();
       const day = new Date(`${metAt}T12:00`).toISOString();
-      patchCached(qc, id, { stage: "network", joinedAt: now, metAt, lastInteractionAt: day < now ? day : now, nextFollowupAt: null });
+      const before = qc.getQueryData<PersonIndexRow[]>(keys.peopleIndex())?.find((r) => r.id === id)?.lastInteractionAt;
+      const last = Math.max(Date.parse(day < now ? day : now), before ? +new Date(before) : 0);
+      patchCached(qc, id, { stage: "network", joinedAt: now, metAt, lastInteractionAt: new Date(last).toISOString(), nextFollowupAt: null });
       qc.setQueryData<PersonDetailApi>(keys.person(id), (p) => (p ? { ...p, reminders: [] } : p));
       removeReminderRows(qc, id);
     },

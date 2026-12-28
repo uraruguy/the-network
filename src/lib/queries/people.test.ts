@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keys } from "./keys";
 import { LIST_MUT } from "./lists";
 import { personDetailQuery, personWrites, prefetchPerson, registerPeopleMutations } from "./people";
-import { applyReminderChange } from "./reminders";
+import { applyHistoryChange, applyReminderChange } from "./reminders";
 import type { PersonDetailApi, PersonIndexRow } from "./types";
 import { retryWrite } from "./write-order";
 
@@ -122,6 +122,12 @@ describe("someone whose profile was never opened", () => {
     fetchMock.mockImplementation(() => new Promise(() => {}));
     personWrites(qc).update(A, { listIds: ["l1"] });
     await vi.waitFor(() => expect(row().listIds).toEqual(["l1"]));
+  });
+
+  it("keeps when they were last approached when an entry goes and the rest isn't known", () => {
+    qc.setQueryData(keys.peopleIndex(), [{ id: A, approachedAt: "2026-12-01T10:00:00.000Z" }]);
+    applyHistoryChange(qc, A, { type: "remove", id: "c1" });
+    expect(row().approachedAt).toBe("2026-12-01T10:00:00.000Z");
   });
 
   it("moves their next follow-up with their reminders", () => {

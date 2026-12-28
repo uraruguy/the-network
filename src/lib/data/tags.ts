@@ -13,7 +13,7 @@ import { listLists } from "./lists";
 
 const { tags, personTags, people } = schema;
 
-export const tagCount = sql<number>`(select count(*)::int from ${personTags} pt join ${people} p on p.id = pt.person_id and p.deleted_at is null and p.stage = 'network' where pt.tag_id = ${qcol(tags.id)})`;
+export const tagCount = sql<number>`(select count(*)::int from ${personTags} pt join ${people} p on p.id = pt.person_id and p.deleted_at is null where pt.tag_id = ${qcol(tags.id)})`;
 
 const columns = { id: tags.id, name: tags.name, color: tags.color };
 export type TagRow = { id: string; name: string; color: string | null; count: number };

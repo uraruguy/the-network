@@ -1,10 +1,12 @@
 "use client";
+import { useQueryClient } from "@tanstack/react-query";
 import { lazy, useCallback, useMemo, useState, type ReactNode } from "react";
 import { firstName } from "@/components/people/first-name";
 import { toast } from "@/components/ui/Toast";
 import { WhenOpened } from "@/components/ui/WhenOpened";
 import { useOnIdle } from "@/lib/idle";
-import { useReminders } from "@/lib/queries/reminders";
+import { keys } from "@/lib/queries/keys";
+import type { ReminderWithPerson } from "@/lib/queries/reminders";
 import { useToMeetWrites } from "@/lib/queries/to-meet";
 import type { PersonIndexRow } from "@/lib/queries/types";
 
@@ -21,16 +23,18 @@ export type ApproachActions = Record<Which, (person: ApproachPerson) => void>;
 
 /** What you can do with someone to meet, and the sheets it opens (render `sheets` once). */
 export function useApproachActions(): { actions: ApproachActions; sheets: ReactNode } {
+  const qc = useQueryClient();
   const writes = useToMeetWrites();
   const [person, setPerson] = useState<ApproachPerson | null>(null);
   const [sheet, setSheet] = useState<Which | null>(null);
-  const { data: open } = useReminders();
+  const [reminderId, setReminderId] = useState<string>();
   useOnIdle(() => [loadDone, loadFollowUp, loadLists].forEach((load) => load().catch(() => {})));
 
   const opener = useCallback((which: Which) => (p: ApproachPerson) => {
     setPerson(p);
+    setReminderId(qc.getQueryData<ReminderWithPerson[]>(keys.reminders({}))?.find((r) => r.personId === p.id)?.id);
     setSheet(which);
-  }, []);
+  }, [qc]);
   const actions = useMemo(() => ({ approach: opener("approach"), meet: opener("meet"), date: opener("date"), lists: opener("lists") }), [opener]);
   const toggle = (which: Which) => (on: boolean) => setSheet((s) => (on ? which : s === which ? null : s));
   const name = person?.displayName ?? "";
@@ -65,7 +69,7 @@ export function useApproachActions(): { actions: ApproachActions; sheets: ReactN
         )}
       </WhenOpened>
       <WhenOpened open={sheet === "date"}>
-        {(shown) => <FollowUpSheet open={shown} onOpenChange={toggle("date")} personId={person?.id ?? ""} personName={name} toMeet={!known} reminderId={open?.find((r) => r.personId === person?.id)?.id} />}
+        {(shown) => <FollowUpSheet open={shown} onOpenChange={toggle("date")} personId={person?.id ?? ""} personName={name} toMeet={!known} reminderId={reminderId} />}
       </WhenOpened>
       <WhenOpened open={sheet === "lists"}>{(shown) => <PersonListsSheet open={shown} onOpenChange={toggle("lists")} person={person} />}</WhenOpened>
     </>

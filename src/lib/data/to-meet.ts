@@ -6,7 +6,7 @@ import { localDate, safeTimeZone, zonedTimeToUtc, type ISODate } from "@/lib/tim
 import { forgetContact } from "./last-contact";
 import { listLists, type ListRow } from "./lists";
 import { getPerson, listPeopleIndex, OPEN_REMINDER_STATUSES, type PersonIndexRow } from "./people";
-import { completeReminder, createReminder, ownerTimeZone, ownNoteId, snoozeUntil, type CompleteOptions } from "./reminders";
+import { completeReminder, createReminder, ownerTimeZone, ownNoteId, rescheduleReminder, snoozeUntil, type CompleteOptions } from "./reminders";
 
 /*
  * The path from "I want to meet them" to "in my network": approached (a follow-up history entry,
@@ -71,8 +71,9 @@ const touched = (at: Date) => sql`greatest(coalesce(${people.lastInteractionAt},
 
 /** "Not today": a follow-up `days` from now, which takes them out of their list's queue until then. */
 export async function postponeApproach(ownerId: string, personId: string, days: number, id?: string) {
-  const dueAt = snoozeUntil(days, await ownerTimeZone(ownerId)).toISOString();
-  return createReminder(ownerId, { id, personId, dueAt, message: null, recurrence: "none" });
+  const dueAt = snoozeUntil(days, await ownerTimeZone(ownerId));
+  const reminder = await createReminder(ownerId, { id, personId, dueAt: dueAt.toISOString(), message: null, recurrence: "none" });
+  return reminder?.status === "done" ? rescheduleReminder(ownerId, reminder.id, dueAt) : reminder;
 }
 
 /**

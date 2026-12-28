@@ -94,14 +94,14 @@ function stripPerson(r: Record<string, unknown>) {
 
 /** Applies one change to the person's cached follow-up history (and its count), and to their index row's `approachedAt`. */
 export function applyHistoryChange(qc: QueryClient, personId: string, change: HistoryChange) {
-  let approachedAt = change.type === "add" ? change.entry.completedAt : null;
+  let approachedAt: string | Date | null | undefined = change.type === "add" ? change.entry.completedAt : undefined;
   qc.setQueryData<PersonDetailApi>(keys.person(personId), (p) => {
     if (!p) return p;
     const { history, count } = applyHistory((p.history ?? []) as unknown as HistoryEntry[], p.historyCount ?? 0, change);
     approachedAt = history[0]?.completedAt ?? null;
     return { ...p, history, historyCount: count } as unknown as PersonDetailApi;
   });
-  if (change.type === "note") return;
+  if (change.type === "note" || approachedAt === undefined) return;
   qc.setQueryData<PersonIndexRow[]>(keys.peopleIndex(), (rows) => rows?.map((r) => (r.id === personId ? ({ ...r, approachedAt } as PersonIndexRow) : r)));
 }
 
@@ -205,7 +205,6 @@ export function registerReminderMutations(qc: QueryClient) {
       api.post<ReminderWithPerson>("/api/reminders", input).catch((e: unknown) => {
         throw waitForParent(qc, e, personEntity(input.personId));
       }),
-    // A 404 while the person's create is still queued waits for it; anything else a few times.
     retry: retryWrite,
     onMutate: async (v: CreateReminderVars) => {
       const now = new Date().toISOString();

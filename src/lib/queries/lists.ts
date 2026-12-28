@@ -68,8 +68,7 @@ export function useListWrites() {
       create(input: Omit<ListInput, "id">): string {
         const same = qc.getQueryData<ListRow[]>(keys.lists())?.find((l) => normalizeForSearch(l.name) === normalizeForSearch(input.name));
         if (same) {
-          const { name: _name, ...rest } = input;
-          const patch = Object.fromEntries(Object.entries(rest).filter(([, v]) => v)) as ListPatch;
+          const patch: ListPatch = { ...(input.emoji && { emoji: input.emoji }), ...(input.startsOn && { startsOn: input.startsOn, endsOn: input.endsOn ?? null }) };
           if (Object.keys(patch).length) run(LIST_MUT.update, { id: same.id, patch });
           return same.id;
         }

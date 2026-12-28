@@ -39,7 +39,7 @@ function snapshot(qc: QueryClient, id: string): () => void {
   const open = qc.getQueryData<PersonDetailApi>(keys.person(id))?.reminders;
   const lists = qc.getQueriesData<ReminderWithPerson[]>({ queryKey: ["reminders"] }).map(([key, list]) => [key, list?.filter((r) => r.personId === id) ?? []] as const);
   return () => {
-    if (row) patchCached(qc, id, { lastInteractionAt: row.lastInteractionAt, nextFollowupAt: row.nextFollowupAt });
+    if (row) patchCached(qc, id, { lastInteractionAt: row.lastInteractionAt, nextFollowupAt: row.nextFollowupAt, approachedAt: row.approachedAt });
     if (open) qc.setQueryData<PersonDetailApi>(keys.person(id), (p) => p && { ...p, reminders: open });
     for (const [key, mine] of lists) {
       if (mine.length) qc.setQueryData<ReminderWithPerson[]>(key, (list = []) => [...list.filter((r) => r.personId !== id), ...mine].sort((a, b) => +new Date(a.dueAt) - +new Date(b.dueAt)));

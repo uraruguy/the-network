@@ -8,7 +8,7 @@ import { slugify } from "@/lib/text";
 
 const { activities, personActivities, people } = schema;
 
-export const activityCount = sql<number>`(select count(*)::int from ${personActivities} pa join ${people} p on p.id = pa.person_id and p.deleted_at is null and p.stage = 'network' where pa.activity_id = ${qcol(activities.id)})`;
+export const activityCount = sql<number>`(select count(*)::int from ${personActivities} pa join ${people} p on p.id = pa.person_id and p.deleted_at is null where pa.activity_id = ${qcol(activities.id)})`;
 
 const columns = { id: activities.id, name: activities.name, slug: activities.slug, emoji: activities.emoji, sort: activities.sort };
 export type ActivityRow = { id: string; name: string; slug: string; emoji: string | null; sort: number; count: number };

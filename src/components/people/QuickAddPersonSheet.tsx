@@ -6,6 +6,7 @@ import { digestTime, toDueAt } from "@/components/followups/recurrence";
 import { toast } from "@/components/ui/Toast";
 import { noteFromText } from "@/lib/notes/from-text";
 import type { Stage } from "@/lib/constants";
+import { useLists } from "@/lib/queries/lists";
 import { useProfile } from "@/lib/queries/misc";
 import { saveNote } from "@/lib/queries/notes";
 import { useEveryone, usePersonWrites } from "@/lib/queries/people";
@@ -38,12 +39,13 @@ export function QuickAddPersonSheet({ open, onOpenChange, name = "", stage = "ne
   const { data: profile } = useProfile();
   // Mounted closed long before it opens: fold the names for the "already in your network" hint now, not on a keystroke.
   const { data: index } = useEveryone();
+  const { data: lists } = useLists();
   useEffect(() => {
     if (!index) return;
     const t = setTimeout(() => existingMatch(index, "warm up"), 2000);
     return () => clearTimeout(t);
   }, [index]);
-  const initial = useMemo<ComposerValues>(() => ({ ...emptyPerson, displayName: name, listIds: listIds ?? [], stage, followUp: null }), [name, stage, listIds]);
+  const initial = useMemo<ComposerValues>(() => ({ ...emptyPerson, displayName: name, listIds: (listIds ?? []).filter((id) => lists?.some((l) => l.id === id)), stage, followUp: null }), [name, stage, listIds, lists]);
 
   const create = (values: ComposerValues, note: string) => {
     const v = withoutHidden(values);

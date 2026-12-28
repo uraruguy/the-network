@@ -45,7 +45,7 @@ function slugFor(name: string): string {
 }
 
 /** Live people linked to the row (for taxonomy counts). */
-export const categoryCount = sql<number>`(select count(*)::int from ${personCategories} pc join ${people} p on p.id = pc.person_id and p.deleted_at is null and p.stage = 'network' where pc.category_id = ${qcol(categories.id)})`;
+export const categoryCount = sql<number>`(select count(*)::int from ${personCategories} pc join ${people} p on p.id = pc.person_id and p.deleted_at is null where pc.category_id = ${qcol(categories.id)})`;
 
 export function listCategories(ownerId: string) {
   return db.query.categories.findMany({ where: eq(categories.ownerId, ownerId), orderBy: [asc(categories.sort), asc(categories.name)] });

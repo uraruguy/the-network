@@ -134,6 +134,25 @@ describe.skipIf(!local)("to meet (local database)", () => {
     const reminderId = randomUUID();
     await Promise.all([m.postponeApproach(ownerId, id, 7, reminderId), m.postponeApproach(ownerId, id, 7, reminderId)]);
     expect((await m.getPerson(ownerId, id))!.reminders).toHaveLength(1);
+    await m.completeReminder(ownerId, reminderId);
+    await m.postponeApproach(ownerId, id, 7, reminderId);
+    expect((await m.getPerson(ownerId, id))!.reminders).toHaveLength(1);
+  });
+
+  it("restores the last contact with the note that was it, however it was deleted", async () => {
+    const id = await person("Jo Example");
+    const last = async () => m.localDate((await m.getPerson(ownerId, id))!.lastInteractionAt!, TZ);
+    const add = (occurredAt: string) => m.createNote(ownerId, noteInput.parse({ personId: id, contentText: "Hi", occurredAt }));
+    await add("2026-01-01T12:00:00Z");
+    const recent = await add("2026-11-20T12:00:00Z");
+    await m.deleteNote(ownerId, recent.id);
+    expect(await last()).toBe("2026-01-01");
+    await m.restoreNote(ownerId, recent.id);
+    expect(await last()).toBe("2026-11-20");
+    await m.updateNote(ownerId, recent.id, { contentText: "", contentMd: "", title: null });
+    expect(await last()).toBe("2026-01-01");
+    await m.upsertNote(ownerId, recent.id, { restore: true });
+    expect(await last()).toBe("2026-11-20");
   });
 
   it("saves a trip on a list made earlier in the same chat turn, and starts the next one open-ended", async () => {
