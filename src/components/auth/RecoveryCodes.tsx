@@ -10,7 +10,7 @@ import { toast } from "@/components/ui/Toast";
  * "I saved them" before continuing. The codes only ever live in this component's props — never
  * in the query cache (which is persisted to disk) or in storage.
  */
-export function RecoveryCodes({ codes, onDone, doneLabel = "Continue" }: { codes: string[]; onDone: () => void; doneLabel?: string }) {
+export function RecoveryCodes({ codes, onDone, doneLabel = "Continue", leaving }: { codes: string[]; onDone: () => void; doneLabel?: string; leaving?: boolean }) {
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const text = `The Network — recovery codes\nEach code works once, if you can't use your passkey.\n\n${codes.join("\n")}\n`;
@@ -57,7 +57,7 @@ export function RecoveryCodes({ codes, onDone, doneLabel = "Continue" }: { codes
         Keep them somewhere safe and separate from your devices — a password manager note or on paper. You won&apos;t see them again.
       </p>
       <Switch label="I saved my recovery codes" checked={saved} onCheckedChange={setSaved} className="px-1" />
-      <GlassButton variant="primary" size="lg" className="w-full" disabled={!saved} onClick={onDone}>
+      <GlassButton variant="primary" size="lg" className="w-full" disabled={!saved} loading={leaving} onClick={onDone}>
         {doneLabel}
       </GlassButton>
     </div>

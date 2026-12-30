@@ -57,6 +57,7 @@ function RecentNoteRow({ note: n }: { note: RecentNote }) {
     <li className="relative after:absolute after:right-0 after:bottom-0 after:left-[58px] after:h-[0.5px] after:bg-separator last:after:hidden">
       <Link
         href={href}
+        prefetch
         transitionTypes={NAV_FORWARD}
         {...prefetch}
         className="flex min-h-[56px] items-center gap-3 px-4 py-2.5 outline-none transition-colors duration-150 focus-visible:bg-fill-1 active:bg-fill-2 [@media(hover:hover)]:hover:bg-fill-1"

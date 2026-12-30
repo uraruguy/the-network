@@ -43,6 +43,9 @@ function invalidateTaxonomy(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: ["person"] });
 }
 
+const patchActivity = (qc: QueryClient, id: string, patch: ActivityPatch) =>
+  qc.setQueryData<ActivityRow[]>(keys.activities(), (rows) => rows?.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+
 export function registerTaxonomyMutations(qc: QueryClient) {
   qc.setMutationDefaults(TAXONOMY_MUT.createActivity, {
     mutationFn: (input: ActivityInput) => api.post<ActivityRow>("/api/activities", input),
@@ -50,7 +53,17 @@ export function registerTaxonomyMutations(qc: QueryClient) {
   });
   qc.setMutationDefaults(TAXONOMY_MUT.updateActivity, {
     mutationFn: ({ id, patch }: { id: string; patch: ActivityPatch }) => api.patch<ActivityRow>(`/api/activities/${id}`, patch),
-    onSuccess: () => invalidateTaxonomy(qc),
+    onMutate: async ({ id, patch }: { id: string; patch: ActivityPatch }) => {
+      await qc.cancelQueries({ queryKey: keys.activities() });
+      const previous = qc.getQueryData<ActivityRow[]>(keys.activities())?.find((a) => a.id === id);
+      patchActivity(qc, id, patch);
+      return { previous };
+    },
+    onError: (_err: Error, { id, patch }: { id: string; patch: ActivityPatch }, ctx: { previous?: ActivityRow } | undefined) => {
+      const { previous } = ctx ?? {};
+      if (previous) patchActivity(qc, id, Object.fromEntries(Object.keys(patch).map((k) => [k, previous[k as keyof ActivityPatch]])));
+    },
+    onSettled: () => invalidateTaxonomy(qc),
   });
   qc.setMutationDefaults(TAXONOMY_MUT.deleteActivity, {
     mutationFn: (id: string) => api.delete(`/api/activities/${id}`),

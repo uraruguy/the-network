@@ -67,7 +67,13 @@ export function ResetForm({ email }: { email: string | null }) {
         title="Password updated"
         subtitle="Other devices were signed out. Confirm with your passkey to continue."
       >
-        <GlassButton variant="primary" size="lg" className="w-full" onClick={() => window.location.replace("/login/verify")}>
+        <GlassButton variant="primary" size="lg" className="w-full"
+          loading={busy}
+          onClick={() => {
+            setBusy(true);
+            window.location.replace("/login/verify");
+          }}
+        >
           Continue
         </GlassButton>
       </AuthScreen>

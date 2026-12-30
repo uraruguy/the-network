@@ -6,6 +6,7 @@
  */
 export { TodaySkeleton } from "./TodaySkeleton";
 export { PeopleListSkeleton } from "./PeopleListSkeleton";
+export { ToMeetSkeleton } from "./ToMeetSkeleton";
 export { PersonSkeleton } from "./PersonSkeleton";
 export { NoteSkeleton } from "./NoteSkeleton";
 export { ChatSkeleton } from "./ChatSkeleton";

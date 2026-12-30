@@ -2,7 +2,7 @@
 import type { UIMessage } from "ai";
 import { History, SquarePen, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Avatar } from "@/components/glass/Avatar";
 import { NAV_FORWARD } from "@/components/shell/transitions";
@@ -65,7 +65,6 @@ function useModelChoice(): [ChatModelChoice, (m: ChatModelChoice) => void] {
 
 export function ChatView() {
   const params = useSearchParams();
-  const router = useRouter();
   const urlThread = params.get("t");
   const urlPerson = params.get("person");
   // A saved thread needs the markdown chunk right away (ChatSession waits for it); a new chat
@@ -163,7 +162,7 @@ export function ChatView() {
         activeId={isFresh ? null : threadId}
         onOpen={(id) => {
           setHistoryOpen(false);
-          if (id !== threadId) router.push(`/chat?t=${id}`);
+          if (id !== threadId) window.history.pushState(null, "", `/chat?t=${id}`);
         }}
       />
     </div>

@@ -112,8 +112,9 @@ function CategorySheet({ draft, existing, onChange, onClose }: { draft: Draft | 
     return null;
   };
 
+  const saving = create.isPending || update.isPending;
   const save = async () => {
-    if (!draft) return;
+    if (!draft || saving) return false;
     setSubmitted(true);
     const problem = validate(draft);
     setError(problem);
@@ -164,6 +165,7 @@ function CategorySheet({ draft, existing, onChange, onClose }: { draft: Draft | 
       cancel
       done={d?.id ? "Save" : "Add"}
       onDone={save}
+      doneLoading={saving}
       dismissible={false}
     >
       {d && (
@@ -243,7 +245,7 @@ function CategorySheet({ draft, existing, onChange, onClose }: { draft: Draft | 
 
           {d.id && (
             <InsetGroup>
-              <ListRow icon={<Trash2 />} label="Delete category" destructive onClick={del} description={d.count ? people(d.count) : undefined} />
+              <ListRow icon={<Trash2 />} label="Delete category" destructive loading={remove.isPending && remove.variables === d.id} onClick={del} description={d.count ? people(d.count) : undefined} />
             </InsetGroup>
           )}
         </form>

@@ -10,6 +10,7 @@ import { InsetGroup } from "@/components/ui/InsetGroup";
 import { ListRow } from "@/components/ui/ListRow";
 import { SearchField } from "@/components/ui/SearchField";
 import { matchesQuery } from "@/components/ui/search";
+import { Spinner } from "@/components/ui/Spinner";
 import { confirm } from "@/components/ui/confirm";
 import { preloadSignOut } from "@/lib/auth/signout";
 import { useOnIdle } from "@/lib/idle";
@@ -29,11 +30,14 @@ function useSearch() {
 
 function useSignOut() {
   const qc = useQueryClient();
+  const [signingOut, setSigningOut] = useState(false);
   useOnIdle(preloadSignOut);
-  return async () => {
+  const onSignOut = async () => {
     if (!(await confirm({ title: "Sign out?", message: "You'll need your password and passkey to sign back in.", confirmLabel: "Sign out", destructive: true }))) return;
+    setSigningOut(true); // until the login page replaces this one
     await signOut(qc);
   };
+  return { signingOut, onSignOut };
 }
 
 type Account = { displayName: string | null; email: string };
@@ -52,7 +56,7 @@ export function SettingsIndexList() {
   const profile = useReadyData(useProfile());
   const values = useSectionValues();
   const { query, setQuery, matches } = useSearch();
-  const onSignOut = useSignOut();
+  const { signingOut, onSignOut } = useSignOut();
 
   return (
     <div className="space-y-6">
@@ -96,7 +100,7 @@ export function SettingsIndexList() {
           )}
 
           <InsetGroup>
-            <ListRow icon={<LogOut />} label="Sign out" destructive onClick={onSignOut} />
+            <ListRow icon={<LogOut />} label="Sign out" destructive loading={signingOut} onClick={onSignOut} />
           </InsetGroup>
         </>
       )}
@@ -125,7 +129,7 @@ export function SettingsSidebar({ active }: { active: SectionId | null }) {
   const profile = useReadyData(useProfile());
   const values = useSectionValues();
   const { query, setQuery, matches } = useSearch();
-  const onSignOut = useSignOut();
+  const { signingOut, onSignOut } = useSignOut();
   const setupLeft = values.setupRemaining ?? 0;
 
   return (
@@ -161,9 +165,9 @@ export function SettingsSidebar({ active }: { active: SectionId | null }) {
             <ul className="space-y-0.5 pt-3">
               <SidebarItem id="setup" active={active === "setup"} count={setupLeft} />
               <li>
-                <button type="button" onClick={onSignOut} className="pressable flex min-h-10 w-full items-center gap-2.5 rounded-sm px-2.5 text-left text-subhead text-fg-2 hover:text-danger">
+                <button type="button" onClick={onSignOut} disabled={signingOut} className="pressable flex min-h-10 w-full items-center gap-2.5 rounded-sm px-2.5 text-left text-subhead text-fg-2 hover:text-danger">
                   <span className="grid size-6 place-items-center" aria-hidden>
-                    <LogOut size={16} />
+                    {signingOut ? <Spinner size={16} /> : <LogOut size={16} />}
                   </span>
                   Sign out
                 </button>

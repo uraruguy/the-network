@@ -41,9 +41,11 @@ const passkeyLabel = (p: PasskeyInfo) => p.name ?? "Passkey";
  */
 export function SecuritySection() {
   const qc = useQueryClient();
-  const { data, isPending, isError, refetch } = useSecurityOverview();
+  const { data, isPending, isError, isFetching, refetch } = useSecurityOverview();
   const [env, setEnv] = useState<PasskeyEnvironment | null>(null);
   const [adding, setAdding] = useState(false);
+  /** What is running after its confirmation: a passkey's removal (by id), new codes, or signing out the others. */
+  const [busy, setBusy] = useState<string | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
   const [renaming, setRenaming] = useState<PasskeyInfo | null>(null);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -87,6 +89,7 @@ export function SecuritySection() {
       destructive: true,
     });
     if (!ok) return;
+    setBusy(p.id);
     try {
       await ensureVerified(data);
       await api.delete(`/api/security/passkeys/${encodeURIComponent(p.id)}`);
@@ -94,6 +97,8 @@ export function SecuritySection() {
       await refresh();
     } catch (err) {
       if (!isPasskeyCancel(err)) toast.error("Couldn't remove the passkey", { description: describePasskeyError(err) });
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -105,6 +110,7 @@ export function SecuritySection() {
       confirmLabel: "Generate",
     });
     if (!ok) return;
+    setBusy("codes");
     try {
       await ensureVerified(data);
       const res = await api.post<{ codes: string[] }>("/api/security/recovery-codes");
@@ -112,6 +118,8 @@ export function SecuritySection() {
       await refresh();
     } catch (err) {
       if (!isPasskeyCancel(err)) toast.error("Couldn't generate codes", { description: describePasskeyError(err) });
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -123,7 +131,8 @@ export function SecuritySection() {
       destructive: true,
     });
     if (!ok) return;
-    const { error } = await supabaseBrowser().auth.signOut({ scope: "others" });
+    setBusy("others");
+    const { error } = await supabaseBrowser().auth.signOut({ scope: "others" }).finally(() => setBusy(null));
     if (error) toast.error("Couldn't sign out other devices", { description: error.message });
     else toast.success("Other devices signed out");
   }
@@ -138,7 +147,7 @@ export function SecuritySection() {
   if (isError || !data) {
     return (
       <InsetGroup header="Security">
-        <ListRow label="Couldn't load security settings" description="Check your connection." accessory={<GlassButton size="sm" variant="soft" onClick={() => refetch()}>Retry</GlassButton>} />
+        <ListRow label="Couldn't load security settings" description="Check your connection." accessory={<GlassButton size="sm" variant="soft" loading={isFetching} onClick={() => refetch()}>Retry</GlassButton>} />
       </InsetGroup>
     );
   }
@@ -156,6 +165,7 @@ export function SecuritySection() {
             key={p.id}
             icon={p.backedUp ? <Cloud /> : <KeyRound />}
             label={passkeyLabel(p)}
+            loading={busy === p.id}
             description={
               <>
                 {p.backedUp ? "Synced" : "This device only"} · Added {formatDate(p.createdAt)}
@@ -179,19 +189,19 @@ export function SecuritySection() {
             }
           />
         ))}
-        <ListRow icon={<Plus />} label={adding ? "Waiting for your passkey…" : `Add ${biometric === "passkey" ? "a passkey" : `${biometric} on this device`}`} onClick={addPasskey} disabled={adding} />
+        <ListRow icon={<Plus />} label={adding ? "Waiting for your passkey…" : `Add ${biometric === "passkey" ? "a passkey" : `${biometric} on this device`}`} onClick={addPasskey} loading={adding} />
       </InsetGroup>
 
       {data.passkeys.length > 0 && (
         <InsetGroup header="Recovery codes" footer="One-time codes for when you can't use a passkey — e.g. a lost phone. Store them away from your devices.">
           <ListRow icon={<LifeBuoy />} label="Codes left" value={String(data.recoveryCodesLeft)} />
-          <ListRow icon={<RefreshCw />} label="Generate new codes" onClick={regenerateCodes} />
+          <ListRow icon={<RefreshCw />} label="Generate new codes" loading={busy === "codes"} onClick={regenerateCodes} />
         </InsetGroup>
       )}
 
       <InsetGroup header="Sign-in">
         <ListRow icon={<LockKeyhole />} label="Change password" chevron onClick={() => setPasswordOpen(true)} />
-        <ListRow icon={<LogOut />} label="Sign out other devices" onClick={signOutOthers} />
+        <ListRow icon={<LogOut />} label="Sign out other devices" loading={busy === "others"} onClick={signOutOthers} />
       </InsetGroup>
 
       <RenameDialog
@@ -266,6 +276,7 @@ function PasswordSheet({ open, onOpenChange, ensureVerified }: { open: boolean; 
   const [password, setPassword] = useState("");
   const [confirmValue, setConfirmValue] = useState("");
   const [errors, setErrors] = useState<{ password?: string; confirm?: string; form?: string }>({});
+  const [saving, setSaving] = useState(false);
 
   const reset = () => {
     setPassword("");
@@ -274,10 +285,12 @@ function PasswordSheet({ open, onOpenChange, ensureVerified }: { open: boolean; 
   };
 
   async function save(): Promise<boolean> {
+    if (saving) return false;
     const problem = passwordProblem(password);
     const found = problem ? { password: problem } : confirmValue !== password ? { confirm: "The passwords don't match." } : {};
     setErrors(found);
     if (Object.keys(found).length) return false;
+    setSaving(true);
     try {
       await ensureVerified();
       const res = await api.post<{ ok: true; otherSessionsSignedOut: boolean }>("/api/security/password", { password });
@@ -287,6 +300,8 @@ function PasswordSheet({ open, onOpenChange, ensureVerified }: { open: boolean; 
     } catch (err) {
       setErrors({ form: describePasskeyError(err) });
       return false;
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -301,6 +316,7 @@ function PasswordSheet({ open, onOpenChange, ensureVerified }: { open: boolean; 
       cancel
       done="Save"
       onDone={save}
+      doneLoading={saving}
       dismissible={!password}
     >
       <form

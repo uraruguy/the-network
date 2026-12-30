@@ -5,7 +5,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Plus, Search } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { Suspense, type CSSProperties, type ReactNode } from "react";
+import { useShownPathname } from "@/lib/nav-pending";
 import { cn } from "@/lib/utils";
 import { Logo } from "./Logo";
 import { openQuickAdd, QuickAddPersonHost } from "@/components/people/QuickAddPersonHost";
@@ -13,6 +14,7 @@ import { openSearch } from "@/components/search/open-search";
 import { SearchHost } from "@/components/search/SearchHost";
 import { Kbd } from "@/components/ui/Kbd";
 import { NAV, TABS, activeNavIndex, hidesTabBar, isFullBleed, transitionKey, type NavItem } from "./nav";
+import { NavProgress } from "./NavProgress";
 import { SyncStatus } from "./SyncStatus";
 import { PageTransition, TAB } from "./transitions";
 import { useKeyboardInset } from "./useKeyboardInset";
@@ -29,7 +31,7 @@ const PasskeyPrompt = dynamic(() => import("@/components/auth/PasskeyPrompt").th
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const active = activeNavIndex(pathname);
+  const active = activeNavIndex(useShownPathname());
   const fullBleed = isFullBleed(pathname);
   const tabBarHidden = hidesTabBar(pathname);
   useKeyboardInset();
@@ -51,6 +53,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       <TabBar active={active} hidden={tabBarHidden} />
+      <Suspense>
+        <NavProgress />
+      </Suspense>
       <SyncStatus variant="floating" className="lg:hidden" />
       {/* App-wide quick add: ⌘N / N, ?new=1 (People track) */}
       <QuickAddPersonHost />

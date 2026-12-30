@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { NAV_BACK } from "@/components/shell/transitions";
+import { useShownPathname } from "@/lib/nav-pending";
 import { isSectionId, SECTIONS, type SectionId } from "./nav";
 import { SettingsSidebar } from "./SettingsNav";
 
@@ -15,7 +16,8 @@ import { SettingsSidebar } from "./SettingsNav";
  */
 export function SettingsShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const segment = pathname.split("/")[2] ?? "";
+  const shown = useShownPathname();
+  const segment = (shown.startsWith("/settings") ? shown : pathname).split("/")[2] ?? "";
   const active = isSectionId(segment) ? segment : null;
   return (
     <div className="lg:grid lg:grid-cols-[228px_minmax(0,1fr)] lg:items-start lg:gap-12">

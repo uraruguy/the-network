@@ -5,6 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { NAV_FORWARD } from "@/components/shell/transitions";
 import { cn } from "@/lib/utils";
 import { IconTile } from "./IconTile";
+import { Spinner } from "./Spinner";
 
 export type ListRowProps = {
   label: ReactNode;
@@ -25,6 +26,8 @@ export type ListRowProps = {
   onClick?: () => void;
   destructive?: boolean;
   disabled?: boolean;
+  /** What the row started is still running: a spinner in place of its trailing control, no presses. */
+  loading?: boolean;
   className?: string;
 };
 
@@ -32,10 +35,10 @@ export type ListRowProps = {
  * One row of an `InsetGroup`: 48px minimum, pressed highlight, inset hairline separator.
  * Renders a Next `<Link>` with `href`, a `<button>` with `onClick`, otherwise a `<div>`.
  */
-export function ListRow({ label, description, icon, iconColor, leading, value, accessory, chevron, href, onClick, destructive, disabled, className }: ListRowProps) {
+export function ListRow({ label, description, icon, iconColor, leading, value, accessory, chevron, href, onClick, destructive, disabled, loading, className }: ListRowProps) {
   const interactive = !!href || !!onClick;
   const hasLead = !!icon || !!leading;
-  const showChevron = chevron ?? !!href;
+  const showChevron = !loading && (chevron ?? !!href);
 
   const body = (
     <>
@@ -53,7 +56,7 @@ export function ListRow({ label, description, icon, iconColor, leading, value, a
           <span className={cn("block truncate text-body", destructive ? "text-danger" : "text-fg")}>{label}</span>
           {description && <span className="mt-0.5 line-clamp-2 text-footnote text-fg-3">{description}</span>}
         </span>
-        {accessory ?? (value !== undefined && value !== null && <span className="max-w-[50%] shrink-0 truncate text-body text-fg-3">{value}</span>)}
+        {loading ? <Spinner className="text-fg-3" /> : (accessory ?? (value !== undefined && value !== null && <span className="max-w-[50%] shrink-0 truncate text-body text-fg-3">{value}</span>))}
         {showChevron && <ChevronRight size={18} strokeWidth={2.4} className="-mr-1 shrink-0 text-fg-4 transition-transform duration-[var(--spring-snappy-dur)] ease-[var(--spring-snappy)] [@media(hover:hover)]:group-hover/row:translate-x-0.5" aria-hidden />}
       </span>
     </>
@@ -77,7 +80,7 @@ export function ListRow({ label, description, icon, iconColor, leading, value, a
     );
   if (onClick)
     return (
-      <button type="button" onClick={onClick} disabled={disabled} className={classes} style={style}>
+      <button type="button" onClick={onClick} disabled={disabled || loading} aria-busy={loading || undefined} className={classes} style={style}>
         {body}
       </button>
     );

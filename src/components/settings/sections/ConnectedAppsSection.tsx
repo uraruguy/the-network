@@ -120,6 +120,7 @@ export function ConnectedAppsSection() {
                 <GlassButton
                   variant="danger"
                   size="sm"
+                  loading={revokeGrant.isPending && revokeGrant.variables === g.clientId}
                   onClick={async () => {
                     if (await confirm({ title: `Disconnect ${g.clientName ?? "this app"}?`, message: "It loses access right away. You can connect it again later.", confirmLabel: "Disconnect", destructive: true }))
                       revokeGrant.mutate(g.clientId);
@@ -163,6 +164,7 @@ export function ConnectedAppsSection() {
                 <GlassButton
                   variant="danger"
                   size="sm"
+                  loading={revokeToken.isPending && revokeToken.variables === t.id}
                   onClick={async () => {
                     if (await confirm({ title: `Revoke “${t.name}”?`, message: "Apps using this token lose access immediately.", confirmLabel: "Revoke", destructive: true }))
                       revokeToken.mutate(t.id);

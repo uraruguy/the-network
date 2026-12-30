@@ -61,6 +61,7 @@ function useFilteredList(index: ReturnType<typeof usePeopleIndex>, filters: Peop
     /** Nothing to show yet (cache restoring or first fetch). */
     isPending: !ready || index.isPending,
     isError: index.isError,
+    isFetching: index.isFetching,
     refetch: index.refetch,
   };
 }

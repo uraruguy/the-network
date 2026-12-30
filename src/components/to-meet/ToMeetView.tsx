@@ -1,10 +1,10 @@
 "use client";
 import { CalendarDays, ChevronRight, Plus, UserRoundSearch } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { openQuickAdd } from "@/components/people/QuickAddPersonHost";
-import { ListSkeleton, SkeletonRegion } from "@/components/skeletons/parts";
+import { ToMeetSkeleton } from "@/components/skeletons";
 import { Section } from "@/components/today/Section";
 import { Avatar } from "@/components/glass/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -34,7 +34,6 @@ const SUGGESTED_CITIES = 3;
 
 /** Who you want to meet, by list and by when: today's few first. */
 export function ToMeetView() {
-  const router = useRouter();
   const selectedId = useSearchParams().get("list");
   const { plan, people, lists, today, ready } = useApproachPlan();
   const { actions, sheets } = useApproachActions();
@@ -44,7 +43,10 @@ export function ToMeetView() {
   const [editing, setEditing] = useState(false);
 
   const list = lists.find((l) => l.id === selectedId);
-  const select = (id: string | null) => router.replace(id ? `/to-meet?list=${id}` : "/to-meet", { scroll: false });
+  /** Even writing the URL it already has would cancel a page on its way. */
+  const select = (id: string | null) => {
+    if (id !== selectedId) window.history.replaceState(null, "", id ? `/to-meet?list=${id}` : "/to-meet");
+  };
   const openSheet = (which: "new" | "edit") => {
     setEditing(which === "edit");
     setSheet(which);
@@ -74,9 +76,7 @@ export function ToMeetView() {
       <PeopleTabs value="to_meet" />
 
       {!ready ? (
-        <SkeletonRegion label="Loading people to meet" className="mt-6">
-          <ListSkeleton rows={5} />
-        </SkeletonRegion>
+        <ToMeetSkeleton header={false} />
       ) : (
         <>
           <div role="toolbar" aria-label="Lists" className="no-scrollbar -mx-[var(--page-px)] mt-3 flex items-center gap-2 overflow-x-auto overscroll-x-contain px-[var(--page-px)] py-1.5">
