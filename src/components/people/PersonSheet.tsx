@@ -17,7 +17,7 @@ export function EditPersonSheet({ person, open, onClose }: { person: PersonDetai
       mode="edit"
       title="Edit"
       submitLabel="Save"
-      initial={{ ...personToFormValues(person), followUp: null }}
+      initial={{ ...personToFormValues(person), stage: person.stage, followUp: null }}
       person={person}
       onSubmit={(values, _note, initial) => {
         const patch = toPersonPatch(initial, values);

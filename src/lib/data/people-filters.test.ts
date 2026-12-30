@@ -10,14 +10,19 @@ const B = "59f55dd7-4446-4202-92cc-5a4d98753d2b";
 const render = (conds: ReturnType<typeof peopleConditions>) => dialect.sqlToQuery(and(...conds)!);
 
 describe("peopleConditions", () => {
-  it("always scopes to the owner and live people", () => {
+  it("always scopes to the owner and to live people in the network", () => {
     const q = render(peopleConditions(OWNER));
-    expect(q.sql).toBe('("people"."owner_id" = $1 and "people"."deleted_at" is null)');
-    expect(q.params).toEqual([OWNER]);
+    expect(q.sql).toBe('("people"."owner_id" = $1 and "people"."deleted_at" is null and "people"."stage" = $2)');
+    expect(q.params).toEqual([OWNER, "network"]);
+  });
+
+  it("leaves people to meet out unless they are asked for", () => {
+    expect(render(peopleConditions(OWNER, { stage: "to_meet", listIds: [A] })).params).toEqual([OWNER, "to_meet", A]);
+    expect(render(peopleConditions(OWNER, { stage: "any" })).params).toEqual([OWNER]);
   });
 
   it("combines text search: full-text, accent-insensitive substring and trigram similarity", () => {
-    const q = render(peopleConditions(OWNER, { q: "Čevap 50%" }));
+    const q = render(peopleConditions(OWNER, { stage: "any", q: "Čevap 50%" }));
     expect(q.sql).toContain(`"people"."search" @@ to_tsquery('public.network', $2)`);
     expect(q.sql).toContain(`private.f_unaccent(lower("people"."display_name")) like private.f_unaccent(lower($3))`);
     expect(q.sql).toContain(`private.f_unaccent(lower("people"."display_name")) % private.f_unaccent(lower($4))`);
@@ -25,7 +30,7 @@ describe("peopleConditions", () => {
   });
 
   it("filters links with ANY semantics, parameterised", () => {
-    const q = render(peopleConditions(OWNER, { categoryIds: [A, B], tagIds: [A], activityIds: [B] }));
+    const q = render(peopleConditions(OWNER, { stage: "any", categoryIds: [A, B], tagIds: [A], activityIds: [B] }));
     expect(q.sql).toContain(`exists (select 1 from "person_categories" where "person_categories"."person_id" = "people"."id" and "person_categories"."category_id" in ($2, $3))`);
     expect(q.sql).toContain(`"person_tags"."tag_id" in ($4)`);
     expect(q.sql).toContain(`"person_activities"."activity_id" in ($5)`);
@@ -34,7 +39,7 @@ describe("peopleConditions", () => {
 
   it("filters warmth, circle, country, location and last contact", () => {
     const q = render(
-      peopleConditions(OWNER, { warmth: ["inner", "active"], circle: ["potential_close"], countryCode: "si", locationId: A, lastContactBefore: new Date("2026-01-01T00:00:00Z") }),
+      peopleConditions(OWNER, { stage: "any", warmth: ["inner", "active"], circle: ["potential_close"], countryCode: "si", locationId: A, lastContactBefore: new Date("2026-01-01T00:00:00Z") }),
     );
     expect(q.sql).toContain(`"people"."warmth" in ($2, $3)`);
     expect(q.sql).toContain(`"people"."circle" in ($4)`);
@@ -45,7 +50,7 @@ describe("peopleConditions", () => {
   });
 
   it("ignores empty filters and blank text", () => {
-    expect(render(peopleConditions(OWNER, { q: "   ", categoryIds: [], warmth: [] })).params).toEqual([OWNER]);
+    expect(render(peopleConditions(OWNER, { stage: "any", q: "   ", categoryIds: [], warmth: [] })).params).toEqual([OWNER]);
   });
 });
 

@@ -85,18 +85,19 @@ describe("index rows", () => {
 
 describe("peopleRefresh", () => {
   it("refreshes everything after a removal, restore, merge or failure", () => {
-    expect(peopleRefresh(undefined)).toEqual({ index: true, tags: true, activities: true, taxonomy: true });
+    expect(peopleRefresh(undefined)).toEqual({ index: true, tags: true, activities: true, lists: true, taxonomy: true });
   });
 
   it("after a confirmed save, only the lists its fields feed — the index already has the answer", () => {
-    expect(peopleRefresh({ displayName: "Ana" })).toEqual({ index: false, tags: false, activities: false, taxonomy: false });
-    expect(peopleRefresh({ tagNames: ["vc"] })).toEqual({ index: false, tags: true, activities: false, taxonomy: true });
-    expect(peopleRefresh({ hobbies: ["sailing"] })).toEqual({ index: false, tags: false, activities: true, taxonomy: true });
-    expect(peopleRefresh({ categoryIds: ["c1"] })).toEqual({ index: false, tags: false, activities: false, taxonomy: true });
+    expect(peopleRefresh({ displayName: "Ana" })).toEqual({ index: false, tags: false, activities: false, lists: false, taxonomy: false });
+    expect(peopleRefresh({ tagNames: ["vc"] })).toEqual({ index: false, tags: true, activities: false, lists: false, taxonomy: true });
+    expect(peopleRefresh({ hobbies: ["sailing"] })).toEqual({ index: false, tags: false, activities: true, lists: false, taxonomy: true });
+    expect(peopleRefresh({ categoryIds: ["c1"] })).toEqual({ index: false, tags: false, activities: false, lists: false, taxonomy: true });
+    expect(peopleRefresh({ listIds: ["l1"] })).toEqual({ index: false, tags: false, activities: false, lists: true, taxonomy: true });
   });
 
   it("keeps what earlier writes still owe", () => {
     const owed = peopleRefresh({ tagNames: ["vc"] }, peopleRefresh(undefined));
-    expect(peopleRefresh({ displayName: "Ana" }, owed)).toEqual({ index: true, tags: true, activities: true, taxonomy: true });
+    expect(peopleRefresh({ displayName: "Ana" }, owed)).toEqual({ index: true, tags: true, activities: true, lists: true, taxonomy: true });
   });
 });

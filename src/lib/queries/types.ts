@@ -4,13 +4,14 @@
  */
 import type { ActivityRow } from "@/lib/data/activities";
 import type { GraphLink, GraphNode } from "@/lib/data/graph";
+import type { ListRow } from "@/lib/data/lists";
 import type { NoteDetail, NoteSearchHit, recentNotes, listNotes } from "@/lib/data/notes";
 import type { globeData, IndexLocation, NoteSummary, PersonDetail as PersonDetailApi, PersonIndexRow, peopleByPlace } from "@/lib/data/people";
 import type { getProfile, Stats } from "@/lib/data/profile";
 import type { TagRow, listTaxonomy } from "@/lib/data/tags";
 import type { Category, City } from "@/lib/db/schema";
 
-export type { ActivityRow, Category, City, GraphLink, GraphNode, IndexLocation, NoteDetail, NoteSearchHit, NoteSummary, PersonDetailApi, PersonIndexRow, Stats, TagRow };
+export type { ActivityRow, Category, City, GraphLink, GraphNode, IndexLocation, ListRow, NoteDetail, NoteSearchHit, NoteSummary, PersonDetailApi, PersonIndexRow, Stats, TagRow };
 /** v1-compatible shapes still read by the current screens (see ./compat). */
 export type { PersonDetail, PersonListItem } from "./compat";
 

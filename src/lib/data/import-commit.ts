@@ -919,6 +919,7 @@ async function personRefs(tx: Tx, ids: string[]): Promise<BlockerRef[]> {
     union all select 'category', person_id::text, category_id::text from person_categories where person_id = ${any}
     union all select 'tag', person_id::text, tag_id::text from person_tags where person_id = ${any}
     union all select 'activity', person_id::text, activity_id::text from person_activities where person_id = ${any}
+    union all select 'list', person_id::text, list_id::text from person_lists where person_id = ${any}
     union all select 'mention', person_id::text, note_id::text from note_mentions where person_id = ${any}
     union all select 'introduced', introduced_by_id::text, id::text from people where introduced_by_id = ${any}
     union all select 'chat', person_id::text, id::text from chat_threads where person_id = ${any}`)) as unknown as { kind: BlockerRef["kind"]; person_id: string; other: string }[];

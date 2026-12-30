@@ -2,6 +2,7 @@
 import { onlineManager, QueryClient, type Mutation, type Query } from "@tanstack/react-query";
 import type { PersistedClient, Persister, PersistQueryClientOptions } from "@tanstack/react-query-persist-client";
 import { del, get, set } from "idb-keyval";
+import { retryWrite } from "@/lib/queries/write-order";
 import type { NoteDoc } from "@/lib/notes/cache";
 
 // Bump when cached API shapes change incompatibly (v2: people index, note excerpts, activities).
@@ -31,7 +32,7 @@ export function makeQueryClient() {
       },
       mutations: {
         networkMode: "offlineFirst",
-        retry: 3,
+        retry: retryWrite,
       },
     },
   });
@@ -90,6 +91,7 @@ export function isReplayableWrite(mutationKey: readonly unknown[] | undefined, v
       return op !== "merge";
     case "notes":
     case "activities":
+    case "lists":
     case "settings":
     case "chat":
       return true;

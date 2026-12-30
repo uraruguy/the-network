@@ -73,7 +73,7 @@ export function DigestSection() {
         }
       >
         <div className="px-4 py-1">
-          <Switch label="Daily digest" description="Who to contact today, overdue follow-ups, birthdays this week" checked={enabled} onCheckedChange={(v) => save({ digestEnabled: v })} />
+          <Switch label="Daily digest" description="Who to contact or approach today, overdue follow-ups, birthdays this week" checked={enabled} onCheckedChange={(v) => save({ digestEnabled: v })} />
         </div>
         <div className="mx-4 h-[0.5px] bg-separator" />
         <ListRow

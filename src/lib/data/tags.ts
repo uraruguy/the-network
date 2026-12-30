@@ -4,6 +4,7 @@ import { db, schema } from "@/lib/db";
 import { qcol } from "./sql";
 import { listActivities } from "./activities";
 import { listCategoriesWithCounts } from "./categories";
+import { listLists } from "./lists";
 
 /**
  * Tags: free-form labels, unique per owner case-insensitively. Created implicitly from a person's
@@ -78,8 +79,8 @@ export async function mergeTags(ownerId: string, id: string, intoId: string): Pr
   return { status: "ok", tag: (await getTag(ownerId, intoId))! };
 }
 
-/** Categories, tags and activities with live-people counts (filters, AI context). */
+/** Categories, tags, activities and lists with live-people counts (filters, AI context). */
 export async function listTaxonomy(ownerId: string) {
-  const [categories, tagRows, activities] = await Promise.all([listCategoriesWithCounts(ownerId), listTags(ownerId), listActivities(ownerId)]);
-  return { categories, tags: tagRows, activities };
+  const [categories, tagRows, activities, lists] = await Promise.all([listCategoriesWithCounts(ownerId), listTags(ownerId), listActivities(ownerId), listLists(ownerId)]);
+  return { categories, tags: tagRows, activities, lists };
 }

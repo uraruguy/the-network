@@ -41,7 +41,7 @@ export type Stats = { people: number; cities: number; dueToday: number; overdue:
 
 /**
  * Headline numbers for Home, with "today" in the owner's timezone — one query.
- * Reminder counts cover open reminders of live people: overdue (before today), due today, and
+ * People to meet aren't counted, nor are their reminders. Reminder counts: overdue (before today), due today, and
  * the 7 days after today.
  */
 export async function getStats(ownerId: string): Promise<Stats> {
@@ -55,12 +55,12 @@ export async function getStats(ownerId: string): Promise<Stats> {
         (date_trunc('day', now() at time zone tz.name) + interval '8 days') at time zone tz.name as week_end
       from tz
     ), open as (
-      select r.due_at from reminders r join people p on p.id = r.person_id and p.deleted_at is null
+      select r.due_at from reminders r join people p on p.id = r.person_id and p.deleted_at is null and p.stage = 'network'
       where r.owner_id = ${ownerId} and r.status in ('pending', 'sent', 'snoozed')
     )
     select
-      (select count(*)::int from people where owner_id = ${ownerId} and deleted_at is null) as "people",
-      (select count(distinct home_location_id)::int from people where owner_id = ${ownerId} and deleted_at is null and home_location_id is not null) as "cities",
+      (select count(*)::int from people where owner_id = ${ownerId} and deleted_at is null and stage = 'network') as "people",
+      (select count(distinct home_location_id)::int from people where owner_id = ${ownerId} and deleted_at is null and stage = 'network' and home_location_id is not null) as "cities",
       (select count(*)::int from open, bounds where due_at >= bounds.today and due_at < bounds.tomorrow) as "dueToday",
       (select count(*)::int from open, bounds where due_at < bounds.today) as "overdue",
       (select count(*)::int from open, bounds where due_at >= bounds.tomorrow and due_at < bounds.week_end) as "upcoming7d"

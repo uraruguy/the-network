@@ -30,6 +30,10 @@ touch. You host it yourself, it has exactly one owner, and your notes never leav
   repeating. Home shows what's due and who you haven't talked to in a while; a daily e-mail digest
   has one-tap *Done* and *Snooze*. Mark one done with a note on what you sent or said, and it stays
   in that person's follow-up history.
+- **People you haven't met yet.** Someone you noticed on LinkedIn or X goes on *To meet*, with why;
+  they stay out of your network and its counts. Put them on a list ("Lisbon"), say when you're there,
+  and a few come up every day, on Home and in the digest. *We met* moves them into your network,
+  with the whole path (added, approached, met) kept on their card. Any contact can be on lists too.
 - **Find anyone in a second.** Home opens on a search field (⌘K from anywhere): instant, offline and
   blind to accents, with the people you had open last one tap away. The full list filters by category, warmth,
   activity, tag and city, and an A–Z index. Select many at once to tidy up; removed people wait in
@@ -187,7 +191,7 @@ override the chat's models alone. The import CLI reads the environment and its `
 
 The server lives at `https://<your-app>/api/mcp` (Streamable HTTP) and exposes the same tools as the
 in-app assistant: search people, read notes, places, follow-ups, and with write access add notes,
-people and follow-ups. Full guide: [docs/mcp.md](docs/mcp.md).
+people (also ones to meet) and follow-ups. Full guide: [docs/mcp.md](docs/mcp.md).
 
 - **Claude Code:** Settings → Connected apps → *New token* (shown once), then run this and paste the
   token at the prompt, so it never lands in your shell history:

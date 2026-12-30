@@ -55,9 +55,10 @@ export type InteractionRow = {
   kind: string;
   occurredAt: Date;
   excerpt: string;
+  stage: "network" | "to_meet";
 };
 
-/** Notes (interactions) in the last `days`, newest first, optionally for one person / of one kind. */
+/** Notes (interactions) in the last `days`, newest first, for one person or everyone in the network, optionally of one kind. */
 export async function recentNotesIn(
   ownerId: string,
   opts: { days: number; personId?: string; kind?: string; limit: number },
@@ -72,6 +73,7 @@ export async function recentNotesIn(
       kind: notes.kind,
       occurredAt: notes.occurredAt,
       excerpt: sql<string>`left(${notes.contentText}, ${EXCERPT_LENGTH})`,
+      stage: people.stage,
     })
     .from(notes)
     .innerJoin(people, eq(people.id, notes.personId))
@@ -81,7 +83,7 @@ export async function recentNotesIn(
         isNull(notes.deletedAt),
         isNull(people.deletedAt),
         gte(notes.occurredAt, since),
-        opts.personId ? eq(notes.personId, opts.personId) : undefined,
+        opts.personId ? eq(notes.personId, opts.personId) : eq(people.stage, "network"),
         opts.kind ? sql`${notes.kind} = ${opts.kind}` : undefined,
       ),
     )

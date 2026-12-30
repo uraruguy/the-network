@@ -27,7 +27,7 @@ const MACHINE: RegExp[] = [
   /^\/api\/cron(\/.*)?$/,
   /^\/\.well-known(\/.*)?$/,
   /^\/r(\/.*)?$/, // signed one-click links from e-mails (confirm page)
-  new RegExp(`^/api/reminders/${UUID}/(done|snooze)$`), // signed digest actions (HMAC in the body / query string)
+  new RegExp(`^/api/reminders/${UUID}/(done|snooze|approached|later)$`), // signed digest actions (HMAC in the body / query string)
   /^\/api\/csp-report$/, // browsers POST CSP violation reports without credentials
   /^\/api\/auth\/logout$/, // clears the passkey cookie; must work with a lapsed or half-finished session
 ];

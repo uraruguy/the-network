@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { applyLinkAction, isSettled, loadLinkedReminder, verifyReminderLink } from "@/app/r/_lib/reminder-link";
+import { loadLink, verifyReminderLink } from "@/app/r/_lib/reminder-link";
 
 /**
  * Digest e-mail actions. Authorization is the HMAC signature (no session).
  *
  *   POST  { exp, sig }  (JSON, or a form post from the confirm page without JavaScript)
- *         → re-verifies the signature, then completes / snoozes the reminder. Idempotent.
+ *         → re-verifies the signature, then completes / snoozes the reminder, or (with a person's
+ *         id) records "approached" / "later". Idempotent.
  *   GET   never mutates (link scanners prefetch). Links from older e-mails pointed here: they're
  *         forwarded to the confirm page at /r/<id>/<action> with their signature intact.
  */
@@ -32,11 +33,11 @@ export async function POST(req: Request, ctx: Ctx) {
   }
 
   if (!verifyReminderLink(id, action, exp, sig)) return json({ error: "invalid_link", message: "This link is invalid or has expired." }, 403);
-  const reminder = await loadLinkedReminder(id);
-  if (!reminder) return json({ error: "not_found", message: "This follow-up no longer exists." }, 404);
+  const link = await loadLink(id, action);
+  if (!link) return json({ error: "not_found", message: "This follow-up no longer exists." }, 404);
 
-  const already = isSettled(reminder);
-  if (!already) await applyLinkAction(reminder, action);
+  const already = !!link.settled;
+  if (!already) await link.apply();
 
   if (isForm) {
     // Back to the confirm page, which now shows the settled state.

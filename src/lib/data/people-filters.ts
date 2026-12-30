@@ -1,7 +1,7 @@
 import { inArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { CIRCLES, WARMTH, type Circle, type Warmth } from "@/lib/constants";
-import { locations, people, personActivities, personCategories, personTags } from "@/lib/db/schema";
+import { CIRCLES, STAGES, WARMTH, type Circle, type Stage, type Warmth } from "@/lib/constants";
+import { locations, people, personActivities, personCategories, personLists, personTags } from "@/lib/db/schema";
 import { likePattern, toTsQuery } from "./search-query";
 
 /**
@@ -16,6 +16,9 @@ export type PeopleFilters = {
   categoryIds?: string[];
   tagIds?: string[];
   activityIds?: string[];
+  listIds?: string[];
+  /** Default "network": people to meet only turn up where they're asked for. */
+  stage?: Stage | "any";
   warmth?: Warmth[];
   circle?: Circle[];
   /** ISO 3166-1 alpha-2 of the home location. */
@@ -44,6 +47,8 @@ export const peopleFilterQuery = z.object({
   category: idList.optional(),
   tag: idList.optional(),
   activity: idList.optional(),
+  list: idList.optional(),
+  stage: z.enum([...STAGES, "any"]).optional(),
   warmth: enumList(WARMTH).optional(),
   circle: enumList(CIRCLES).optional(),
   country: z.string().trim().length(2).optional(),
@@ -57,6 +62,8 @@ export function filtersFromQuery(q: z.output<typeof peopleFilterQuery>): PeopleF
     categoryIds: q.category,
     tagIds: q.tag,
     activityIds: q.activity,
+    listIds: q.list,
+    stage: q.stage,
     warmth: q.warmth,
     circle: q.circle,
     countryCode: q.country,
@@ -67,9 +74,10 @@ export function filtersFromQuery(q: z.output<typeof peopleFilterQuery>): PeopleF
 
 const foldedName = sql`private.f_unaccent(lower(${people.displayName}))`;
 
-/** WHERE conditions (AND-ed by the caller). Always scoped to the owner and to live people. */
+/** WHERE conditions (AND-ed by the caller). Always scoped to the owner, to live people and to one `stage`. */
 export function peopleConditions(ownerId: string, f: PeopleFilters = {}): SQL[] {
   const c: SQL[] = [sql`${people.ownerId} = ${ownerId}`, sql`${people.deletedAt} is null`];
+  if (f.stage !== "any") c.push(sql`${people.stage} = ${f.stage ?? "network"}`);
 
   const text = f.q?.trim();
   if (text) {
@@ -90,6 +98,9 @@ export function peopleConditions(ownerId: string, f: PeopleFilters = {}): SQL[] 
   }
   if (f.activityIds?.length) {
     c.push(sql`exists (select 1 from ${personActivities} where ${personActivities.personId} = ${people.id} and ${inArray(personActivities.activityId, f.activityIds)})`);
+  }
+  if (f.listIds?.length) {
+    c.push(sql`exists (select 1 from ${personLists} where ${personLists.personId} = ${people.id} and ${inArray(personLists.listId, f.listIds)})`);
   }
   if (f.warmth?.length) c.push(inArray(people.warmth, f.warmth));
   if (f.circle?.length) c.push(inArray(people.circle, f.circle));

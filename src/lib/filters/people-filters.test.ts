@@ -151,7 +151,7 @@ describe("facet helpers", () => {
 
 describe("URL params", () => {
   it("round-trips through the query string", () => {
-    const filters = f({ q: "Žan K", categoryIds: ["a", "b"], warmth: ["inner", "dormant"], activityIds: ["ski"], tagIds: ["yc"], locationIds: ["lj"] });
+    const filters = f({ q: "Žan K", categoryIds: ["a", "b"], warmth: ["inner", "dormant"], activityIds: ["ski"], tagIds: ["yc"], locationIds: ["lj"], listIds: ["l1"] });
     const params = filtersToParams(filters);
     expect(filtersFromParams(new URLSearchParams(params.toString()))).toEqual(filters);
     expect(filtersFromParams(new URLSearchParams(searchString(params)))).toEqual(filters);

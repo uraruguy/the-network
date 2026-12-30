@@ -5,18 +5,18 @@ import { memo, startTransition, useCallback, useEffect, useImperativeHandle, use
 import { flushSync } from "react-dom";
 import { Avatar } from "@/components/glass/Avatar";
 import { GlassButton } from "@/components/glass/GlassButton";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Sheet } from "@/components/ui/Sheet";
 import { paletteFor } from "@/lib/constants/palette";
 import { MQ, useMediaQuery } from "@/lib/media";
-import { usePeopleIndex } from "@/lib/queries/people";
+import { useEveryone } from "@/lib/queries/people";
 import { initials } from "@/lib/utils";
 import { existingMatch } from "../duplicates";
 import { confirmDiscard, isPersonDirty, validatePerson, type PersonFormErrors } from "../PersonForm";
 import { Fold } from "./Fold";
-import { PROPERTIES, type ComposerValues, type PropertyId } from "./properties";
+import { propertiesFor, WHY_PLACEHOLDER, type ComposerValues, type PropertyId } from "./properties";
 import { PropertyChips } from "./PropertyChips";
 
-const EDIT_PROPERTIES = PROPERTIES.filter((id) => id !== "followUp");
 /** How long the "added" moment shows before the sheet leaves. */
 const DONE_MS = 300;
 
@@ -44,8 +44,8 @@ type BodyHandle = { submit: () => boolean; closePanel: () => boolean };
 
 /**
  * The person composer in a sheet: a big name with a live avatar, an optional first note, and
- * every other property one tap away as a chip. One primary action (also ⌘↩ from anywhere);
- * Escape closes an open property first, then asks before discarding what was typed.
+ * every other property one tap away as a chip. For someone to meet, the note is why. One primary
+ * action (also ⌘↩ from anywhere); Escape closes an open property first, then asks before discarding what was typed.
  */
 export function ComposerSheet({ open, onOpenChange, mode, title, submitLabel, initial, ...rest }: ComposerSheetProps) {
   const body = useRef<BodyHandle>(null);
@@ -210,6 +210,21 @@ function Body({ ref, draft, mode, person, nameInput, done, onFlags, onSubmit, on
   return (
     // No implicit submit: Return belongs to the field it is typed in; ⌘↩ adds from anywhere.
     <form noValidate onSubmit={(e) => e.preventDefault()} onKeyDown={onKeyDown} className="space-y-3 pt-1 sm:pt-2">
+      {mode === "add" && (
+        <SegmentedControl
+          aria-label="Do you know them?"
+          fullWidth
+          value={values.stage}
+          onChange={(stage) => {
+            setOpen(null);
+            change({ stage });
+          }}
+          items={[
+            { value: "network", label: "I know them" },
+            { value: "to_meet", label: "I want to meet them" },
+          ]}
+        />
+      )}
       <NameField
         inputRef={nameInput}
         initial={start.name}
@@ -220,9 +235,9 @@ function Body({ ref, draft, mode, person, nameInput, done, onFlags, onSubmit, on
         onEnter={mode === "add" ? toNote : undefined}
         onOpenExisting={mode === "add" ? onOpenExisting : undefined}
       />
-      {mode === "add" && <NoteField inputRef={noteInput} initial={start.note} onNote={onNote} />}
+      {mode === "add" && <NoteField inputRef={noteInput} initial={start.note} onNote={onNote} toMeet={values.stage === "to_meet"} />}
       {chips ? (
-        <PropertyChips ids={mode === "add" ? PROPERTIES : EDIT_PROPERTIES} values={values} onChange={change} errors={errors} personId={person?.id} open={open} onOpen={setOpen} />
+        <PropertyChips ids={propertiesFor(values.stage, mode)} values={values} onChange={change} errors={errors} personId={person?.id} open={open} onOpen={setOpen} />
       ) : (
         <div aria-hidden className="composer-chips-space" />
       )}
@@ -306,7 +321,7 @@ const NameField = memo(function NameField({ inputRef, initial, avatarUrl, error,
 
 /** "Already in your network": the person this name most likely is, one tap from their profile. */
 function Existing({ name, onOpen }: { name: string; onOpen: (id: string) => void }) {
-  const { data: people } = usePeopleIndex();
+  const { data: people } = useEveryone();
   const match = useMemo(() => (people ? existingMatch(people, name) : null), [people, name]);
   // Stays rendered while it folds away.
   const [shown, setShown] = useState(match);
@@ -324,7 +339,7 @@ function Existing({ name, onOpen }: { name: string; onOpen: (id: string) => void
             <Avatar name={shown.displayName} src={shown.avatarUrl} size={32} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-subhead font-medium">{shown.displayName}</span>
-              <span className="block truncate text-caption text-fg-3">{["Already in your network", shown.headline ?? shown.company, shown.homeLocation?.name].filter(Boolean).join(" · ")}</span>
+              <span className="block truncate text-caption text-fg-3">{[shown.stage === "to_meet" ? "Already on your To meet list" : "Already in your network", shown.headline ?? shown.company, shown.homeLocation?.name].filter(Boolean).join(" · ")}</span>
             </span>
             <ChevronRight size={18} className="shrink-0 text-fg-4" aria-hidden />
           </button>
@@ -334,15 +349,15 @@ function Existing({ name, onOpen }: { name: string; onOpen: (id: string) => void
   );
 }
 
-const NoteField = memo(function NoteField({ inputRef, initial, onNote }: { inputRef: RefObject<HTMLTextAreaElement | null>; initial: string; onNote: (note: string) => void }) {
+const NoteField = memo(function NoteField({ inputRef, initial, onNote, toMeet }: { inputRef: RefObject<HTMLTextAreaElement | null>; initial: string; onNote: (note: string) => void; toMeet: boolean }) {
   return (
     <div className="composer-note text-body" data-value={initial}>
       <textarea
         ref={inputRef}
         defaultValue={initial}
         rows={2}
-        placeholder="What do you want to remember?"
-        aria-label="Note"
+        placeholder={toMeet ? WHY_PLACEHOLDER : "What do you want to remember?"}
+        aria-label={toMeet ? "Why you want to meet" : "Note"}
         maxLength={20_000}
         onInput={(e) => {
           e.currentTarget.parentElement!.dataset.value = e.currentTarget.value;

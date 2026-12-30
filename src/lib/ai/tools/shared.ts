@@ -68,11 +68,12 @@ export type Names = {
   categories: Map<string, string>;
   activities: Map<string, string>;
   tags: Map<string, string>;
+  lists: Map<string, string>;
 };
 
 const namesCache = new WeakMap<ToolCtx, Promise<Names>>();
 
-/** id → name maps for categories, activities and tags; memoised per tool context (one chat turn). */
+/** id → name maps for categories, activities, tags and lists; memoised per tool context (one chat turn). */
 export function names(ctx: ToolCtx): Promise<Names> {
   let p = namesCache.get(ctx);
   if (!p) {
@@ -80,12 +81,16 @@ export function names(ctx: ToolCtx): Promise<Names> {
       categories: new Map(t.categories.map((c) => [c.id, c.name])),
       activities: new Map(t.activities.map((a) => [a.id, a.name])),
       tags: new Map(t.tags.map((x) => [x.id, x.name])),
+      lists: new Map(t.lists.map((l) => [l.id, l.name])),
     }));
     p.catch(() => namesCache.delete(ctx));
     namesCache.set(ctx, p);
   }
   return p;
 }
+
+/** After creating or renaming something, so the same turn finds it. */
+export const forgetNames = (ctx: ToolCtx) => namesCache.delete(ctx);
 
 /**
  * Resolves names or ids to ids (case-, accent- and emoji-insensitive). Unknown values throw a ToolError
@@ -108,7 +113,7 @@ export function idsFor(values: readonly string[] | undefined, map: Map<string, s
   return [...new Set(ids)];
 }
 
-const namesOf = (ids: readonly string[], map: Map<string, string>) => ids.map((id) => map.get(id)).filter((n): n is string => !!n);
+export const namesOf = (ids: readonly string[], map: Map<string, string>) => ids.map((id) => map.get(id)).filter((n): n is string => !!n);
 
 /* ------------------------------------------------------------------ */
 /*  People                                                              */
@@ -125,6 +130,9 @@ export function personRow(p: PersonIndexRow, n: Names, timezone: string) {
     categories: namesOf(p.categoryIds, n.categories),
     activities: namesOf(p.activityIds, n.activities),
     tags: namesOf(p.tagIds, n.tags),
+    lists: namesOf(p.listIds, n.lists),
+    stage: p.stage === "to_meet" ? "to_meet" : null,
+    whyMeet: clip(p.meetReason, 200),
     warmth: p.warmth,
     circle: p.circle,
     lastContact: day(p.lastInteractionAt, timezone),
@@ -147,7 +155,7 @@ export async function resolvePersonId(ctx: ToolCtx, ref: PersonRef): Promise<{ i
   }
   const name = ref.personName?.trim();
   if (!name) throw new ToolError("invalid_input", "Give personId or personName.");
-  const { items } = await searchPeople(ctx.ownerId, { q: name }, { limit: 6 });
+  const { items } = await searchPeople(ctx.ownerId, { q: name, stage: "any" }, { limit: 6 });
   const wanted = normalizeForSearch(name);
   const exact = items.filter((p) => normalizeForSearch(p.displayName) === wanted);
   const pick = exact.length === 1 ? exact[0] : items.length === 1 ? items[0] : null;

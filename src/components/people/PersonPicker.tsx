@@ -2,7 +2,7 @@
 import { useCallback } from "react";
 import { Avatar } from "@/components/glass/Avatar";
 import { Combobox, filterByQuery } from "@/components/ui/Combobox";
-import { usePeopleIndex } from "@/lib/queries/people";
+import { useEveryone } from "@/lib/queries/people";
 
 export type PersonPick = { id: string; displayName: string; avatarUrl?: string | null; headline?: string | null; company?: string | null };
 
@@ -18,9 +18,9 @@ type Props = {
   "aria-invalid"?: boolean;
 };
 
-/** Pick someone from your network — local, diacritic-insensitive search over the cached index. */
+/** Pick someone you know or want to — local, diacritic-insensitive search over the cached index. */
 export function PersonPicker({ value, onChange, placeholder = "Search people", exclude, autoFocus, id, ...aria }: Props) {
-  const { data: people } = usePeopleIndex();
+  const { data: people } = useEveryone();
   const excludeKey = exclude?.join(",") ?? "";
   const search = useCallback(
     (q: string): PersonPick[] => {

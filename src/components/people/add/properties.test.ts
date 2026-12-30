@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { emptyPerson } from "../PersonForm";
-import { clearProperty, isCleared, PROPERTIES, propertyValue, type ComposerValues } from "./properties";
+import { clearProperty, isCleared, PROPERTIES, propertiesFor, propertyValue, withoutHidden, type ComposerValues } from "./properties";
 
-const empty: ComposerValues = { ...emptyPerson, followUp: null };
+const empty: ComposerValues = { ...emptyPerson, stage: "network", followUp: null };
 const tokyo = { cityId: 1, name: "Tokyo", country: "Japan", countryCode: "JP", lat: 35.7, lng: 139.7, timezone: "Asia/Tokyo" };
 const now = new Date(2026, 11, 22, 10).getTime();
 const lookups = {
@@ -11,6 +11,14 @@ const lookups = {
   activities: [{ id: "a1", name: "Coffee", emoji: "☕️" }, { id: "a2", name: "Chess", emoji: null }],
 };
 const value = (id: (typeof PROPERTIES)[number], patch: Partial<ComposerValues>) => propertyValue(id, { ...empty, ...patch }, lookups);
+
+describe("withoutHidden", () => {
+  const filled = { ...empty, metContext: "Climbing gym", birthday: "1990-05-01", homeLocation: tokyo, listIds: ["l1"] };
+  it("drops what isn't asked about someone to meet, and nothing for a contact", () => {
+    expect(withoutHidden({ ...filled, stage: "to_meet" })).toMatchObject({ metContext: "", birthday: empty.birthday, homeLocation: tokyo, listIds: ["l1"] });
+    expect(withoutHidden(filled)).toBe(filled);
+  });
+});
 
 describe("propertyValue", () => {
   it("is empty for an empty person, except the default warmth", () => {
@@ -47,5 +55,15 @@ describe("clearProperty", () => {
     const cleared = { ...full, ...clearProperty("contact"), ...clearProperty("warmth"), ...clearProperty("followUp") };
     expect(cleared).toEqual({ ...empty, displayName: "Ana" });
     expect(PROPERTIES.every((id) => isCleared(id, cleared))).toBe(true);
+  });
+});
+
+describe("propertiesFor", () => {
+  it("leads with lists and the date for someone to meet, and asks why only when editing", () => {
+    expect(propertiesFor("to_meet", "add").slice(0, 2)).toEqual(["lists", "followUp"]);
+    expect(propertiesFor("to_meet", "add")).not.toContain("warmth");
+    expect(propertiesFor("to_meet", "edit")[0]).toBe("why");
+    expect(propertiesFor("to_meet", "edit")).not.toContain("followUp");
+    expect(propertiesFor("network", "edit")).not.toContain("followUp");
   });
 });

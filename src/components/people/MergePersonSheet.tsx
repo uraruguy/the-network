@@ -6,7 +6,7 @@
  * and never queues.
  */
 import { onlineManager } from "@tanstack/react-query";
-import { AtSign, Bell, Check, FileText, Handshake, History, ListChecks, MessageCircle, Shapes, Tag, Users } from "lucide-react";
+import { AtSign, Bell, Check, FileText, Handshake, History, LayoutList, ListChecks, MessageCircle, Shapes, Tag, Users } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Avatar } from "@/components/glass/Avatar";
 import { GlassButton } from "@/components/glass/GlassButton";
@@ -19,7 +19,7 @@ import { Skeleton, SkeletonRows } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import { formatDate } from "@/lib/format";
 import { useIsPhone } from "@/lib/media";
-import { useMergePreview, usePeopleIndex, usePersonWrites, type MergeReport } from "@/lib/queries/people";
+import { useEveryone, useMergePreview, usePersonWrites, type MergeReport } from "@/lib/queries/people";
 import type { PersonDetailApi } from "@/lib/queries/types";
 import { cn } from "@/lib/utils";
 import { cardCounts, filledFields, listJoin, movedRows, movedSummary, nameKey, type MovedKind } from "./duplicates";
@@ -52,6 +52,7 @@ const MOVED_ICON: Record<MovedKind, ReactNode> = {
   person_categories: <Shapes />,
   person_tags: <Tag />,
   person_activities: <Users />,
+  person_lists: <LayoutList />,
 };
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
@@ -59,7 +60,7 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en
 export function MergePersonSheet({ open, onOpenChange, person, other: suggested, onNotDuplicate, onMerged }: MergePersonSheetProps) {
   const writes = usePersonWrites();
   const isPhone = useIsPhone();
-  const { data: index } = usePeopleIndex();
+  const { data: index } = useEveryone();
   const [other, setOther] = useState<MergeCard | null>(suggested ?? null);
   const [keepId, setKeepId] = useState(person.id);
   const [busy, setBusy] = useState(false);

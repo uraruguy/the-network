@@ -7,6 +7,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { useOnIdle } from "@/lib/idle";
+import type { Stage } from "@/lib/constants";
 import { Mounted } from "@/lib/mounted";
 
 const QuickAddPersonSheet = lazy(() => import("./QuickAddPersonSheet").then((m) => ({ default: m.QuickAddPersonSheet })));
@@ -15,7 +16,10 @@ const QuickAddPersonSheet = lazy(() => import("./QuickAddPersonSheet").then((m) 
 /*  Global store: one quick-add sheet for the whole app                */
 /* ------------------------------------------------------------------ */
 
-let state = { open: false, name: "" };
+type Preset = { name?: string; stage?: Stage; listIds?: string[] };
+const NO_LISTS: string[] = [];
+
+let state = { open: false, name: "", stage: "network" as Stage, listIds: NO_LISTS };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const subscribe = (l: () => void) => {
@@ -25,9 +29,12 @@ const subscribe = (l: () => void) => {
   };
 };
 
-/** Opens the app-wide quick-add sheet (mounted by `QuickAddPersonHost`). */
-export function openQuickAdd({ name = "" }: { name?: string } = {}) {
-  state = { open: true, name };
+/** Opens the app-wide quick-add sheet (mounted by `QuickAddPersonHost`). On To meet: someone to meet, on the list that's open. */
+export function openQuickAdd({ name = "", ...preset }: Preset = {}) {
+  const { pathname, search } = window.location;
+  const list = pathname === "/to-meet" && new URLSearchParams(search).get("list");
+  const { stage = pathname === "/to-meet" ? "to_meet" : "network", listIds = list ? [list] : NO_LISTS } = preset;
+  state = { open: true, name, stage, listIds };
   emit();
 }
 
@@ -95,7 +102,7 @@ function Host() {
   if (!sheet) return null;
   return (
     <Suspense fallback={null}>
-      <QuickAddPersonSheet open={ready && s.open} onOpenChange={(o) => (o ? openQuickAdd() : closeQuickAdd())} initialName={s.name} />
+      <QuickAddPersonSheet open={ready && s.open} onOpenChange={(o) => (o ? openQuickAdd() : closeQuickAdd())} name={s.name} stage={s.stage} listIds={s.listIds} />
       <Mounted onMount={() => setReady(true)} />
     </Suspense>
   );

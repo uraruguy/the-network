@@ -27,6 +27,8 @@ export type FollowUpSheetProps = {
   defaultMessage?: string;
   /** Edit an existing reminder instead of creating one. */
   reminderId?: string;
+  /** Someone to meet: the follow-up is the day to approach them. */
+  toMeet?: boolean;
   onSaved?: (draft: FollowUpDraft) => void;
 };
 
@@ -35,7 +37,7 @@ function valueFromReminder(r: AnyReminder, digest: string): FollowUpValue {
   return { date, time: time === digest ? null : time, repeat: fromRecurrence(r.recurrence, r.recurrenceDays), message: r.message ?? "" };
 }
 
-export function FollowUpSheet({ open, onOpenChange, personId, personName, noteId, defaultMessage, reminderId, onSaved }: FollowUpSheetProps) {
+export function FollowUpSheet({ open, onOpenChange, personId, personName, noteId, defaultMessage, reminderId, toMeet, onSaved }: FollowUpSheetProps) {
   const qc = useQueryClient();
   const writes = useReminderWrites();
   const { data: profile } = useProfile();
@@ -60,6 +62,7 @@ export function FollowUpSheet({ open, onOpenChange, personId, personName, noteId
   const { recurrence, recurrenceDays } = toRecurrence(value.repeat);
   const summary = followUpSummary({ date: value.date, time: value.time, recurrence, recurrenceDays });
   const first = firstName(personName);
+  const heading = `${toMeet ? "Approach" : "Follow up with"} ${first}`;
 
   const save = () => {
     if (!value.date) return false;
@@ -69,14 +72,14 @@ export function FollowUpSheet({ open, onOpenChange, personId, personName, noteId
     if (editing) writes.update({ id: reminderId, personId }, { dueAt, message, recurrence, recurrenceDays });
     else writes.create({ personId, noteId: noteId ?? null, dueAt, message, recurrence, recurrenceDays });
     onSaved?.(draft);
-    toast.success(editing ? "Follow-up updated" : `Follow up with ${first}`, { description: summary, duration: 3000 });
+    toast.success(editing && !toMeet ? "Follow-up updated" : heading, { description: summary, duration: 3000 });
   };
 
   return (
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title={editing ? "Edit follow-up" : `Follow up with ${first}`}
+      title={editing && !toMeet ? "Edit follow-up" : heading}
       description={<span className="tabular-nums">{summary}</span>}
       cancel
       done={editing ? "Save" : "Add"}

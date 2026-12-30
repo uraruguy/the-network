@@ -1,8 +1,9 @@
-import { CIRCLES, HOBBIES, NOTE_KINDS, RECURRENCE, WARMTH, type Circle, type Hobby, type NoteKind, type Warmth } from "@/lib/constants";
+import { CIRCLES, HOBBIES, NOTE_KINDS, RECURRENCE, STAGES, WARMTH, type Circle, type Hobby, type NoteKind, type Stage, type Warmth } from "@/lib/constants";
 import { relations, sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  check,
   customType,
   date,
   doublePrecision,
@@ -33,6 +34,7 @@ import {
 
 export const warmthEnum = pgEnum("warmth", WARMTH);
 export const circleEnum = pgEnum("circle", CIRCLES);
+export const stageEnum = pgEnum("person_stage", STAGES);
 export const noteKindEnum = pgEnum("note_kind", NOTE_KINDS);
 export const reminderStatusEnum = pgEnum("reminder_status", ["pending", "sent", "done", "snoozed"]);
 export const recurrenceEnum = pgEnum("recurrence", RECURRENCE);
@@ -198,6 +200,12 @@ export const people = pgTable(
     nextFollowupAt: timestamp("next_followup_at", { withTimezone: true }),
     followupCadenceDays: integer("followup_cadence_days"),
 
+    stage: stageEnum("stage").notNull().default("network"),
+    /** Why the owner wants to meet them. */
+    meetReason: text("meet_reason"),
+    /** When someone to meet became part of the network. Null: was in it from the start (or isn't yet). */
+    joinedAt: timestamp("joined_at", { withTimezone: true }),
+
     sourceKind: text("source_kind"),
     sourceRef: text("source_ref"),
     ...timestamps,
@@ -289,6 +297,39 @@ export const personActivities = pgTable(
     ownerId: ownerId(),
   },
   (t) => [primaryKey({ name: "person_activities_pkey", columns: [t.personId, t.activityId] }), index("person_activities_activity_idx").on(t.activityId)],
+);
+
+/** Any set of people ("Ljubljana", "Investors"). The optional dates are when the owner is there. */
+export const lists = pgTable(
+  "lists",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: ownerRef(),
+    name: text("name").notNull(),
+    emoji: text("emoji"),
+    startsOn: date("starts_on"),
+    endsOn: date("ends_on"),
+    sort: integer("sort").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("lists_owner_lower_name_uidx").on(t.ownerId, sql`lower(${t.name})`),
+    check("lists_dates_check", sql`${t.endsOn} is null or (${t.startsOn} is not null and ${t.endsOn} >= ${t.startsOn})`),
+  ],
+);
+
+export const personLists = pgTable(
+  "person_lists",
+  {
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    listId: uuid("list_id")
+      .notNull()
+      .references(() => lists.id, { onDelete: "cascade" }),
+    ownerId: ownerId(),
+  },
+  (t) => [primaryKey({ name: "person_lists_pkey", columns: [t.personId, t.listId] }), index("person_lists_list_idx").on(t.listId)],
 );
 
 export const notes = pgTable(
@@ -617,6 +658,7 @@ export const peopleRelations = relations(people, ({ one, many }) => ({
   categories: many(personCategories),
   tags: many(personTags),
   activities: many(personActivities),
+  lists: many(personLists),
   notes: many(notes),
   reminders: many(reminders),
   completions: many(reminderCompletions),
@@ -636,6 +678,11 @@ export const personTagsRelations = relations(personTags, ({ one }) => ({
 export const personActivitiesRelations = relations(personActivities, ({ one }) => ({
   person: one(people, { fields: [personActivities.personId], references: [people.id] }),
   activity: one(activities, { fields: [personActivities.activityId], references: [activities.id] }),
+}));
+
+export const personListsRelations = relations(personLists, ({ one }) => ({
+  person: one(people, { fields: [personLists.personId], references: [people.id] }),
+  list: one(lists, { fields: [personLists.listId], references: [lists.id] }),
 }));
 
 export const notesRelations = relations(notes, ({ one, many }) => ({
@@ -681,6 +728,7 @@ export type Location = typeof locations.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Tag = typeof tags.$inferSelect;
 export type Activity = typeof activities.$inferSelect;
+export type List = typeof lists.$inferSelect;
 export type Note = typeof notes.$inferSelect;
 export type NewNote = typeof notes.$inferInsert;
 export type Reminder = typeof reminders.$inferSelect;
@@ -691,4 +739,4 @@ export type ImportItem = typeof importItems.$inferSelect;
 export type InboxItem = typeof inboxItems.$inferSelect;
 export type WebauthnCredential = typeof webauthnCredentials.$inferSelect;
 export type Connection = typeof connections.$inferSelect;
-export type { Warmth, Circle, Hobby, NoteKind };
+export type { Warmth, Circle, Hobby, NoteKind, Stage };

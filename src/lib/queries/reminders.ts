@@ -13,7 +13,7 @@ import { keys } from "./keys";
 import { deleteNote, saveNote } from "./notes";
 import { applyChange, applyHistory, earliestDue, findIn, type HistoryChange, type ListFilter, type ReminderChange, type ReminderLike, type ReminderPatch } from "./reminders-cache";
 import type { PersonDetailApi, PersonIndexRow } from "./types";
-import { noteEntity, ParentPendingError, personEntity, reminderEntity, scopeFor, waitForParent } from "./write-order";
+import { noteEntity, personEntity, reminderEntity, retryWrite, scopeFor, waitForParent } from "./write-order";
 
 export type { ReminderWithPerson };
 /** An open reminder as embedded in a person's detail (no `person`). */
@@ -51,9 +51,9 @@ export function findCachedReminder(qc: QueryClient, id: string, personId?: strin
 
 function personFor(qc: QueryClient, personId: string): ReminderPerson | null {
   const d = qc.getQueryData<PersonDetailApi>(keys.person(personId));
-  if (d) return { id: d.id, displayName: d.displayName, avatarUrl: d.avatarUrl, headline: d.headline, company: d.company };
+  if (d) return { id: d.id, displayName: d.displayName, avatarUrl: d.avatarUrl, headline: d.headline, company: d.company, stage: d.stage, meetReason: d.meetReason };
   const row = qc.getQueryData<PersonIndexRow[]>(keys.peopleIndex())?.find((p) => p.id === personId);
-  return row ? { id: row.id, displayName: row.displayName, avatarUrl: row.avatarUrl, headline: row.headline, company: row.company } : null;
+  return row ? { id: row.id, displayName: row.displayName, avatarUrl: row.avatarUrl, headline: row.headline, company: row.company, stage: row.stage, meetReason: row.meetReason } : null;
 }
 
 /** Applies one change to every cached list that holds reminders for `personId`. */
@@ -77,7 +77,9 @@ export function applyReminderChange(qc: QueryClient, personId: string, change: R
     });
     qc.setQueryData(key, next);
   }
-  // People index: the row's next follow-up (known exactly when the detail is cached).
+  // People index: the row's next follow-up, from the detail or else the list of every open reminder.
+  const all = qc.getQueryData<ReminderWithPerson[]>(keys.reminders({}));
+  if (nextFollowupAt === undefined && all) nextFollowupAt = earliestDue(all.filter((r) => r.personId === personId));
   if (nextFollowupAt !== undefined) {
     qc.setQueryData<PersonIndexRow[]>(keys.peopleIndex(), (rows) =>
       rows?.map((r) => (r.id === personId ? ({ ...r, nextFollowupAt } as unknown as PersonIndexRow) : r)),
@@ -90,13 +92,17 @@ function stripPerson(r: Record<string, unknown>) {
   return rest;
 }
 
-/** Applies one change to the person's cached follow-up history (and its count). */
+/** Applies one change to the person's cached follow-up history (and its count), and to their index row's `approachedAt`. */
 export function applyHistoryChange(qc: QueryClient, personId: string, change: HistoryChange) {
+  let approachedAt: string | Date | null | undefined = change.type === "add" ? change.entry.completedAt : undefined;
   qc.setQueryData<PersonDetailApi>(keys.person(personId), (p) => {
     if (!p) return p;
     const { history, count } = applyHistory((p.history ?? []) as unknown as HistoryEntry[], p.historyCount ?? 0, change);
+    approachedAt = history[0]?.completedAt ?? null;
     return { ...p, history, historyCount: count } as unknown as PersonDetailApi;
   });
+  if (change.type === "note" || approachedAt === undefined) return;
+  qc.setQueryData<PersonIndexRow[]>(keys.peopleIndex(), (rows) => rows?.map((r) => (r.id === personId ? ({ ...r, approachedAt } as PersonIndexRow) : r)));
 }
 
 /** The history entry a completion adds, from the reminder as cached (null when it isn't cached). */
@@ -199,8 +205,7 @@ export function registerReminderMutations(qc: QueryClient) {
       api.post<ReminderWithPerson>("/api/reminders", input).catch((e: unknown) => {
         throw waitForParent(qc, e, personEntity(input.personId));
       }),
-    // A 404 while the person's create is still queued waits for it; anything else a few times.
-    retry: (count: number, e: Error) => e instanceof ParentPendingError || count < 3,
+    retry: retryWrite,
     onMutate: async (v: CreateReminderVars) => {
       const now = new Date().toISOString();
       applyReminderChange(qc, v.personId, {
@@ -272,7 +277,7 @@ export function registerReminderMutations(qc: QueryClient) {
 }
 
 /** Saves `note` as a new note on the person (offline-safe, like the note composer) and returns its id and preview. */
-function saveDoneNote(qc: QueryClient, personId: string, note: DoneNote | null | undefined): { id: string; preview: NotePreview } | null {
+export function saveDoneNote(qc: QueryClient, personId: string, note: DoneNote | null | undefined, occurredAt = new Date()): { id: string; preview: NotePreview } | null {
   const text = note?.text.trim();
   if (!note || !text) return null;
   const id = crypto.randomUUID();
@@ -280,7 +285,7 @@ function saveDoneNote(qc: QueryClient, personId: string, note: DoneNote | null |
   saveNote(
     qc,
     id,
-    { personId, ...content, contentJson: null, kind: note.kind, occurredAt: new Date().toISOString() },
+    { personId, ...content, contentJson: null, kind: note.kind, occurredAt: occurredAt.toISOString() },
     { isNew: true, sync: true },
   );
   return { id, preview: { kind: note.kind, title: content.title, excerpt: text.slice(0, 280) } };

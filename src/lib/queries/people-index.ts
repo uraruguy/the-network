@@ -10,7 +10,7 @@ import { filterPeople, isEmpty, warmSearch, type PeopleFilters } from "@/lib/fil
 import { rankByName, sortPeople, type SortKey } from "@/lib/filters/sort";
 import { useCacheReady } from "@/lib/offline/useCacheReady";
 import { keys } from "./keys";
-import { usePeopleIndex } from "./people";
+import { useEveryone, usePeopleIndex } from "./people";
 import type { NoteSearchHit, PersonIndexRow } from "./types";
 
 const NO_PEOPLE: PersonIndexRow[] = [];
@@ -30,7 +30,15 @@ export function useDebouncedValue<T>(value: T, delay: number): T {
  * (`useDeferredValue`), so typing stays instant even with thousands of rows.
  */
 export function usePeopleList(filters: PeopleFilters, sort: SortKey) {
-  const index = usePeopleIndex();
+  return useFilteredList(usePeopleIndex(), filters, sort);
+}
+
+/** The same over people to meet as well. */
+export function useEveryoneList(filters: PeopleFilters, sort: SortKey) {
+  return useFilteredList(useEveryone(), filters, sort);
+}
+
+function useFilteredList(index: ReturnType<typeof usePeopleIndex>, filters: PeopleFilters, sort: SortKey) {
   // Cached rows only once they may render (see useCacheReady): server HTML and hydration agree.
   const ready = useCacheReady();
   const all = (ready ? index.data : undefined) ?? NO_PEOPLE;

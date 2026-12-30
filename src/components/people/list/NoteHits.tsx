@@ -62,6 +62,7 @@ function NoteHitRow({ hit, avatarUrl }: { hit: NoteSearchHit; avatarUrl: string 
         <span className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate text-subhead">
             <span className="font-semibold text-fg">{hit.personName}</span>
+            {hit.stage === "to_meet" && <span className="text-accent-text"> · To meet</span>}
             {hit.title && <span className="text-fg-2"> · {hit.title}</span>}
           </span>
           <RelativeTime date={hit.occurredAt} format={compactAgo} className="shrink-0 text-footnote text-fg-3 tabular-nums" />

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { CalendarClock, Check, LinkIcon } from "lucide-react";
 import { AuthScreen, StatusIcon } from "@/components/auth/AuthScreen";
-import { dueLabel, formatDay, isSettled, loadLinkedReminder, otherAction, signAlternate, verifyReminderLink } from "../../_lib/reminder-link";
+import { loadLink, otherAction, signAlternate, verifyReminderLink } from "../../_lib/reminder-link";
 import { ConfirmAction, OpenAppLink } from "./ConfirmAction";
 
 export const metadata: Metadata = { title: "Follow-up", referrer: "no-referrer" };
@@ -33,37 +33,25 @@ export default async function ReminderLinkPage({ params, searchParams }: Props) 
     );
   }
 
-  const reminder = await loadLinkedReminder(id);
-  if (!reminder) {
+  const link = await loadLink(id, action);
+  if (!link) {
     return <AuthScreen title="Nothing to do" subtitle="This follow-up no longer exists." footer={<OpenAppLink />} />;
   }
-
-  const first = reminder.personName.split(" ")[0] ?? reminder.personName;
-  if (isSettled(reminder)) {
-    const done = reminder.status === "done";
-    const copy = done
-      ? { title: "Done", subtitle: `${first} is off your list.` }
-      : reminder.status === "snoozed"
-        ? { title: "Snoozed", subtitle: `${first} will be back on ${formatDay(reminder.dueAt)}.` }
-        : { title: "All set", subtitle: `Next follow-up with ${first} on ${formatDay(reminder.dueAt)}.` };
+  if (link.settled) {
+    const { done, title, subtitle } = link.settled;
     return (
       <AuthScreen
         icon={<StatusIcon tone={done ? "success" : "accent"}>{done ? <Check strokeWidth={2.6} /> : <CalendarClock />}</StatusIcon>}
-        title={copy.title}
-        subtitle={copy.subtitle}
+        title={title}
+        subtitle={subtitle}
         footer={<OpenAppLink />}
       />
     );
   }
 
   return (
-    <AuthScreen title={`Follow up with ${first}`} subtitle={reminder.message ?? dueLabel(reminder)}>
-      <ConfirmAction
-        id={id}
-        primary={{ action, exp: Number(exp), sig: sig! }}
-        secondary={signAlternate(id, otherAction(action))}
-        name={first}
-      />
+    <AuthScreen title={link.title} subtitle={link.subtitle}>
+      <ConfirmAction id={id} primary={{ action, exp: Number(exp), sig: sig! }} secondary={signAlternate(id, otherAction(action))} name={link.name} />
     </AuthScreen>
   );
 }

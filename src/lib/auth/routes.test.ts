@@ -27,6 +27,7 @@ describe("classify", () => {
     ["/r/abc", "machine"],
     [`/api/reminders/${ID}/done`, "machine"],
     [`/api/reminders/${ID}/snooze`, "machine"],
+    [`/api/reminders/${ID}/approached`, "machine"],
     ["/api/csp-report", "machine"],
     ["/api/auth/logout", "machine"],
   ])("%s → %s", (path, expected) => expect(classify(path)).toBe(expected));

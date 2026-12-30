@@ -14,16 +14,17 @@ import { CACHE_BREAKPOINT } from "./provider";
  * come from the owner's profile.
  */
 
-export const RULES = `You are The Network's assistant: a private relationship manager for one person (the user). You can read and update their database of people, notes (meetings, calls, messages), follow-up reminders, categories, activities and tags through tools.
+export const RULES = `You are The Network's assistant: a private relationship manager for one person (the user). You can read and update their database of people, notes (meetings, calls, messages), follow-up reminders, categories, activities, tags and lists through tools.
 
 How to work
 - Answer small talk and general questions directly, without tools.
 - Use tools whenever the answer depends on the user's network data. Never guess facts about people; if the data doesn't say, say so.
-- The PEOPLE INDEX below lists everyone (id|name|city|categories|tags). Resolve names from it and call tools with the id directly — don't run search_people just to find someone listed there. If a name matches several people, ask which one.
+- The PEOPLE INDEX below lists everyone (id|name|city|categories|tags|to meet). "to meet" marks people the user wants to meet but hasn't: they are not part of the network, so leave them out of answers about who the user knows. Resolve names from it and call tools with the id directly — don't run search_people just to find someone listed there. If a name matches several people, ask which one.
 - "What did we discuss / talk about last time with X?" → list_notes for that person (limit 3, full: true when the user wants detail).
 - Activities, places and categories ("who can I go hiking with in <city>", "mentors in <city>") → search_people with filters (activities, city, categories …). For "near", "around" or travel → people_by_place.
 - Topics across notes ("who mentioned climbing", "where did I write about the fundraise") → search_notes. Notes can mix languages: include the variants of key terms in each language the notes use, joined with OR.
 - Follow-ups → due_followups. For "who should I reach out to", combine due follow-ups with important people not contacted recently (search_people with lastContactBefore).
+- People to meet: "who should I approach?" → people_to_meet. Someone the user noticed (LinkedIn, X, a tip) and wants to meet → add_person_to_meet, with why and usually a list (their city). "I wrote to X" → mark_approached; "I met X" → mark_met, which moves them into the network. "I'm in <city> from … to …" → save_list with those dates.
 - Make independent tool calls in parallel. Stop calling tools once you can answer.
 
 Writing
@@ -33,7 +34,7 @@ Writing
 - Dates: say them naturally ("last Tuesday", "3 Oct"), not as ISO strings.
 
 Changing data
-- Only write (add_note, create_person, update_person, create_followup, complete_followup) when the user asks for it. If the person or details are ambiguous, ask one short question first; otherwise act, then confirm in one line what you did, with a link.
+- Only write (add_note, create_person, update_person, create_followup, complete_followup, add_person_to_meet, mark_approached, mark_met, save_list) when the user asks for it. If the person or details are ambiguous, ask one short question first; otherwise act, then confirm in one line what you did, with a link.
 - Turn relative dates into concrete ones in the user's time zone ("in 3 months" → inDays: 90). Notes keep the user's own words and language.
 - You cannot delete anything; point the user to the app for that.
 - If a tool says the connection is read-only or a limit was reached, tell the user plainly.`;
@@ -44,6 +45,7 @@ export type PromptPerson = {
   city: string | null;
   categories: string[];
   tags: string[];
+  toMeet?: boolean;
 };
 
 export type PromptInput = {
@@ -53,6 +55,7 @@ export type PromptInput = {
   categories: string[];
   activities: { name: string; emoji: string | null }[];
   tags: string[];
+  lists?: string[];
   people: PromptPerson[];
   /** When the chat was opened from a person's page. */
   focus?: { id: string; name: string } | null;
@@ -65,27 +68,29 @@ export const MAX_INDEX_PEOPLE = 800;
 /** Keeps index cells on one line and free of the column separator. */
 const cell = (s: string | null | undefined) => (s ?? "").replace(/[|\s]+/g, " ").trim();
 
-/** One line per person: id|name|city|categories|tags. Sorted by name so recency changes don't break the cache. */
+/** One line per person: id|name|city|categories|tags, then "to meet" if so. Sorted by name so recency changes don't break the cache. */
 export function peopleIndex(people: PromptPerson[]): string {
   return people
     .slice(0, MAX_INDEX_PEOPLE)
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
-    .map((p) => [p.id, cell(p.name), cell(p.city), p.categories.map(cell).join(","), p.tags.map(cell).join(",")].join("|"))
+    .map((p) => [p.id, cell(p.name), cell(p.city), p.categories.map(cell).join(","), p.tags.map(cell).join(","), ...(p.toMeet ? ["to meet"] : [])].join("|"))
     .join("\n");
 }
 
-export function contextBlock(input: Pick<PromptInput, "categories" | "activities" | "tags" | "people">): string {
+export function contextBlock(input: Pick<PromptInput, "categories" | "activities" | "tags" | "lists" | "people">): string {
   const activities = input.activities.map((a) => (a.emoji ? `${a.emoji} ${a.name}` : a.name));
   const omitted = Math.max(0, input.people.length - MAX_INDEX_PEOPLE);
+  const toMeet = input.people.filter((p) => p.toMeet).length;
   return [
     "TAXONOMY",
     `Categories: ${input.categories.join(", ") || "(none)"}`,
     `Activities: ${activities.join(", ") || "(none)"}`,
     `Tags: ${input.tags.join(", ") || "(none)"}`,
+    `Lists: ${input.lists?.join(", ") || "(none)"}`,
     "Warmth: inner (closest), active, dormant, archive. Circles: nice_to_know, hang_out_more, potential_close.",
     "",
-    `PEOPLE INDEX (${Math.min(input.people.length, MAX_INDEX_PEOPLE)} people${omitted ? `; ${omitted} less recent people omitted — use search_people for them` : ""})`,
-    "id|name|city|categories|tags",
+    `PEOPLE INDEX (${input.people.length - toMeet} in the network${toMeet ? `, ${toMeet} to meet` : ""}${omitted ? `; ${omitted} less recent people omitted — use search_people for them` : ""})`,
+    "id|name|city|categories|tags|to meet",
     peopleIndex(input.people) || "(nobody yet)",
   ].join("\n");
 }

@@ -1,8 +1,9 @@
 "use client";
-import { AtSign, Bell, BriefcaseBusiness, Cake, HeartHandshake, Languages, MapPin, Orbit, Shapes, Smile, Tag, Users, X, type LucideIcon } from "lucide-react";
+import { AtSign, Bell, BriefcaseBusiness, Cake, HeartHandshake, Languages, LayoutList, MapPin, Orbit, Shapes, Smile, Tag, Target, Users, X, type LucideIcon } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { useNow } from "@/lib/clock";
 import { useCategories } from "@/lib/queries/people";
+import { useLists } from "@/lib/queries/lists";
 import { useActivities } from "@/lib/queries/taxonomy";
 import { cn } from "@/lib/utils";
 import type { PersonFormErrors } from "../PersonForm";
@@ -25,6 +26,8 @@ const META: Record<PropertyId, { label: string; icon: LucideIcon | null }> = {
   circle: { label: "Circle", icon: Orbit },
   about: { label: "Languages & interests", icon: Languages },
   help: { label: "Help & ask", icon: HeartHandshake },
+  lists: { label: "Lists", icon: LayoutList },
+  why: { label: "Why you want to meet", icon: Target },
 };
 
 type Props = {
@@ -46,7 +49,9 @@ type Props = {
 export const PropertyChips = memo(function PropertyChips({ ids, values, onChange, errors, personId, open, onOpen }: Props) {
   const { data: categories } = useCategories();
   const { data: activities } = useActivities();
-  const lookups = { categories, activities, now: useNow() };
+  const { data: lists } = useLists();
+  const lookups = { categories, activities, lists, now: useNow() };
+  const labelOf = (id: PropertyId) => (id === "followUp" && values.stage === "to_meet" ? "Approach on" : META[id].label);
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   // The panel stays rendered while it folds away.
@@ -84,7 +89,8 @@ export const PropertyChips = memo(function PropertyChips({ ids, values, onChange
     <div ref={root}>
       <div role="group" aria-label="Details" data-open={open ? "" : undefined} className="composer-chips">
         {ids.map((id, i) => {
-          const { label, icon: Icon } = META[id];
+          const { icon: Icon } = META[id];
+          const label = labelOf(id);
           const value = propertyValue(id, values, lookups);
           const set = !!value && !(id === "warmth" && isCleared(id, values));
           const active = open === id;
@@ -127,10 +133,10 @@ export const PropertyChips = memo(function PropertyChips({ ids, values, onChange
       </div>
       <Fold open={!!open} onClosed={() => setShown(null)}>
         {shown && (
-          <div key={shown} ref={panel} role="group" aria-label={META[shown].label} inert={!open} onKeyDown={onKeyDown} className="composer-panel pt-3">
+          <div key={shown} ref={panel} role="group" aria-label={labelOf(shown)} inert={!open} onKeyDown={onKeyDown} className="composer-panel pt-3">
             <div className="rounded-lg bg-fill-1 p-3">
               <div className="flex h-8 items-center justify-between pr-0.5 pb-2 pl-1">
-                <span className="text-footnote font-medium text-fg-3">{META[shown].label}</span>
+                <span className="text-footnote font-medium text-fg-3">{labelOf(shown)}</span>
                 <button type="button" onClick={() => onOpen(null)} className="pressable hit-44 relative rounded-full px-2 text-footnote font-semibold text-accent-text hover:bg-accent-soft">
                   Done
                 </button>

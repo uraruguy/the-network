@@ -1,9 +1,11 @@
 import "server-only";
 import { and, desc, eq, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { db, schema, type Tx } from "@/lib/db";
+import { forgetContact } from "./last-contact";
 import { qcol } from "./sql";
 import { HttpError } from "@/lib/errors";
 import { planNoteWrite } from "@/lib/notes/write-rules";
+import type { Stage } from "@/lib/constants";
 import type { NoteData, NotePatchData, NoteUpsertData } from "@/lib/schemas";
 import { EXCERPT_LENGTH } from "./people";
 import { likePattern, toTsQuery } from "./search-query";
@@ -133,6 +135,10 @@ async function guardDuplicate<T>(run: () => Promise<T>): Promise<T> {
 
 const CONTENT_FIELDS = ["title", "contentJson", "contentMd", "contentText"] as const;
 
+/** A note that moved or came back counts as an interaction with its person. */
+const countContact = (tx: Tx, id: string) =>
+  tx.execute(sql`update people p set last_interaction_at = greatest(coalesce(p.last_interaction_at, 'epoch'::timestamptz), n.occurred_at) from notes n where n.id = ${id} and p.id = n.person_id`);
+
 async function applyPatch(tx: Tx, ownerId: string, id: string, patch: NotePatchData, restore = false): Promise<"ok" | "not_found"> {
   const values = contentValues(patch);
   if (patch.personId) {
@@ -142,12 +148,7 @@ async function applyPatch(tx: Tx, ownerId: string, id: string, patch: NotePatchD
   if (restore) values.deletedAt = null;
   if (Object.keys(values).length) await tx.update(notes).set(values).where(and(eq(notes.ownerId, ownerId), eq(notes.id, id)));
   if (patch.mentionIds) await setMentions(tx, ownerId, id, patch.mentionIds);
-  if (patch.personId) {
-    // Moving a note counts as an interaction for its new person.
-    await tx.execute(
-      sql`update people p set last_interaction_at = greatest(coalesce(p.last_interaction_at, 'epoch'::timestamptz), n.occurred_at) from notes n where n.id = ${id} and p.id = n.person_id`,
-    );
-  }
+  if (patch.personId || restore) await countContact(tx, id);
   return "ok";
 }
 
@@ -186,7 +187,7 @@ async function writeExisting(tx: Tx, ownerId: string, id: string, row: WriteRow,
     case "invalid":
       return { status: "invalid", message: plan.message };
     case "delete-empty":
-      await tx.update(notes).set({ deletedAt: new Date() }).where(and(eq(notes.ownerId, ownerId), eq(notes.id, id), isNull(notes.deletedAt)));
+      await softDelete(tx, ownerId, id);
       return { status: "deleted" };
     case "create": // only planned for rows that don't exist
       return { status: "not_found" };
@@ -264,12 +265,17 @@ export async function upsertNote(ownerId: string, id: string, input: NoteUpsertD
 
 /** Soft delete. Returns false if there was nothing to delete. */
 export async function deleteNote(ownerId: string, id: string): Promise<boolean> {
-  const rows = await db
+  return db.transaction((tx) => softDelete(tx, ownerId, id));
+}
+
+async function softDelete(tx: Tx, ownerId: string, id: string): Promise<boolean> {
+  const [gone] = await tx
     .update(notes)
     .set({ deletedAt: new Date() })
     .where(and(eq(notes.ownerId, ownerId), eq(notes.id, id), isNull(notes.deletedAt)))
-    .returning({ id: notes.id });
-  return rows.length > 0;
+    .returning({ personId: notes.personId, at: sql<string>`${notes.occurredAt}::text` });
+  if (gone) await forgetContact(tx, ownerId, gone.personId, gone.at);
+  return !!gone;
 }
 
 /**
@@ -282,7 +288,10 @@ export async function restoreNote(ownerId: string, id: string) {
       const [row] = await tx.select(writeColumns).from(notes).where(and(eq(notes.ownerId, ownerId), eq(notes.id, id))).for("update");
       if (!row) return false;
       if (row.deletedAt && (await hasLiveDuplicate(tx, ownerId, id, row))) throw new HttpError(409, DUPLICATE_SOURCE, "duplicate");
-      if (row.deletedAt) await tx.update(notes).set({ deletedAt: null }).where(and(eq(notes.ownerId, ownerId), eq(notes.id, id)));
+      if (row.deletedAt) {
+        await tx.update(notes).set({ deletedAt: null }).where(and(eq(notes.ownerId, ownerId), eq(notes.id, id)));
+        await countContact(tx, id);
+      }
       return true;
     }),
   );
@@ -356,6 +365,7 @@ export async function recentNotes(ownerId: string, limit = 10) {
 }
 
 export type NoteSearchHit = {
+  stage: Stage;
   id: string;
   personId: string;
   personName: string;
@@ -393,6 +403,7 @@ export async function searchNotes(
     title: notes.title,
     kind: notes.kind,
     occurredAt: notes.occurredAt,
+    stage: people.stage,
   };
 
   const tsq = toTsQuery(text);

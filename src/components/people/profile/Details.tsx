@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/glass/Avatar";
 import { Chip } from "@/components/glass/Chip";
+import { Journey } from "@/components/to-meet/ToMeetCard";
 import { formatBirthday } from "@/components/ui/date/birthday";
 import { IconButton } from "@/components/ui/IconButton";
 import { ListRow } from "@/components/ui/ListRow";
@@ -31,6 +32,14 @@ export function Details({ person, links, onEdit }: Props) {
     <div className="space-y-6">
       <Facts person={person} links={links} />
       <HowWeMet person={person} />
+      {person.stage === "network" && person.joinedAt && (
+        <Block title="From To meet to your network">
+          <div className="space-y-3 px-4 py-3">
+            {person.meetReason && <p className="text-subhead whitespace-pre-wrap text-fg select-text">{person.meetReason}</p>}
+            <Journey person={person} />
+          </div>
+        </Block>
+      )}
       {person.howICanHelp && <TextBlock title="How I can help">{person.howICanHelp}</TextBlock>}
       {person.whatICanAsk && <TextBlock title={`What I can ask ${first}`}>{person.whatICanAsk}</TextBlock>}
       <Activities ids={person.activityIds} />
@@ -72,7 +81,7 @@ export function Details({ person, links, onEdit }: Props) {
           ))}
         </Block>
       )}
-      <AddDetails labels={missingDetails(person, links.length > 0)} onEdit={onEdit} />
+      <AddDetails labels={missingDetails(person, links.length > 0).filter((l) => person.stage === "network" || !["How you met", "Birthday"].includes(l))} onEdit={onEdit} />
       <p className="px-1 text-caption text-fg-3">
         Added {formatDate(person.createdAt)}
         {person.sourceKind === "apple-notes" && " from Apple Notes"}

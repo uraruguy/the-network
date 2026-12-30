@@ -23,6 +23,7 @@ export const keys = {
   categories: () => ["categories"] as const,
   activities: () => ["activities"] as const,
   tags: () => ["tags"] as const,
+  lists: () => ["lists"] as const,
   taxonomy: () => ["taxonomy"] as const,
   stats: () => ["stats"] as const,
   globe: (filters?: Filters) => (filters ? (["globe", filters] as const) : (["globe"] as const)),
