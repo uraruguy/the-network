@@ -164,6 +164,7 @@ function CategorySheet({ draft, existing, onChange, onClose }: { draft: Draft | 
       cancel
       done={d?.id ? "Save" : "Add"}
       onDone={save}
+      doneLoading={create.isPending || update.isPending}
       dismissible={false}
     >
       {d && (
@@ -243,7 +244,7 @@ function CategorySheet({ draft, existing, onChange, onClose }: { draft: Draft | 
 
           {d.id && (
             <InsetGroup>
-              <ListRow icon={<Trash2 />} label="Delete category" destructive onClick={del} description={d.count ? people(d.count) : undefined} />
+              <ListRow icon={<Trash2 />} label="Delete category" destructive loading={remove.isPending} onClick={del} description={d.count ? people(d.count) : undefined} />
             </InsetGroup>
           )}
         </form>

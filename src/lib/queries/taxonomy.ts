@@ -50,7 +50,11 @@ export function registerTaxonomyMutations(qc: QueryClient) {
   });
   qc.setMutationDefaults(TAXONOMY_MUT.updateActivity, {
     mutationFn: ({ id, patch }: { id: string; patch: ActivityPatch }) => api.patch<ActivityRow>(`/api/activities/${id}`, patch),
-    onSuccess: () => invalidateTaxonomy(qc),
+    onMutate: async ({ id, patch }: { id: string; patch: ActivityPatch }) => {
+      await qc.cancelQueries({ queryKey: keys.activities() });
+      qc.setQueryData<ActivityRow[]>(keys.activities(), (rows) => rows?.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+    },
+    onSettled: () => invalidateTaxonomy(qc),
   });
   qc.setMutationDefaults(TAXONOMY_MUT.deleteActivity, {
     mutationFn: (id: string) => api.delete(`/api/activities/${id}`),

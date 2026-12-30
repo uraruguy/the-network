@@ -64,12 +64,12 @@ export function NotesList({ notes, personId, personName, limit }: Props) {
   return (
     <>
       <TargetMenu menu={menu} className="surface overflow-hidden rounded-lg">
-        {sections.map((section) => (
+        {sections.map((section, s) => (
           <section key={section.key} aria-label={section.label || "Recent notes"} className="not-first:border-t-[0.5px] not-first:border-separator">
             {section.label && <h3 className="px-4 pt-4 text-footnote font-semibold text-fg-2">{section.label}</h3>}
             <ul>
               <AnimatePresence initial={false}>
-                {section.items.map((n) => (
+                {section.items.map((n, i) => (
                   <motion.li
                     key={n.id}
                     data-menu-id={n.id}
@@ -82,6 +82,7 @@ export function NotesList({ notes, personId, personName, limit }: Props) {
                     <NoteRow
                       note={n}
                       today={today}
+                      ahead={s === 0 && i < 8}
                       onKeyDown={(e) => {
                         if ((e.metaKey || e.ctrlKey) && e.key === "Backspace") {
                           e.preventDefault();

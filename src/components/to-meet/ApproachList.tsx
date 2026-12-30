@@ -41,7 +41,7 @@ function ApproachRow({ a, today, actions }: { a: PlannedPerson; today: string; a
       <span className="self-start pt-0.5">
         <Avatar name={p.displayName} src={p.avatarUrl} size={40} />
       </span>
-      <Link href={href} transitionTypes={NAV_FORWARD} {...prefetch} className="min-w-0 outline-none after:absolute after:inset-0 focus-visible:after:bg-fill-1">
+      <Link href={href} prefetch transitionTypes={NAV_FORWARD} {...prefetch} className="min-w-0 outline-none after:absolute after:inset-0 focus-visible:after:bg-fill-1">
         <span className="block truncate text-headline text-fg">{p.displayName}</span>
         {(p.meetReason || work) && <span className="line-clamp-2 text-subhead text-fg-2">{p.meetReason || work}</span>}
         <span className="block truncate text-footnote text-fg-3">{[stepLabel(a, today), known ? "In your network" : p.meetReason ? work : ""].filter(Boolean).join(" · ")}</span>

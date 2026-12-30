@@ -55,6 +55,7 @@ export function ProposalList({ source, tab }: { source: string; tab: ListTab }) 
     });
   };
 
+  const deciding = (p: Proposal) => decide.isPending && decide.variables.id === p.id;
   const reopen = (p: Proposal) => act(p, { id: p.id, action: "reopen" }, `${p.displayName} is back in To review`);
 
   if (q.isLoading)
@@ -96,11 +97,11 @@ export function ProposalList({ source, tab }: { source: string; tab: ListTab }) 
                 </span>
               </button>
               {tab === "rejected" ? (
-                <GlassButton size="sm" variant="soft" onClick={() => act(p, { id: p.id, action: "approve" }, `Approved ${p.displayName}`)} aria-label={`Approve ${p.displayName}`}>
+                <GlassButton size="sm" variant="soft" loading={deciding(p)} onClick={() => act(p, { id: p.id, action: "approve" }, `Approved ${p.displayName}`)} aria-label={`Approve ${p.displayName}`}>
                   <UserCheck size={14} strokeWidth={2.4} /> Approve
                 </GlassButton>
               ) : (
-                <GlassButton size="sm" variant="ghost" onClick={() => reopen(p)} aria-label={`Send ${p.displayName} back to review`}>
+                <GlassButton size="sm" variant="ghost" loading={deciding(p)} onClick={() => reopen(p)} aria-label={`Send ${p.displayName} back to review`}>
                   <RotateCcw size={14} strokeWidth={2.4} /> Review
                 </GlassButton>
               )}

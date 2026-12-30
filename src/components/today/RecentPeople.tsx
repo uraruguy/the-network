@@ -35,7 +35,7 @@ function Recent({ person: p, name, i }: { person: PersonIndexRow; name: string; 
   const href = `/people/${p.id}`;
   const prefetch = useIntentPrefetch(href, { personId: p.id });
   return (
-    <Link href={href} transitionTypes={NAV_FORWARD} {...prefetch} className="recent group" style={{ "--i": i } as CSSProperties}>
+    <Link href={href} prefetch transitionTypes={NAV_FORWARD} {...prefetch} className="recent group" style={{ "--i": i } as CSSProperties}>
       <span className="recent-avatar rounded-full">
         <AvatarTransition personId={p.id}>
           <Avatar name={p.displayName} src={p.avatarUrl} size={58} />

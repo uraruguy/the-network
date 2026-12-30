@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { IconButton } from "@/components/ui/IconButton";
 import { GroupFooter } from "@/components/ui/InsetGroup";
 import { Menu } from "@/components/ui/Menu";
+import { Spinner } from "@/components/ui/Spinner";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import { useActivities, useCreateActivity, useDeleteActivity, useReorderActivities, useUpdateActivity } from "@/lib/queries/taxonomy";
@@ -212,7 +213,7 @@ function ActivityItem({ activity: a, others, handle }: { activity: ActivityRow; 
       </div>
       <Menu
         title={a.name}
-        trigger={<IconButton size="sm" variant="plain" label={`More for ${a.name}`} icon={<MoreHorizontal />} />}
+        trigger={<IconButton size="sm" variant="plain" label={`More for ${a.name}`} disabled={remove.isPending} icon={remove.isPending ? <Spinner /> : <MoreHorizontal />} />}
         items={[{ label: "Delete…", icon: <Trash2 />, destructive: true, onSelect: () => void del() }]}
         align="end"
       />

@@ -122,6 +122,7 @@ export function ProfileSection() {
   };
 
   const setZone = (tz: string) => update.mutate({ timezone: tz }, { onError: (e) => toast.error("Couldn't change the time zone", { description: e.message }) });
+  const movingTo = update.isPending ? update.variables.homeLocation : undefined;
   const device = deviceTimeZone();
   const displayName = name ?? profile.displayName ?? "";
 
@@ -154,7 +155,9 @@ export function ProfileSection() {
       </InsetGroup>
 
       <InsetGroup header="Home base" footer="Arcs on the globe start here, and it sets your time zone. Change it when you move.">
-        {home && !editingHome ? (
+        {movingTo !== undefined ? (
+          <ListRow icon={<MapPin />} label={movingTo?.name ?? "Removing…"} loading />
+        ) : home && !editingHome ? (
           <ListRow
             leading={
               <span className="grid size-[30px] shrink-0 place-items-center text-title3 leading-none" aria-hidden>

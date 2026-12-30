@@ -123,7 +123,7 @@ export function PeopleList() {
           title="Couldn’t load your people"
           description="Check your connection and try again."
           action={
-            <GlassButton variant="soft" onClick={() => list.refetch()}>
+            <GlassButton variant="soft" loading={list.isFetching} onClick={() => list.refetch()}>
               Try again
             </GlassButton>
           }

@@ -156,6 +156,43 @@
   transform: none;
 }
 
+/* ---- Waiting for a page (NavProgress, lib/nav-pending) ------------------ */
+/* Both hold back a moment: a page that is already here never flashes them. The attribute counts twice to outrank the entrance animations of what was tapped. */
+.nav-progress {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--sat);
+  z-index: var(--z-toast);
+  height: 3px;
+  border-radius: 0 var(--r-full) var(--r-full) 0;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  opacity: 0;
+  pointer-events: none;
+}
+.nav-progress[data-on] {
+  transform: scaleX(0.92);
+  opacity: 1;
+  transition:
+    transform 9s cubic-bezier(0, 0.75, 0.15, 1) 120ms,
+    opacity var(--dur-fast) var(--ease-out) 120ms;
+}
+:is(a, button)[data-nav-pending][data-nav-pending] {
+  animation: nav-pending 550ms var(--ease-in-out) 120ms infinite alternate;
+}
+@keyframes nav-pending {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(a, button)[data-nav-pending][data-nav-pending] {
+    animation-direction: normal;
+    animation-fill-mode: forwards;
+  }
+}
+
 /* ---- Collapsing large-title nav bar (PageHeader) ---------------------- */
 .page-bar {
   position: sticky;

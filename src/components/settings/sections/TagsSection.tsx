@@ -62,6 +62,7 @@ export function TagsSection() {
                   key={t.id}
                   icon={t.color && <span className="block size-3 rounded-full" style={{ background: paletteVar(t.color) }} />}
                   label={t.name}
+                  loading={remove.isPending && remove.variables === t.id}
                   accessory={
                     <span className="-mr-1.5 flex items-center gap-3 text-subhead text-fg-3 tabular-nums">
                       {people(t.count)}

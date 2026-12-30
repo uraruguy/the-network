@@ -3,6 +3,7 @@ import { Globe2, Share2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { forwardRef, useEffect, type ReactNode } from "react";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { useShownPathname } from "@/lib/nav-pending";
 import { cn } from "@/lib/utils";
 
 type View = "globe" | "graph";
@@ -27,6 +28,8 @@ export function ViewSwitch({ className }: { className?: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const view: View = pathname.startsWith("/graph") ? "graph" : "globe";
+  const path = useShownPathname();
+  const shown = path === "/graph" || path === "/globe" ? (path.slice(1) as View) : view;
 
   useEffect(() => {
     router.prefetch(view === "globe" ? "/graph" : "/globe");
@@ -36,8 +39,8 @@ export function ViewSwitch({ className }: { className?: string }) {
     <div className={cn("glass-map specular pointer-events-auto rounded-full p-1", className)}>
       <SegmentedControl<View>
         aria-label="Map view"
-        value={view}
-        onChange={(v) => v !== view && router.push(`/${v}${carryParams()}`)}
+        value={shown}
+        onChange={(v) => v !== shown && router.push(`/${v}${carryParams()}`)}
         items={[
           { value: "globe", label: <span className="max-sm:sr-only">Globe</span>, icon: <Globe2 />, ariaLabel: "Globe" },
           { value: "graph", label: <span className="max-sm:sr-only">Graph</span>, icon: <Share2 />, ariaLabel: "Graph" },

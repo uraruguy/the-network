@@ -99,7 +99,7 @@ export function DeletedPeople() {
           title="Couldn’t load deleted people"
           description="Check your connection and try again."
           action={
-            <GlassButton variant="soft" onClick={() => deleted.refetch()}>
+            <GlassButton variant="soft" loading={deleted.isFetching} onClick={() => deleted.refetch()}>
               Try again
             </GlassButton>
           }

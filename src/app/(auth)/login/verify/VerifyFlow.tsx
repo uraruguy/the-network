@@ -77,7 +77,10 @@ export function VerifyFlow({ hasPasskeys, email, next, initialBiometric }: { has
   };
 
   /** Full navigation into the app: fresh document, static CSP, nothing from this page in memory. */
-  const finish = () => window.location.replace(next);
+  const finish = () => {
+    setBusy(true);
+    window.location.replace(next);
+  };
 
   const go = (s: Step) => {
     setError(null);
@@ -89,7 +92,7 @@ export function VerifyFlow({ hasPasskeys, email, next, initialBiometric }: { has
     setError(null);
     try {
       await verifyWithPasskey(takeOptions<PublicKeyCredentialRequestOptionsJSON>());
-      finish(); // stay busy while the app loads
+      finish();
     } catch (err) {
       setError(describePasskeyError(err, biometric));
       setBusy(false);
@@ -164,7 +167,7 @@ export function VerifyFlow({ hasPasskeys, email, next, initialBiometric }: { has
         title="Save your recovery codes"
         subtitle={`If you ever can't use ${biometric === "passkey" ? "your passkey" : biometric}, each code lets you in once.`}
       >
-        <RecoveryCodes codes={codes} onDone={finish} doneLabel="Continue to The Network" />
+        <RecoveryCodes codes={codes} onDone={finish} doneLabel="Continue to The Network" leaving={busy} />
       </AuthScreen>
     );
   }
@@ -217,7 +220,7 @@ export function VerifyFlow({ hasPasskeys, email, next, initialBiometric }: { has
             Lost a device? Remove its passkey and add a new one in Settings → Security.
             {remaining <= 2 && " Generate new recovery codes there too."}
           </p>
-          <GlassButton variant="primary" size="lg" className="w-full" onClick={finish}>
+          <GlassButton variant="primary" size="lg" className="w-full" loading={busy} onClick={finish}>
             Continue
           </GlassButton>
         </div>

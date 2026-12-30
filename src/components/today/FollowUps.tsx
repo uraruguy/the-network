@@ -248,6 +248,7 @@ function ReminderItem({ r, now, checked, onComplete, upcoming }: { r: ReminderWi
       </button>
       <Link
         href={href}
+        prefetch
         transitionTypes={NAV_FORWARD}
         {...prefetch}
         className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-sm py-2.5 outline-none focus-visible:bg-fill-1"

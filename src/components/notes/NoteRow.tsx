@@ -12,7 +12,7 @@ import { noteBody } from "./excerpt";
 import { isNoteKind, KIND_META } from "./kinds";
 
 /** One note to read at a glance: its first line, when it was, and a few lines of what it says. */
-export function NoteRow({ note, today, onKeyDown }: { note: NoteSummary; today: number; onKeyDown?: (e: KeyboardEvent<HTMLAnchorElement>) => void }) {
+export function NoteRow({ note, today, ahead, onKeyDown }: { note: NoteSummary; today: number; /** Load its page before it is touched. */ ahead: boolean; onKeyDown?: (e: KeyboardEvent<HTMLAnchorElement>) => void }) {
   const href = `/people/${note.personId}/notes/${note.id}`;
   const prefetch = useIntentPrefetch(href, { personId: note.personId, noteId: note.id });
   const body = noteBody(note);
@@ -20,7 +20,7 @@ export function NoteRow({ note, today, onKeyDown }: { note: NoteSummary; today: 
   return (
     <Link
       href={href}
-      prefetch={false}
+      prefetch={ahead}
       transitionTypes={NAV_FORWARD}
       {...prefetch}
       onKeyDown={onKeyDown}

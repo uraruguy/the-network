@@ -1,7 +1,7 @@
 "use client";
 import { ArrowUp, Check, ChevronLeft, Footprints, Keyboard, Merge, MoreHorizontal, Pencil, PartyPopper, Scissors, Undo2, UserX } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Avatar } from "@/components/glass/Avatar";
 import { GlassButton } from "@/components/glass/GlassButton";
@@ -35,12 +35,11 @@ type DialogKind = "merge" | "split" | "edit" | "legend" | null;
 
 /** /import/[source]: confirm the unsure people one at a time, audit the rest, then commit. */
 export function ReviewScreen({ source }: { source: string }) {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const raw = params.get("tab");
   const tab: ReviewTabKey = TABS.includes(raw as ReviewTabKey) ? (raw as ReviewTabKey) : "review";
-  const setTab = useCallback((t: ReviewTabKey) => router.replace(t === "review" ? pathname : `${pathname}?tab=${t}`, { scroll: false }), [router, pathname]);
+  const setTab = useCallback((t: ReviewTabKey) => window.history.replaceState(null, "", t === "review" ? pathname : `${pathname}?tab=${t}`), [pathname]);
   const isPhone = useIsPhone();
 
   const s = useReviewSession(source);

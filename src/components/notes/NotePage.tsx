@@ -278,7 +278,7 @@ export function NotePage({ personId: routePersonId, noteId }: { personId: string
             title={online ? "Couldn’t open this note" : "You’re offline"}
             description={online ? "Something went wrong loading it." : "This note isn’t on this device yet. It opens when you’re back online."}
             action={
-              <GlassButton size="sm" variant="soft" onClick={() => refetch()}>
+              <GlassButton size="sm" variant="soft" loading={docQuery.isFetching} onClick={() => refetch()}>
                 Try again
               </GlassButton>
             }
