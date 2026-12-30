@@ -23,6 +23,7 @@ export const settingsKeys = {
   email: () => ["settings", "connections", "email"] as const,
   models: (provider: ModelProvider) => ["settings", "models", provider] as const,
   setup: () => ["settings", "setup"] as const,
+  backups: () => ["settings", "backups"] as const,
 };
 
 /* ---------- profile ---------- */

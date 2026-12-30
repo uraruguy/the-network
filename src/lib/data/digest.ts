@@ -7,6 +7,7 @@ import { digestHtml, digestSubject, digestText, type DigestApproach, type Digest
 import { DECISION_LABEL, digestDecision, hasDigestContent, upcomingBirthdays } from "@/lib/email/digest-plan";
 import { localDate, safeTimeZone } from "@/lib/time/zoned";
 import { listReminders, type ReminderWithPerson } from "./reminders";
+import { backupStatus } from "./backups";
 import { approachPlan } from "./to-meet";
 
 const { profiles, reminders, people } = schema;
@@ -22,6 +23,7 @@ export type DigestContent = {
   due: ReminderWithPerson[];
   overdue: ReminderWithPerson[];
   birthdays: DigestBirthday[];
+  alert: string | null;
   subject: string;
   html: string;
   text: string;
@@ -42,7 +44,7 @@ async function dayBounds(today: string, timeZone: string): Promise<{ start: Date
 export async function buildDigest(profile: Profile, today: string, timeZone: string, now: Date): Promise<DigestContent> {
   const { start, end } = await dayBounds(today, timeZone);
   // Open reminders due before the end of today (listReminders' `until` is inclusive).
-  const [dueByTonight, plan] = await Promise.all([listReminders(profile.id, { until: new Date(end.getTime() - 1) }), approachPlan(profile.id, timeZone, now)]);
+  const [dueByTonight, plan, backup] = await Promise.all([listReminders(profile.id, { until: new Date(end.getTime() - 1) }), approachPlan(profile.id, timeZone, now), backupStatus(profile.id, now.getTime())]);
   const open = dueByTonight.filter((r) => r.person.stage === "network");
   const toMeet = dueByTonight.filter((r) => r.person.stage === "to_meet");
   const overdue = open.filter((r) => new Date(r.dueAt) < start);
@@ -67,8 +69,9 @@ export async function buildDigest(profile: Profile, today: string, timeZone: str
   const base = clientEnv.NEXT_PUBLIC_APP_URL;
   const name = profile.displayName?.split(" ")[0] || "there";
   const dateLabel = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone }).format(now);
-  const parts: DigestParts = { base, name, dateLabel, approach, more, due, overdue, birthdays };
-  return { today, timeZone, approach, due, overdue, birthdays, subject: digestSubject(parts), html: digestHtml(parts), text: digestText(parts) };
+  const alert = backup.error ? "Your last backup didn't work" : backup.late ? "Your nightly backups have stopped" : null;
+  const parts: DigestParts = { base, name, dateLabel, approach, more, due, overdue, birthdays, alert };
+  return { today, timeZone, approach, due, overdue, birthdays, alert, subject: digestSubject(parts), html: digestHtml(parts), text: digestText(parts) };
 }
 
 /**

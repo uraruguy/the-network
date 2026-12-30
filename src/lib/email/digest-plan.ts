@@ -68,6 +68,6 @@ export function upcomingBirthdays<T extends { birthday: string | null }>(rows: T
 }
 
 /** A digest is worth sending only when something is due, someone is up to approach, or a birthday is coming up. */
-export function hasDigestContent(c: { approach: unknown[]; due: unknown[]; overdue: unknown[]; birthdays: unknown[] }): boolean {
-  return c.approach.length + c.due.length + c.overdue.length + c.birthdays.length > 0;
+export function hasDigestContent(c: { approach: unknown[]; due: unknown[]; overdue: unknown[]; birthdays: unknown[]; alert?: string | null }): boolean {
+  return c.approach.length + c.due.length + c.overdue.length + c.birthdays.length > 0 || !!c.alert;
 }

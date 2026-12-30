@@ -26,7 +26,7 @@ const changes = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
 /** Connectivity (TanStack onlineManager) × pending mutations → one status line. */
 export function useSyncState(): SyncState {
   const online = useSyncExternalStore(subscribeOnline, getOnline, getServerOnline);
-  const paused = useMutationState({ filters: { status: "pending" }, select: (m) => m.state.isPaused });
+  const paused = useMutationState({ filters: { status: "pending", predicate: (m) => m.meta?.sync !== false }, select: (m) => m.state.isPaused });
   const waiting = paused.filter(Boolean).length;
   const syncing = paused.length - waiting;
   const slow = useLingering(syncing > 0, SLOW_SYNC_MS);

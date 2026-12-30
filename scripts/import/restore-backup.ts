@@ -34,7 +34,7 @@ run(async () => {
     // 1. Wipe the local owner's rows (reverse dependency order).
     const wiped: Record<string, number> = {};
     for (const t of [...BACKUP_TABLES].reverse()) {
-      if (t === "categories" || !(await exists(t))) continue;
+      if (t === "categories" || !existsSync(join(dir, `${t}.json`)) || !(await exists(t))) continue;
       const r = (await tx.execute(sql`delete from ${sql.identifier(t)} where owner_id = ${owner.id} returning 1`)) as unknown as unknown[];
       wiped[t] = r.length;
     }

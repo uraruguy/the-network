@@ -31,7 +31,7 @@ export const SECTIONS: Record<SectionId, SectionMeta> = {
   connections: { id: "connections", label: "AI & e-mail", title: "Connections", description: "Bring your own AI key and e-mail sender. Change providers any time.", icon: PlugZap, color: "var(--palette-teal)", keywords: "ai anthropic openrouter claude api key model email e-mail resend smtp mail test connection" },
   apps: { id: "apps", label: "Connected apps", description: "Use your network from Claude, ChatGPT, Cursor and other AI apps over MCP.", icon: Puzzle, color: "var(--palette-sky)", keywords: "mcp tokens claude desktop oauth api access integrations" },
   security: { id: "security", label: "Security", description: "Passkeys, recovery codes, your password and signed-in devices.", icon: ShieldCheck, color: "var(--palette-indigo)", keywords: "passkey password recovery codes sessions sign in two factor" },
-  data: { id: "data", label: "Your data", description: "Everything you put in is yours. Take it with you any time.", icon: Database, color: "var(--warm-archive)", keywords: "export import json backup apple notes download" },
+  data: { id: "data", label: "Your data", description: "Everything you put in is yours. Take it with you any time.", icon: Database, color: "var(--warm-archive)", keywords: "export import json backup restore key apple notes download" },
   setup: { id: "setup", label: "Setup checklist", description: "What this install needs to work fully.", icon: ListChecks, color: "var(--accent)", keywords: "install self host status migrations health ready" },
 };
 

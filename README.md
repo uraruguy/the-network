@@ -148,6 +148,9 @@ exists, the password alone may enroll one. Save the recovery codes, add a second
 other device, then work through Settings → Setup checklist. The full release checklist is in
 [SECURITY.md](SECURITY.md#release-checklist).
 
+**6. Backups.** In Vercel, create a **private** Blob store and connect it to the project, redeploy, then
+open Settings → Your data → **Turn on backups** and save the key it shows. See [Backups](#backups).
+
 Then [install it](#install-it-like-an-app) on your phone and Mac from your own URL.
 
 ## Security model
@@ -167,6 +170,23 @@ Then [install it](#install-it-like-an-app) on your phone and Mac from your own U
   MCP clients get scoped, rate-limited, audited access with no delete tools.
 
 Details, threat model and vulnerability reporting: [SECURITY.md](SECURITY.md).
+
+## Backups
+
+Every night Vercel Cron saves an encrypted copy of everything to your Blob store: the last 30, and one
+a month for a year. If they stop, the daily e-mail and Settings say so.
+
+To test or restore one, download it from the store in Vercel (Storage → Browser) and put your key in a
+text file:
+
+```bash
+pnpm backup:restore <file> --key key.txt            # opens and restores, then rolls back
+pnpm backup:restore <file> --key key.txt --write    # replaces what the owner has
+```
+
+It uses the database in `.env.local`; for another, add `--env <file> --yes-prod`. A new database needs the
+migrations, `pnpm db:seed-cities` and your account first. The file also opens without this app, with
+[age](https://github.com/FiloSottile/age) 1.3 or newer: `age -d -i key.txt <file> | gunzip`.
 
 ## Connections
 
