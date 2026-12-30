@@ -156,7 +156,7 @@ export function ProfileSection() {
 
       <InsetGroup header="Home base" footer="Arcs on the globe start here, and it sets your time zone. Change it when you move.">
         {movingTo !== undefined ? (
-          <ListRow icon={<MapPin />} label={movingTo?.name ?? "Removing…"} loading />
+          <ListRow icon={<MapPin />} label={movingTo?.name ?? home?.label} description={movingTo ? "Saving…" : "Removing…"} loading />
         ) : home && !editingHome ? (
           <ListRow
             leading={

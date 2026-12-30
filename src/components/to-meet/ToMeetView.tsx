@@ -43,7 +43,10 @@ export function ToMeetView() {
   const [editing, setEditing] = useState(false);
 
   const list = lists.find((l) => l.id === selectedId);
-  const select = (id: string | null) => window.history.replaceState(null, "", id ? `/to-meet?list=${id}` : "/to-meet");
+  /** Even writing the URL it already has would cancel a page on its way. */
+  const select = (id: string | null) => {
+    if (id !== selectedId) window.history.replaceState(null, "", id ? `/to-meet?list=${id}` : "/to-meet");
+  };
   const openSheet = (which: "new" | "edit") => {
     setEditing(which === "edit");
     setSheet(which);

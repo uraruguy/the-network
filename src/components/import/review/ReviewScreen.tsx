@@ -39,7 +39,12 @@ export function ReviewScreen({ source }: { source: string }) {
   const params = useSearchParams();
   const raw = params.get("tab");
   const tab: ReviewTabKey = TABS.includes(raw as ReviewTabKey) ? (raw as ReviewTabKey) : "review";
-  const setTab = useCallback((t: ReviewTabKey) => window.history.replaceState(null, "", t === "review" ? pathname : `${pathname}?tab=${t}`), [pathname]);
+  const setTab = useCallback(
+    (t: ReviewTabKey) => {
+      if (t !== tab) window.history.replaceState(null, "", t === "review" ? pathname : `${pathname}?tab=${t}`);
+    },
+    [pathname, tab],
+  );
   const isPhone = useIsPhone();
 
   const s = useReviewSession(source);

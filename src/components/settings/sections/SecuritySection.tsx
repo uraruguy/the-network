@@ -132,8 +132,7 @@ export function SecuritySection() {
     });
     if (!ok) return;
     setBusy("others");
-    const { error } = await supabaseBrowser().auth.signOut({ scope: "others" });
-    setBusy(null);
+    const { error } = await supabaseBrowser().auth.signOut({ scope: "others" }).finally(() => setBusy(null));
     if (error) toast.error("Couldn't sign out other devices", { description: error.message });
     else toast.success("Other devices signed out");
   }
@@ -286,6 +285,7 @@ function PasswordSheet({ open, onOpenChange, ensureVerified }: { open: boolean; 
   };
 
   async function save(): Promise<boolean> {
+    if (saving) return false;
     const problem = passwordProblem(password);
     const found = problem ? { password: problem } : confirmValue !== password ? { confirm: "The passwords don't match." } : {};
     setErrors(found);

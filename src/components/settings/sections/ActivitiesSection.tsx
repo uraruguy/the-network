@@ -213,7 +213,7 @@ function ActivityItem({ activity: a, others, handle }: { activity: ActivityRow; 
       </div>
       <Menu
         title={a.name}
-        trigger={<IconButton size="sm" variant="plain" label={`More for ${a.name}`} disabled={remove.isPending} icon={remove.isPending ? <Spinner /> : <MoreHorizontal />} />}
+        trigger={<IconButton size="sm" variant="plain" label={`More for ${a.name}`} disabled={remove.isPending} className="disabled:opacity-100" icon={remove.isPending ? <Spinner /> : <MoreHorizontal />} />}
         items={[{ label: "Delete…", icon: <Trash2 />, destructive: true, onSelect: () => void del() }]}
         align="end"
       />
