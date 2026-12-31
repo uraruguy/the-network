@@ -298,8 +298,10 @@ export function makePersister(onLate?: (client: PersistedClient) => void): Persi
       timer = setTimeout(writeInPause, 0);
     },
     restoreClient: async () => {
-      await afterHydration();
+      const hydrated = afterHydration();
       const stored = read().then((json) => (json ? resumeInFlight(JSON.parse(json) as PersistedClient) : undefined));
+      // With nothing stored there's nothing to hold back: the network may start at once.
+      await Promise.race([hydrated, stored.then((client) => client && hydrated)]);
       const client = await inTime(stored);
       if (client !== LATE) return client;
       unread = true;

@@ -31,6 +31,23 @@ it("lets the database go and reloads when another window signs out", async () =>
   expect(reload).toHaveBeenCalledOnce();
 });
 
+it("waits for the main thread only when something is stored", async () => {
+  vi.stubGlobal("requestIdleCallback", (fn: () => void) => setTimeout(fn, 300));
+  const restored = vi.fn();
+  void Promise.resolve(makePersister().restoreClient()).then(restored);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(restored).toHaveBeenCalledWith(undefined);
+
+  const client = { timestamp: 1, buster: "", clientState: { queries: [], mutations: [] } };
+  vi.mocked(get).mockResolvedValueOnce(JSON.stringify(client));
+  const later = vi.fn();
+  void Promise.resolve(makePersister().restoreClient()).then(later);
+  await vi.advanceTimersByTimeAsync(299);
+  expect(later).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(later).toHaveBeenCalledWith(client);
+});
+
 it("stops waiting for a deletion that gets no answer, and saves nothing after sign-out", async () => {
   vi.stubGlobal("indexedDB", { deleteDatabase: () => ({}) });
   const p = makePersister();
