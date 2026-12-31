@@ -9,11 +9,13 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { ListSkeleton, SkeletonRegion } from "@/components/skeletons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IconButton } from "@/components/ui/IconButton";
+import { LoadError } from "@/components/ui/LoadError";
 import { SearchField } from "@/components/ui/SearchField";
 import { toast } from "@/components/ui/Toast";
 import { useNow } from "@/lib/clock";
 import type { DeletedPerson } from "@/lib/data/people";
 import { formatRelative } from "@/lib/format";
+import { useLoad } from "@/lib/offline/useLoad";
 import { listReturnHref } from "@/lib/people/list-memory";
 import { useDeletedPeople, usePersonWrites } from "@/lib/queries/people";
 import { fold as foldText } from "@/lib/text";
@@ -37,6 +39,7 @@ export function DeletedPeople() {
   const router = useRouter();
   const now = useNow();
   const deleted = useDeletedPeople();
+  const load = useLoad(deleted);
   const writes = usePersonWrites();
   // The list you came from (its filters); "/people" on the server, read after hydration.
   const backHref = useSyncExternalStore(noSubscribe, listReturnHref, () => "/people");
@@ -89,21 +92,12 @@ export function DeletedPeople() {
 
       {all.length >= SEARCH_FROM && <SearchField size="lg" value={q} onChange={setQ} placeholder="Search deleted people" className="mb-3" />}
 
-      {deleted.isPending ? (
+      {load.failed ? (
+        <LoadError what="deleted people" load={load} />
+      ) : !load.ready ? (
         <SkeletonRegion>
           <ListSkeleton rows={4} />
         </SkeletonRegion>
-      ) : deleted.isError && !all.length ? (
-        <EmptyState
-          icon={<SearchX />}
-          title="Couldn’t load deleted people"
-          description="Check your connection and try again."
-          action={
-            <GlassButton variant="soft" loading={deleted.isFetching} onClick={() => deleted.refetch()}>
-              Try again
-            </GlassButton>
-          }
-        />
       ) : !all.length ? (
         <EmptyState icon={<Trash2 />} title="Nothing deleted" description="People you remove land here, so you can bring them back anytime." />
       ) : !rows.length ? (

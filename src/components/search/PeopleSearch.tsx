@@ -10,7 +10,9 @@ import { openQuickAdd } from "@/components/people/QuickAddPersonHost";
 import { NAV_FORWARD, TAB } from "@/components/shell/transitions";
 import { Highlight, Snippet } from "@/components/ui/Highlight";
 import { Kbd } from "@/components/ui/Kbd";
+import { LoadErrorLine } from "@/components/ui/LoadError";
 import { EMPTY_FILTERS } from "@/lib/filters/people-filters";
+import type { Load } from "@/lib/offline/useLoad";
 import { recentPeople, useRecentIds } from "@/lib/people/recent";
 import { useIntentPrefetch } from "@/lib/queries/intent-prefetch";
 import { useNewNote } from "@/lib/queries/notes";
@@ -52,7 +54,7 @@ export function PeopleSearch({ inputRef, variant = "hero", onNavigate, onSearchi
   const listId = useId();
   const router = useRouter();
   const newNote = useNewNote();
-  const { options, term } = useOptions(query, variant === "palette");
+  const { options, term, load } = useOptions(query, variant === "palette");
   const index = Math.min(active, options.length - 1);
   const current = options[index];
 
@@ -130,6 +132,11 @@ export function PeopleSearch({ inputRef, variant = "hero", onNavigate, onSearchi
         )}
       </div>
 
+      {(searching || variant === "palette") && !load.ready && (
+        <div className={cn("px-4 py-3.5", variant === "hero" && "surface mt-2.5 rounded-lg")}>
+          {load.failed ? <LoadErrorLine what="your people" load={load} /> : <p role="status" className="text-footnote text-fg-3">Loading your people…</p>}
+        </div>
+      )}
       {options.length > 0 && (
         <Results id={listId} options={options} index={index} term={term} searching={searching} variant={variant} onHover={setActive} onOpen={open} />
       )}
@@ -137,22 +144,22 @@ export function PeopleSearch({ inputRef, variant = "hero", onNavigate, onSearchi
   );
 }
 
-function useOptions(query: string, recents: boolean): { options: Option[]; term: string } {
+function useOptions(query: string, recents: boolean): { options: Option[]; term: string; load: Load } {
   const term = useDeferredValue(query.trim());
   const filters = useMemo(() => ({ ...EMPTY_FILTERS, q: term }), [term]);
-  const { rows, all, isPending } = useEveryoneList(filters, "recent");
+  const { rows, all, load } = useEveryoneList(filters, "recent");
   const notes = usePeopleNoteSearch(term);
   const opened = useRecentIds();
-  if (isPending || (!term && !recents)) return { options: [], term };
+  if (!load.ready || (!term && !recents)) return { options: [], term, load };
   const people = term ? rows.slice(0, MAX_PEOPLE) : recentPeople(all, opened, MAX_PEOPLE);
   const options: Option[] = people.map((person) => ({ kind: "person", id: person.id, href: `/people/${person.id}`, person }));
-  if (!term) return { options, term };
+  if (!term) return { options, term, load };
   const known = rows.filter((p) => p.stage !== "to_meet").length;
   if (known > MAX_PEOPLE) options.push({ kind: "all", id: "all", href: `/people?q=${encodeURIComponent(term)}`, count: known });
   options.push({ kind: "add", id: "add", name: term });
   // Last, as they arrive later: nothing above them moves under the highlight.
   for (const hit of notes.hits.slice(0, MAX_NOTES)) options.push({ kind: "note", id: hit.id, href: `/people/${hit.personId}/notes/${hit.id}`, hit });
-  return { options, term };
+  return { options, term, load };
 }
 
 const HEADING: Partial<Record<Option["kind"], string>> = { note: "In notes" };

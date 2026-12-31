@@ -10,9 +10,11 @@ import { ThreadSkeleton } from "@/components/skeletons/ChatSkeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { IconButton } from "@/components/ui/IconButton";
+import { LoadError } from "@/components/ui/LoadError";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useOnIdle } from "@/lib/idle";
 import { useCacheReady, useReadyData } from "@/lib/offline/useCacheReady";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useChatThread, useChatTurnFinished } from "@/lib/queries/chat";
 import { useProfile } from "@/lib/queries/misc";
 import { usePersonDetail } from "@/lib/queries/people";
@@ -107,8 +109,7 @@ export function ChatView() {
   );
 
   const homeCity = profile?.homeLocation?.name ?? null;
-  const loading = !isFresh && (!cacheReady || thread.isPending);
-  const notFound = cacheReady && !isFresh && thread.isError;
+  const load = useLoad(thread);
 
   return (
     <div className="chat">
@@ -124,9 +125,9 @@ export function ChatView() {
         )}
       </header>
 
-      {loading ? (
-        <ThreadSkeleton />
-      ) : notFound ? (
+      {!isFresh && load.failed ? (
+        <LoadError className="my-auto" what="this conversation" load={load} />
+      ) : !isFresh && load.missing ? (
         <EmptyState
           className="my-auto"
           icon={<History />}
@@ -137,6 +138,8 @@ export function ChatView() {
             </GlassButton>
           }
         />
+      ) : !isFresh && !load.ready ? (
+        <ThreadSkeleton />
       ) : (
         <Suspense fallback={<ThreadSkeleton />}>
           <ChatSession

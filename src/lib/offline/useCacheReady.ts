@@ -13,9 +13,10 @@ const subscribe = () => () => {};
  * renders the same skeleton the server sent and switches to data right after.
  *
  *   const index = usePeopleIndex();
- *   const ready = useQueryReady(index);
- *   const people = ready ? index.data : undefined; // derive EVERYTHING (counts, labels) from this
- *   if (!ready) return <PeopleListSkeleton header={false} />;
+ *   const load = useLoad(index);
+ *   const people = load.ready ? index.data : undefined; // derive EVERYTHING (counts, labels) from this
+ *   if (load.failed) return <LoadError what="your people" load={load} />;
+ *   if (!load.ready) return <PeopleListSkeleton header={false} />;
  */
 export function useCacheReady(): boolean {
   const hydrated = useSyncExternalStore(
@@ -25,12 +26,6 @@ export function useCacheReady(): boolean {
   );
   const restoring = useIsRestoring();
   return hydrated && !restoring;
-}
-
-/** `useCacheReady()` + "this query has something to show" — the skeleton switch for one query. */
-export function useQueryReady(query: { data: unknown; isPending: boolean }): boolean {
-  const ready = useCacheReady();
-  return ready && !(query.isPending && query.data === undefined);
 }
 
 /**

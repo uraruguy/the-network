@@ -7,12 +7,14 @@ import { Combobox } from "@/components/ui/Combobox";
 import { IconButton } from "@/components/ui/IconButton";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { ListRow } from "@/components/ui/ListRow";
+import { LoadCard } from "@/components/ui/LoadError";
 import { Select } from "@/components/ui/Select";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { useNow } from "@/lib/clock";
 import { localTimeIn } from "@/lib/format";
+import { useLoad } from "@/lib/offline/useLoad";
 import { cityToLocation } from "@/lib/queries/misc";
 import { useProfile, useUpdateProfile } from "@/lib/queries/settings";
 import type { City } from "@/lib/queries/types";
@@ -52,7 +54,9 @@ function deviceTimeZone() {
 }
 
 export function ProfileSection() {
-  const { data: profile, isPending } = useProfile();
+  const query = useProfile();
+  const load = useLoad(query);
+  const profile = query.data;
   const update = useUpdateProfile();
   const now = useNow();
   const [name, setName] = useState<string | null>(null);
@@ -71,12 +75,12 @@ export function ProfileSection() {
     return list.map((tz) => ({ value: tz, label: tz.replace(/_/g, " "), description: gmt(tzOffsetMinutes(at, tz)) }));
   }, [currentZone]);
 
-  if (isPending || !profile) {
+  if (!profile) {
     return (
       <SectionPage id="profile">
-        <div className="surface overflow-hidden rounded-lg">
+        <LoadCard what="your profile" load={load}>
           <SkeletonRows count={4} />
-        </div>
+        </LoadCard>
       </SectionPage>
     );
   }

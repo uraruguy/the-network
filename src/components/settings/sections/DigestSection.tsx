@@ -3,12 +3,14 @@ import { CalendarClock, ExternalLink, Globe, MailWarning, Send, TriangleAlert } 
 import { useMemo } from "react";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { ListRow } from "@/components/ui/ListRow";
+import { LoadCard } from "@/components/ui/LoadError";
 import { Select } from "@/components/ui/Select";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/Spinner";
 import { Switch } from "@/components/ui/Switch";
 import { toast } from "@/components/ui/Toast";
 import { useNow } from "@/lib/clock";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useEmailConnection, useProfile, useSendDigestPreview, useSetupStatus, useUpdateProfile } from "@/lib/queries/settings";
 import { addDays, localDate, nextLocalHour, safeTimeZone } from "@/lib/time/zoned";
 import { SectionPage } from "../SettingsShell";
@@ -25,7 +27,9 @@ function dayLabel(date: string, today: string) {
 }
 
 export function DigestSection() {
-  const { data: profile, isPending } = useProfile();
+  const query = useProfile();
+  const load = useLoad(query);
+  const profile = query.data;
   const update = useUpdateProfile();
   const { data: email } = useEmailConnection();
   const { data: setup } = useSetupStatus();
@@ -43,12 +47,12 @@ export function DigestSection() {
     return { tz, today, nextDay: localDate(next, tz) };
   }, [profile, now]);
 
-  if (isPending || !profile || !schedule) {
+  if (!profile || !schedule) {
     return (
       <SectionPage id="digest">
-        <div className="surface overflow-hidden rounded-lg">
+        <LoadCard what="your digest settings" load={load}>
           <SkeletonRows count={3} avatar={false} />
-        </div>
+        </LoadCard>
       </SectionPage>
     );
   }

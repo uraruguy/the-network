@@ -1,13 +1,21 @@
 "use client";
 import { ShieldCheck } from "lucide-react";
 import { useEffect } from "react";
+import { LoadError } from "@/components/ui/LoadError";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { useLoad, type Load } from "@/lib/offline/useLoad";
 import { useAiConnection, useEmailConnection, useProfile } from "@/lib/queries/settings";
 import { SectionPage } from "../SettingsShell";
 import { AiConnectionCard } from "./connections/AiConnectionCard";
 import { EmailConnectionCard } from "./connections/EmailConnectionCard";
 
-function CardSkeleton() {
+function CardPlaceholder({ what, load }: { what: string; load: Load }) {
+  if (load.failed)
+    return (
+      <div className="surface rounded-lg px-4">
+        <LoadError compact what={what} load={load} />
+      </div>
+    );
   return (
     <div className="space-y-2">
       <Skeleton className="mx-4 h-4 w-16 rounded-full" />
@@ -23,6 +31,8 @@ function CardSkeleton() {
 export function ConnectionsSection() {
   const ai = useAiConnection();
   const email = useEmailConnection();
+  const aiLoad = useLoad(ai);
+  const emailLoad = useLoad(email);
   const { data: profile } = useProfile();
   const ready = !!ai.data && !!email.data;
 
@@ -35,13 +45,11 @@ export function ConnectionsSection() {
 
   return (
     <SectionPage id="connections">
-      {ai.data ? <AiConnectionCard view={ai.data} /> : ai.isError ? <LoadError what="AI settings" message={ai.error.message} /> : <CardSkeleton />}
+      {ai.data ? <AiConnectionCard view={ai.data} /> : <CardPlaceholder what="your AI settings" load={aiLoad} />}
       {email.data ? (
         <EmailConnectionCard view={email.data} ownerEmail={profile?.email ?? null} />
-      ) : email.isError ? (
-        <LoadError what="e-mail settings" message={email.error.message} />
       ) : (
-        <CardSkeleton />
+        <CardPlaceholder what="your e-mail settings" load={emailLoad} />
       )}
       <p className="flex gap-2 px-4 text-footnote text-pretty text-fg-3">
         <ShieldCheck size={16} className="mt-px shrink-0" aria-hidden />
@@ -50,13 +58,5 @@ export function ConnectionsSection() {
         </span>
       </p>
     </SectionPage>
-  );
-}
-
-function LoadError({ what, message }: { what: string; message: string }) {
-  return (
-    <div role="alert" className="surface rounded-lg p-4 text-subhead text-danger">
-      Couldn&apos;t load {what}: {message}
-    </div>
   );
 }

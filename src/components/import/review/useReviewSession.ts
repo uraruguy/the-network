@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { toast } from "@/components/ui/Toast";
 import type { ProfileProposal } from "@/lib/import/contracts";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useDecideProposal, useImportStatus, useReviewQueue, type DecideVars, type Proposal } from "@/lib/queries/import-review";
 import { currentId, decisionOf, initialReviewState, reviewProgress, reviewReducer, type Verdict } from "./state";
 
@@ -39,6 +40,7 @@ function mergePatch(a: ProposalPatch | undefined, b: ProposalPatch): ProposalPat
  */
 export function useReviewSession(source: string) {
   const queue = useReviewQueue(source);
+  const queueLoad = useLoad(queue);
   const status = useImportStatus(source);
   const decide = useDecideProposal(source);
   const [state, dispatch] = useReducer(reviewReducer, undefined, () => initialReviewState([], Date.now()));
@@ -203,7 +205,9 @@ export function useReviewSession(source: string) {
     progress: reviewProgress(state, total),
     // Until the first server page is in the session queue (avoids a flash of the "done" state).
     loading: !fresh || ((queue.data?.items.length ?? 0) > 0 && state.queue.length === 0),
-    error: queue.error,
+    /** The list of this session couldn't be loaded (an older cached one doesn't count). */
+    failed: queueLoad.failed || !!queue.error || (!fresh && queue.isPaused),
+    load: { error: queue.error, retrying: queue.isFetching, retry: () => void queue.refetch() },
     pending,
     status,
     verdict,

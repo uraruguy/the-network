@@ -4,10 +4,12 @@ import { ChevronRight, CircleAlert, CircleCheck, CircleDashed, RefreshCw, Triang
 import type { ReactNode } from "react";
 import { IconButton } from "@/components/ui/IconButton";
 import { GroupHeader } from "@/components/ui/InsetGroup";
+import { LoadCard } from "@/components/ui/LoadError";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import type { SetupItem, SetupState } from "@/lib/connections/setup-status";
 import { useReadyData } from "@/lib/offline/useCacheReady";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useSetupStatus } from "@/lib/queries/settings";
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -38,12 +40,13 @@ function Ring({ done, total }: { done: number; total: number }) {
 export function SetupChecklist({ compact }: { compact?: boolean }) {
   const status = useSetupStatus();
   const { isFetching, refetch } = status;
+  const load = useLoad(status);
   const data = useReadyData(status);
   if (!data) {
     return (
-      <div className="surface overflow-hidden rounded-lg">
+      <LoadCard what="the setup checklist" load={load}>
         <SkeletonRows count={compact ? 3 : 6} avatar={false} />
-      </div>
+      </LoadCard>
     );
   }
   const required = data.items.filter((i) => !i.optional);

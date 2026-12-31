@@ -1,12 +1,9 @@
 "use client";
-import { onlineManager, useMutationState } from "@tanstack/react-query";
+import { useMutationState } from "@tanstack/react-query";
 import { CloudOff, RefreshCw } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
+import { useOnline } from "@/lib/offline/useLoad";
 import { cn } from "@/lib/utils";
-
-const subscribeOnline = (cb: () => void) => onlineManager.subscribe(cb);
-const getOnline = () => onlineManager.isOnline();
-const getServerOnline = () => true;
 
 /** In-flight writes normally finish in a blink; only mention them if they linger this long. */
 const SLOW_SYNC_MS = 1500;
@@ -25,7 +22,7 @@ const changes = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
 
 /** Connectivity (TanStack onlineManager) × pending mutations → one status line. */
 export function useSyncState(): SyncState {
-  const online = useSyncExternalStore(subscribeOnline, getOnline, getServerOnline);
+  const online = useOnline();
   const paused = useMutationState({ filters: { status: "pending", predicate: (m) => m.meta?.sync !== false }, select: (m) => m.state.isPaused });
   const waiting = paused.filter(Boolean).length;
   const syncing = paused.length - waiting;

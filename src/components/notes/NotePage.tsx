@@ -1,13 +1,13 @@
 "use client";
-import { onlineManager, useIsMutating, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightLeft, Bell, CalendarClock, ChevronLeft, CloudOff, MoreHorizontal, Pin, PinOff, RotateCcw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FollowUpSheet } from "@/components/followups/FollowUpSheet";
 import { GlassButton } from "@/components/glass/GlassButton";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { IconButton } from "@/components/ui/IconButton";
+import { LoadError } from "@/components/ui/LoadError";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { SkeletonText } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/Spinner";
@@ -19,6 +19,7 @@ import { formatNoteLongDate } from "@/lib/notes/grouping";
 import { displayTitle, isBlankContent } from "@/lib/notes/title";
 import { useNoteAutosave } from "@/lib/notes/useNoteAutosave";
 import { useCacheReady, useReadyData } from "@/lib/offline/useCacheReady";
+import { useLoad, useOnline } from "@/lib/offline/useLoad";
 import { keys } from "@/lib/queries/keys";
 import { deleteNote, restoreNote, saveNote, useNewNote, useNoteDoc } from "@/lib/queries/notes";
 import { usePersonDetail } from "@/lib/queries/people";
@@ -28,9 +29,6 @@ import { useNoteEditorModule } from "./loadEditor";
 import { MovePersonSheet } from "./MovePersonSheet";
 import type { NoteEditorApi } from "./NoteEditor";
 import { NoteDetails } from "./NoteDetails";
-
-const subscribeOnline = (cb: () => void) => onlineManager.subscribe(cb);
-const useOnline = () => useSyncExternalStore(subscribeOnline, () => onlineManager.isOnline(), () => true);
 
 /** Shows nothing normally; "Offline" when offline, "Saving…" when a save has been pending > 2s. */
 function SaveIndicator({ noteId }: { noteId: string }) {
@@ -85,14 +83,11 @@ export function NotePage({ personId: routePersonId, noteId }: { personId: string
   const cacheReady = useCacheReady();
   const docQuery = useNoteDoc(noteId, { personId: routePersonId });
   const doc = cacheReady ? docQuery.data : undefined;
-  const isPending = !cacheReady || docQuery.isPending;
-  const isError = cacheReady && docQuery.isError;
-  const { refetch } = docQuery;
+  const load = useLoad(docQuery);
   const personId = doc?.personId ?? routePersonId;
   const person = useReadyData(usePersonDetail(personId));
   const EditorModule = useNoteEditorModule();
   const newNote = useNewNote();
-  const online = useOnline();
 
   const api = useRef<NoteEditorApi | null>(null);
   const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
@@ -271,19 +266,7 @@ export function NotePage({ personId: routePersonId, noteId }: { personId: string
           </div>
         )}
 
-        {!doc && isPending && <PaperSkeleton />}
-        {!doc && isError && (
-          <EmptyState
-            compact
-            title={online ? "Couldn’t open this note" : "You’re offline"}
-            description={online ? "Something went wrong loading it." : "This note isn’t on this device yet. It opens when you’re back online."}
-            action={
-              <GlassButton size="sm" variant="soft" loading={docQuery.isFetching} onClick={() => refetch()}>
-                Try again
-              </GlassButton>
-            }
-          />
-        )}
+        {!doc && (load.failed || load.missing ? <LoadError compact what="this note" load={load} /> : <PaperSkeleton />)}
         {doc &&
           (EditorModule ? (
             <EditorModule.NoteEditor

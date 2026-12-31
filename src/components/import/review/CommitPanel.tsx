@@ -5,9 +5,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { confirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { LoadError } from "@/components/ui/LoadError";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useCommitImport, useImportStatus, useRollbackCommit, type CommitResult } from "@/lib/queries/import-review";
 import { cn } from "@/lib/utils";
 import { BatchCards } from "./BatchCards";
@@ -42,6 +44,7 @@ export function commitSummary(r: Pick<CommitResult, "people" | "notes" | "remind
 /** Dry run → summary → chunked commit with progress → "Imported · Undo import". */
 export function CommitPanel({ source, onReview }: { source: string; onReview: () => void }) {
   const status = useImportStatus(source);
+  const load = useLoad(status);
   const commit = useCommitImport(source);
   const rollback = useRollbackCommit();
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
@@ -128,7 +131,9 @@ export function CommitPanel({ source, onReview }: { source: string; onReview: ()
       <BatchCards source={source} />
 
       <section className="surface rounded-xl p-5 sm:p-6" aria-live="polite">
-        {phase.kind === "checking" || phase.kind === "idle" ? (
+        {phase.kind === "idle" && load.failed ? (
+          <LoadError compact what="the import" load={load} />
+        ) : phase.kind === "checking" || phase.kind === "idle" ? (
           <div className="space-y-3">
             <p className="text-subhead text-fg-2">Checking what would change…</p>
             <Skeleton className="h-6 w-4/5 rounded-full" />

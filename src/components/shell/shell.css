@@ -156,6 +156,41 @@
   transform: none;
 }
 
+/* ---- Still loading ------------------------------------------------------ */
+/* CSS alone, so it speaks up before the app has started, too: after placeholders have been on the page for 4s, until they are gone. */
+.slow-note {
+  position: fixed;
+  inset-inline: 0;
+  top: calc(var(--bar-pt) + var(--bar-h) + 8px);
+  z-index: var(--z-toast);
+  display: none;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin-inline: auto;
+  padding: 7px 14px;
+  border-radius: var(--r-full);
+  color: var(--fg-2);
+  font-size: var(--text-footnote);
+  font-weight: 500;
+  pointer-events: none;
+}
+.app-shell:has(main :is(.ui-skeleton, [data-loading])) .slow-note {
+  display: block;
+  animation: ui-fade-in var(--dur-base) var(--ease-out) 4s both;
+}
+@media (min-width: 1024px) {
+  .slow-note {
+    top: auto;
+    bottom: 24px;
+    left: var(--sidebar-w);
+  }
+}
+@media (max-width: 1023.98px) {
+  .app-shell:has(.sync-pill[data-visible]) .slow-note {
+    display: none;
+  }
+}
+
 /* ---- Waiting for a page (NavProgress, lib/nav-pending) ------------------ */
 /* Both hold back a moment: a page that is already here never flashes them. The attribute counts twice to outrank the entrance animations of what was tapped. */
 .nav-progress {

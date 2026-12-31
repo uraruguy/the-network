@@ -8,6 +8,7 @@ import { ToMeetSkeleton } from "@/components/skeletons";
 import { Section } from "@/components/today/Section";
 import { Avatar } from "@/components/glass/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { LoadError } from "@/components/ui/LoadError";
 import { ListRow } from "@/components/ui/ListRow";
 import { ToggleChip } from "@/components/ui/ToggleChip";
 import { citiesOf } from "@/lib/filters/people-filters";
@@ -35,7 +36,7 @@ const SUGGESTED_CITIES = 3;
 /** Who you want to meet, by list and by when: today's few first. */
 export function ToMeetView() {
   const selectedId = useSearchParams().get("list");
-  const { plan, people, lists, today, ready } = useApproachPlan();
+  const { plan, people, lists, today, load } = useApproachPlan();
   const { actions, sheets } = useApproachActions();
   const writes = useListWrites();
   const [sheet, setSheet] = useState<"new" | "edit" | null>(null);
@@ -75,7 +76,9 @@ export function ToMeetView() {
       </header>
       <PeopleTabs value="to_meet" />
 
-      {!ready ? (
+      {load.failed ? (
+        <LoadError what="your people" load={load} />
+      ) : !load.ready ? (
         <ToMeetSkeleton header={false} />
       ) : (
         <>

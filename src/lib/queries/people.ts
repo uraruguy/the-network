@@ -134,8 +134,7 @@ export function usePersonProfile(id: string) {
   const detail = useQuery({ ...personDetailQuery(id), enabled: !!id && creating === 0 });
   const { data: index } = useEveryone();
   const preview = useMemo(() => index?.find((p) => p.id === id), [index, id]);
-  const notFound = !detail.data && detail.error instanceof ApiError && detail.error.status === 404;
-  return { ...detail, person: detail.data, preview, notFound, creating: creating > 0 };
+  return { ...detail, person: detail.data, preview, creating: creating > 0 };
 }
 
 /** v1-compatible person detail (adds `hobbies`, note `contentText`). */

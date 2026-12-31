@@ -1,6 +1,6 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Check, Copy, KeyRound, Plus, TriangleAlert } from "lucide-react";
+import { Bot, Check, Copy, KeyRound, Plus } from "lucide-react";
 import { useState } from "react";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { GlassInput } from "@/components/glass/GlassInput";
@@ -9,11 +9,13 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Field } from "@/components/ui/Field";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { ListRow } from "@/components/ui/ListRow";
+import { LoadCard } from "@/components/ui/LoadError";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
+import { useLoad } from "@/lib/offline/useLoad";
 
 /**
  * Settings → Connected apps: connect AI apps to the network over MCP.
@@ -64,7 +66,9 @@ function Used({ at }: { at: string | null }) {
 
 export function ConnectedAppsSection() {
   const qc = useQueryClient();
-  const { data, isPending, isError } = useConnectedApps();
+  const query = useConnectedApps();
+  const load = useLoad(query);
+  const { data } = query;
   const [creating, setCreating] = useState(false);
 
   const revokeToken = useMutation({
@@ -84,6 +88,13 @@ export function ConnectedAppsSection() {
 
   const mcpUrl = data?.mcpUrl ?? "";
 
+  if (load.failed)
+    return (
+      <LoadCard what="your connected apps" load={load}>
+        {null}
+      </LoadCard>
+    );
+
   return (
     <>
       <InsetGroup header="Server URL" footer="Paste this into the app you're connecting.">
@@ -101,7 +112,7 @@ export function ConnectedAppsSection() {
         header="Apps signed in with your account"
         footer="Apps you approved when they asked to connect (e.g. a claude.ai connector). Disconnecting stops them immediately."
       >
-        {isPending ? (
+        {!load.ready ? (
           <SkeletonRows count={1} avatar={false} />
         ) : !data?.grants.length ? (
           <ListRow icon={<Bot />} label="No apps connected yet" description="Add the server URL as a connector in claude.ai or ChatGPT." />
@@ -143,10 +154,8 @@ export function ConnectedAppsSection() {
         }
         footer="For apps that take a token instead of signing in, like Claude Code and Cursor. Treat tokens like passwords."
       >
-        {isPending ? (
+        {!load.ready ? (
           <SkeletonRows count={2} avatar={false} />
-        ) : isError ? (
-          <ListRow icon={<TriangleAlert />} label="Couldn't load tokens" destructive />
         ) : !data?.tokens.length ? (
           <ListRow icon={<KeyRound />} label="No tokens" description="Create one to connect Claude Code or Cursor." onClick={() => setCreating(true)} chevron />
         ) : (

@@ -14,11 +14,13 @@ import type { PaddingOptions } from "maplibre-gl";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { buttonVariants, GlassButton } from "@/components/glass/GlassButton";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { LoadError } from "@/components/ui/LoadError";
 import { EMPTY_FILTERS, filterPeople, isEmpty, type Facet, type PeopleFilters } from "@/lib/filters/people-filters";
 import { usePeopleFilters } from "@/lib/filters/usePeopleFilters";
 import { CANVAS_PAGE, usePageZoomLock } from "@/lib/gestures";
 import { useIsPhone } from "@/lib/media";
 import { useCacheReady } from "@/lib/offline/useCacheReady";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useProfile } from "@/lib/queries/misc";
 import { usePeopleIndex } from "@/lib/queries/people";
 import { useActivities } from "@/lib/queries/taxonomy";
@@ -63,7 +65,8 @@ export function GlobeView() {
   // hydration render agree (skeleton, "Loading…"); client navigations get it straight away.
   const cacheReady = useCacheReady();
   const peopleData = cacheReady ? peopleQuery.data : undefined;
-  const peoplePending = !cacheReady || peopleQuery.isPending;
+  const load = useLoad(peopleQuery);
+  const profileLoad = useLoad(profileQuery);
   const people = useMemo(() => peopleData ?? [], [peopleData]);
   const filtered = useMemo(() => filterPeople(people, mapFilters), [people, mapFilters]);
   const { collection, groups, withoutCity } = useMemo(() => buildCityData(filtered), [filtered]);
@@ -81,6 +84,8 @@ export function GlobeView() {
   const phone = useIsPhone();
   // A pinch anywhere here zooms the globe, never the page (Safari would magnify the whole app).
   usePageZoomLock();
+  // Alongside the people, not after them.
+  useEffect(() => void loadMap().catch(() => {}), []);
   const root = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLDivElement>(null);
   const chrome = useRef<HTMLDivElement>(null);
@@ -167,16 +172,19 @@ export function GlobeView() {
     if (el && el.hasAttribute("data-map-moving") !== moving) el.toggleAttribute("data-map-moving", moving);
   };
 
-  const dataReady = !peoplePending && !profileQuery.isPending;
+  // Without a profile the globe only lacks its home base.
+  const dataReady = load.ready && (profileLoad.ready || profileLoad.failed);
   const onMap = filtered.length - withoutCity;
   const located = useMemo(() => people.reduce((n, p) => n + (p.homeLocation ? 1 : 0), 0), [people]);
   const filtering = !isEmpty(filters);
   const cityCount = plural(groups.size, "city", "cities");
-  const subtitle = peoplePending
-    ? "Loading…"
-    : filtering
-      ? `${onMap.toLocaleString()} of ${plural(located, "person", "people")} · ${cityCount}`
-      : `${plural(onMap, "person", "people")} · ${cityCount}`;
+  const subtitle = load.failed
+    ? "Not loaded"
+    : !load.ready
+      ? "Loading…"
+      : filtering
+        ? `${onMap.toLocaleString()} of ${plural(located, "person", "people")} · ${cityCount}`
+        : `${plural(onMap, "person", "people")} · ${cityCount}`;
 
   return (
     // App surface, not a document: a drag moves the map and never selects the labels around it.
@@ -197,7 +205,7 @@ export function GlobeView() {
           onReady={() => setMapReady(true)}
         />
       ) : (
-        <GlobeSkeleton />
+        !load.failed && <GlobeSkeleton />
       )}
 
       {/* Bottom chrome probe: the phone tab bar's height (0 on desktop). */}
@@ -205,7 +213,7 @@ export function GlobeView() {
 
       <MapHeader ref={header} title="Globe" subtitle={subtitle}>
         <FilterBar variant="map" filters={filters} onChange={onFiltersChange} people={people} facets={GLOBE_FACETS} />
-        {withoutCity > 0 && !peoplePending && (
+        {withoutCity > 0 && (
           <Link
             href="/people"
             className="glass-map specular pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-footnote font-medium text-fg-2 hover:text-fg"
@@ -238,10 +246,12 @@ export function GlobeView() {
       <CityPanel group={multi} activities={activities} phone={phone} onClose={() => selectCity(null)} top={insets.top + 8} />
       <PersonPeek group={single} activities={activities} onClose={() => selectCity(null)} top={insets.top + 8} />
 
-      {dataReady && groups.size === 0 && (
+      {(load.failed || (dataReady && groups.size === 0)) && (
         <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--chrome-bottom)+24px)] z-10 flex justify-center px-4 lg:bottom-10">
           <div className="glass-map specular pointer-events-auto w-full max-w-sm rounded-xl px-5">
-            {filtering && located > 0 ? (
+            {load.failed ? (
+              <LoadError compact what="your people" load={load} />
+            ) : filtering && located > 0 ? (
               <EmptyState
                 compact
                 icon={<SearchX />}

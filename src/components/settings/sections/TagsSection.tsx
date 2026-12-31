@@ -11,12 +11,14 @@ import { Field } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { ListRow } from "@/components/ui/ListRow";
+import { LoadCard } from "@/components/ui/LoadError";
 import { Menu } from "@/components/ui/Menu";
 import { SearchField } from "@/components/ui/SearchField";
 import { matchesQuery } from "@/components/ui/search";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import { paletteVar } from "@/lib/constants/palette";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useDeleteTag, useMergeTags, useTags, useUpdateTag } from "@/lib/queries/taxonomy";
 import type { TagRow } from "@/lib/queries/types";
 import { SectionPage } from "../SettingsShell";
@@ -26,7 +28,9 @@ const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 type Mode = { kind: "rename" | "merge"; tag: TagRow; intoId?: string } | null;
 
 export function TagsSection() {
-  const { data: tags = [], isPending } = useTags();
+  const all = useTags();
+  const load = useLoad(all);
+  const tags = all.data ?? [];
   const remove = useDeleteTag();
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<Mode>(null);
@@ -44,10 +48,10 @@ export function TagsSection() {
 
   return (
     <SectionPage id="tags">
-      {isPending ? (
-        <div className="surface overflow-hidden rounded-lg">
+      {!load.ready ? (
+        <LoadCard what="your tags" load={load}>
           <SkeletonRows count={5} avatar={false} />
-        </div>
+        </LoadCard>
       ) : tags.length === 0 ? (
         <div className="surface rounded-lg">
           <EmptyState compact icon={<TagIcon />} title="No tags yet" description="Tags appear here once you add them to someone — type one in a person's Tags field." />

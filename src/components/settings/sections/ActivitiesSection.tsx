@@ -7,10 +7,12 @@ import { confirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IconButton } from "@/components/ui/IconButton";
 import { GroupFooter } from "@/components/ui/InsetGroup";
+import { LoadCard } from "@/components/ui/LoadError";
 import { Menu } from "@/components/ui/Menu";
 import { Spinner } from "@/components/ui/Spinner";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useActivities, useCreateActivity, useDeleteActivity, useReorderActivities, useUpdateActivity } from "@/lib/queries/taxonomy";
 import type { ActivityRow } from "@/lib/queries/types";
 import { slugify } from "@/lib/text";
@@ -45,7 +47,9 @@ const SUGGESTIONS: [string, string][] = [
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 
 export function ActivitiesSection() {
-  const { data: activities = [], isPending } = useActivities();
+  const query = useActivities();
+  const load = useLoad(query);
+  const activities = query.data ?? [];
   const create = useCreateActivity();
   const reorder = useReorderActivities();
   const [name, setName] = useState("");
@@ -116,7 +120,7 @@ export function ActivitiesSection() {
             {error}
           </p>
         )}
-        {!isPending && suggestions.length > 0 && (
+        {load.ready && suggestions.length > 0 && (
           <div role="group" aria-label="Suggestions" className="no-scrollbar -mx-[var(--page-px)] flex gap-2 overflow-x-auto px-[var(--page-px)] pt-1 pb-3 lg:mx-0 lg:flex-wrap lg:px-0">
             {suggestions.map(([e, n]) => (
               <button key={n} type="button" onClick={() => add(n, e)} className="pressable surface hit-44 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-subhead text-fg-2 hover:text-fg">
@@ -128,10 +132,10 @@ export function ActivitiesSection() {
         )}
       </section>
 
-      {isPending ? (
-        <div className="surface overflow-hidden rounded-lg">
+      {!load.ready ? (
+        <LoadCard what="your activities" load={load}>
           <SkeletonRows count={5} />
-        </div>
+        </LoadCard>
       ) : activities.length === 0 ? (
         <div className="surface rounded-lg">
           <EmptyState compact icon={<Blocks />} title="No activities yet" description="Add your own above or pick a suggestion." />

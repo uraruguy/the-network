@@ -5,9 +5,11 @@ import { useState } from "react";
 import { Avatar } from "@/components/glass/Avatar";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { LoadCard } from "@/components/ui/LoadError";
 import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
+import { useLoad } from "@/lib/offline/useLoad";
 import { importKeys, useDecideProposal, useImportStatus, useProposals, type DecideVars, type ImportStatus, type Proposal } from "@/lib/queries/import-review";
 import { cn } from "@/lib/utils";
 import { ProposalCard } from "./ProposalCard";
@@ -27,6 +29,7 @@ const DISPOSITION: Record<string, string> = { passerby: "Passer-by", not_person:
 export function ProposalList({ source, tab }: { source: string; tab: ListTab }) {
   const qc = useQueryClient();
   const q = useProposals(tab, source);
+  const load = useLoad(q);
   const decide = useDecideProposal(source);
   const [open, setOpen] = useState<Proposal | null>(null);
   const status = useImportStatus(source);
@@ -58,10 +61,12 @@ export function ProposalList({ source, tab }: { source: string; tab: ListTab }) 
   const deciding = (p: Proposal) => decide.isPending && decide.variables.id === p.id;
   const reopen = (p: Proposal) => act(p, { id: p.id, action: "reopen" }, `${p.displayName} is back in To review`);
 
-  if (q.isLoading)
+  if (!load.ready)
     return (
-      <div className="surface mx-auto max-w-[720px] overflow-hidden rounded-lg">
-        <SkeletonRows count={6} />
+      <div className="mx-auto max-w-[720px]">
+        <LoadCard what="this list" load={load}>
+          <SkeletonRows count={6} />
+        </LoadCard>
       </div>
     );
   if (!rows.length)
