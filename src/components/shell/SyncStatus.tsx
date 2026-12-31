@@ -36,8 +36,8 @@ export function useSyncState(): SyncState {
   return { online, waiting, syncing, message };
 }
 
-/** On screen, and its last load failed (a 4xx is an answer, not a failure). */
-const isStale = (q: Query) => q.state.status === "error" && q.getObserversCount() > 0 && !(q.state.error instanceof ApiError && q.state.error.status < 500);
+/** In use on screen (a closed sheet keeps its query, switched off), and its last load failed (a 4xx is an answer, not a failure). */
+const isStale = (q: Query) => q.state.status === "error" && q.isActive() && !(q.state.error instanceof ApiError && q.state.error.status < 500);
 
 function useStale() {
   const cache = useQueryClient().getQueryCache();

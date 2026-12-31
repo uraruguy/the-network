@@ -44,7 +44,7 @@ export function LoadErrorLine({ what, load, className }: Props) {
     <p role="alert" className={cn("text-footnote text-fg-3", className)}>
       Couldn’t load {what}.{" "}
       {online ? (
-        <button type="button" disabled={load.retrying} onClick={load.retry} className="hit-44 rounded-xs font-medium text-accent-text disabled:opacity-50">
+        <button type="button" aria-busy={load.retrying || undefined} onClick={load.retry} className="hit-44 rounded-xs font-medium text-accent-text aria-busy:pointer-events-none aria-busy:opacity-50">
           {load.retrying ? "Trying…" : "Try again"}
         </button>
       ) : (

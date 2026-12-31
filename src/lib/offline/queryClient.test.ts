@@ -4,6 +4,8 @@ import { del, get, set } from "idb-keyval";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import { registerChatMutations } from "@/lib/queries/chat";
+import { noteDocQuery } from "@/lib/queries/notes";
+import { personDetailQuery } from "@/lib/queries/people";
 import { asLastSuccess, isReplayableWrite, makePersister, makeQueryClient, mergeLateCache, PERSIST_MAX_AGE, PERSIST_THROTTLE_MS, resumeInFlight, shouldPersistMutation, shouldPersistQuery, STORAGE_WAIT_MS } from "./queryClient";
 
 vi.mock("idb-keyval", () => ({ createStore: () => vi.fn(), get: vi.fn(), set: vi.fn(async () => {}), del: vi.fn(async () => {}) }));
@@ -20,6 +22,16 @@ it("tries a failed load once more, but not one that got no answer in time", asyn
   };
   expect(await tries(new ApiError(500, "error", "Broken"))).toBe(2);
   expect(await tries(new DOMException("The request timed out.", "TimeoutError") as Error)).toBe(1);
+});
+
+it("holds a person and a note, which have retry rules of their own, to the same", () => {
+  const late = new DOMException("The request timed out.", "TimeoutError") as Error;
+  for (const { retry } of [personDetailQuery("p"), noteDocQuery("n")]) {
+    const again = retry as (failures: number, error: Error) => boolean;
+    expect(again(0, late)).toBe(false);
+    expect(again(0, new ApiError(500, "error", "Broken"))).toBe(true);
+    expect(again(0, new ApiError(404, "not_found", "Not found"))).toBe(false);
+  }
 });
 
 describe("shouldPersistQuery", () => {

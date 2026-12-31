@@ -20,7 +20,7 @@ import { MutationObserver, onlineManager, queryOptions, useMutation, useQuery, u
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo } from "react";
 import { toast } from "@/components/ui/Toast";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, timedOut } from "@/lib/api";
 import type { NoteKind } from "@/lib/constants";
 import {
   EXCERPT_LENGTH,
@@ -96,7 +96,7 @@ export const noteDocQuery = (id: string, personId?: string) =>
         throw e;
       }
     },
-    retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2,
+    retry: (n, e) => !(e instanceof ApiError && e.status < 500) && !timedOut(e) && n < 2,
   });
 
 /** One note for the editor (see noteDocQuery). A local draft (or a note whose create is still queued) is never fetched. */

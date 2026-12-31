@@ -179,13 +179,13 @@ export function useReviewSession(source: string) {
     [flushEdit, run, decide, queue],
   );
 
-  // Keep a few undecided cards ahead: refetch the first page when the queue runs low.
+  // Keep a few undecided cards ahead: refetch the first page when the queue runs low (after a failure: "Try again").
   const undecided = useMemo(() => state.queue.filter((id) => !decisionOf(state, id)).length, [state]);
   const serverOpen = status.data?.proposals.proposed ?? 0;
-  const { refetch, isFetching } = queue;
+  const { refetch, isFetching, isError } = queue;
   useEffect(() => {
-    if (pending === 0 && !isFetching && undecided < 4 && serverOpen > undecided) void refetch();
-  }, [pending, isFetching, undecided, serverOpen, refetch]);
+    if (pending === 0 && !isFetching && !isError && undecided < 4 && serverOpen > undecided) void refetch();
+  }, [pending, isFetching, isError, undecided, serverOpen, refetch]);
 
   // Session total, frozen while decisions are in flight so the counter never flickers.
   const decidedCount = useMemo(() => new Set(state.log.map((l) => l.id)).size, [state.log]);

@@ -2,6 +2,7 @@
 import { hashKey, hydrate, onlineManager, QueryClient, type DehydratedState, type Mutation, type Query } from "@tanstack/react-query";
 import type { PersistedClient, Persister, PersistQueryClientOptions } from "@tanstack/react-query-persist-client";
 import { createStore, del, get, set, type UseStore } from "idb-keyval";
+import { timedOut } from "@/lib/api";
 import { retryWrite, signedOut } from "@/lib/queries/write-order";
 import { isWriteForNote, type NoteDoc } from "@/lib/notes/cache";
 import { contentVersion } from "@/lib/notes/version";
@@ -31,7 +32,7 @@ export function makeQueryClient() {
         staleTime: 30_000,
         gcTime: PERSIST_MAX_AGE, // keep 2 weeks offline
         // Once more after an error, but not after GET_TIMEOUT_MS without an answer: that long a wait is enough.
-        retry: (failures, error) => failures < 1 && error.name !== "TimeoutError",
+        retry: (failures, error) => failures < 1 && !timedOut(error),
         refetchOnWindowFocus: true,
         networkMode: "offlineFirst",
       },

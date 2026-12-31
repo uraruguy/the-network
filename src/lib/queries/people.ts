@@ -2,7 +2,7 @@
 import { onlineManager, queryOptions, useInfiniteQuery, useIsMutating, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { toast } from "@/components/ui/Toast";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, timedOut } from "@/lib/api";
 import type { DeletedPerson } from "@/lib/data/people";
 import type { MergeReport } from "@/lib/data/people-merge";
 import { bulkBatches } from "@/lib/people/bulk";
@@ -110,7 +110,7 @@ export const personDetailQuery = (id: string) =>
       if (cached && entity && hasQueuedWrite(client, entity)) return cached;
       return api.get<PersonDetailApi>(`/api/people/${id}`, { signal });
     },
-    retry: (count, e) => !(e instanceof ApiError && e.status === 404) && count < 1,
+    retry: (count, e) => !(e instanceof ApiError && e.status === 404) && !timedOut(e) && count < 1,
   });
 
 /** Warms a person's detail on intent (hover, focus, touch); not while a write to them is queued. */

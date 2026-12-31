@@ -38,13 +38,17 @@ export function useLoad(...queries: Query[]): Load {
   const now = cacheReady ? loadState(queries) : "loading";
   const [last, setLast] = useState(now);
   if (now !== "loading" && now !== last) setLast(now);
+  // A retry clears the query's error; the notice goes on saying why.
+  const failure = waiting.find((q) => q.error)?.error;
+  const [lastError, setLastError] = useState(failure);
+  if (failure && failure !== lastError) setLastError(failure);
   const retried = now === "loading" && last !== "ready" && waiting.some((q) => q.errorUpdateCount > 0);
   const state = retried ? last : now;
   return {
     ready: state === "ready",
     failed: state === "failed",
     missing: state === "missing",
-    error: waiting.find((q) => q.error)?.error,
+    error: failure ?? (retried ? lastError : undefined),
     retrying: waiting.some((q) => q.isFetching),
     retry: () => waiting.forEach((q) => void q.refetch()),
   };
