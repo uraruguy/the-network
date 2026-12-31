@@ -1,7 +1,8 @@
-import { dehydrate, onlineManager, QueryClient, type Mutation } from "@tanstack/react-query";
+import { dehydrate, onlineManager, QueryClient, QueryObserver, type Mutation } from "@tanstack/react-query";
 import type { PersistedClient } from "@tanstack/react-query-persist-client";
 import { del, get, set } from "idb-keyval";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api";
 import { registerChatMutations } from "@/lib/queries/chat";
 import { asLastSuccess, isReplayableWrite, makePersister, mergeLateCache, PERSIST_MAX_AGE, PERSIST_THROTTLE_MS, resumeInFlight, shouldPersistMutation, shouldPersistQuery, STORAGE_WAIT_MS } from "./queryClient";
 
@@ -227,6 +228,34 @@ describe("mergeLateCache", () => {
     ]);
   });
 
+  it("keeps an open note as it is when the stored one has no words of its own", () => {
+    const old = new QueryClient();
+    const words = { contentText: "same", contentMd: "same" };
+    old.setQueryData(["note", "pinned"], { id: "pinned", ...words, pinned: true, syncPending: true });
+    old.setQueryData(["note", "landed"], { id: "landed", ...words, syncPending: true, baseVersions: ["v1"] });
+    old.setQueryData(["note", "draft"], { id: "draft", contentText: "", contentMd: "", syncPending: true, localOnly: true });
+    const queued = (id: string, body: object) => old.getMutationCache().build(old, { mutationKey: ["notes", "upsert"] }, { ...idle, status: "pending", isPaused: true, variables: { id, body } });
+    queued("pinned", { pinned: true });
+    queued("landed", words);
+    const qc = new QueryClient();
+    for (const id of ["pinned", "landed", "draft"]) {
+      qc.setQueryData(["note", id], { id, ...words });
+      new QueryObserver(qc, { queryKey: ["note", id], enabled: false }).subscribe(() => {});
+    }
+    mergeLateCache(qc, stored(old));
+    expect(qc.getQueryCache().getAll().map((q) => q.state.data)).toEqual(["pinned", "landed", "draft"].map((id) => ({ id, ...words })));
+    expect(qc.getMutationCache().getAll().map((m) => m.state.variables)).toEqual([{ id: "pinned", body: { pinned: true } }]);
+  });
+
+  it("does not delete a note whose words were saved after the deletion", () => {
+    const old = new QueryClient();
+    for (const id of ["n1", "n2"]) old.getMutationCache().build(old, { mutationKey: ["notes", "delete"] }, { ...idle, status: "pending", isPaused: true, variables: { id } });
+    const qc = new QueryClient();
+    qc.getMutationCache().build(qc, { mutationKey: ["notes", "upsert"] }, { ...idle, status: "success", isPaused: false, variables: { id: "n1", content: true, body: { contentText: "new" } } });
+    mergeLateCache(qc, stored(old));
+    expect(qc.getMutationCache().getAll().slice(1).map((m) => m.state.variables)).toEqual([{ id: "n2" }]);
+  });
+
   it("does not undo a field changed since the start with an older unsent change", () => {
     const old = new QueryClient();
     const queued = (id: string, patch: object) => old.getMutationCache().build(old, { mutationKey: ["people", "update"] }, { ...idle, status: "pending", isPaused: true, variables: { id, patch } });
@@ -260,6 +289,12 @@ describe("persisting writes", () => {
     expect(shouldPersistMutation(m(["people", "create"], { variables: { id: "p1" } }))).toBe(true);
     expect(shouldPersistMutation(m(["notes", "upsert"], { status: "success" }))).toBe(false);
     expect(shouldPersistMutation(m(["inbox", "x"], {}))).toBe(false);
+  });
+
+  it("keeps every write the server refused because the session had lapsed", () => {
+    const refused = (status: number) => m(["reminders", "action"], { variables: { id: "r", action: "done" }, failureReason: new ApiError(status, "error", "No") });
+    expect(shouldPersistMutation(refused(401))).toBe(true);
+    expect(shouldPersistMutation(refused(500))).toBe(false);
   });
 
   it("never replays completing a follow-up (a repeat would skip a recurrence)", () => {

@@ -2,8 +2,10 @@
 import { hashKey, hydrate, onlineManager, QueryClient, type DehydratedState, type Mutation, type Query } from "@tanstack/react-query";
 import type { PersistedClient, Persister, PersistQueryClientOptions } from "@tanstack/react-query-persist-client";
 import { createStore, del, get, set, type UseStore } from "idb-keyval";
-import { retryWrite } from "@/lib/queries/write-order";
+import { retryWrite, signedOut } from "@/lib/queries/write-order";
 import { isWriteForNote, type NoteDoc } from "@/lib/notes/cache";
+import { contentVersion } from "@/lib/notes/version";
+import { isBlankNote } from "@/lib/notes/write-rules";
 
 // Bump when cached API shapes change incompatibly (v2: people index, note excerpts, activities).
 // Bumping drops the whole persisted cache — including writes still queued offline — so additive
@@ -106,10 +108,11 @@ export function isReplayableWrite(mutationKey: readonly unknown[] | undefined, v
 
 /**
  * Paused (offline) writes are persisted so they survive a reload — and so are replayable writes
- * still in flight, which a closing tab would otherwise lose (see `resumeInFlight`).
+ * still in flight, which a closing tab would otherwise lose (see `resumeInFlight`), and any write
+ * the server refused because the session had lapsed.
  */
 export function shouldPersistMutation(m: Pick<Mutation, "state" | "options">): boolean {
-  return m.state.isPaused || (m.state.status === "pending" && isReplayableWrite(m.options.mutationKey, m.state.variables));
+  return m.state.isPaused || (m.state.status === "pending" && (signedOut(m.state.failureReason) || isReplayableWrite(m.options.mutationKey, m.state.variables)));
 }
 
 /** Restored writes that were in flight when the page went away resume like paused ones. */
@@ -125,18 +128,24 @@ function apartFromLiveNotes(qc: QueryClient, { queries, mutations }: DehydratedS
   const writes = qc.getMutationCache().getAll();
   const isLive = (id: string) => writes.some((m) => isWriteForNote(m, id)) || !!qc.getQueryCache().find({ queryKey: ["note", id], exact: true })?.getObserversCount();
   const copied = new Set<string>();
-  const kept = queries.map((q) => {
+  const kept = queries.flatMap((q) => {
     const doc = q.state.data as NoteDoc;
-    if (!hasLocalContent(q) || !doc.syncPending || !isLive(doc.id)) return q;
+    if (!hasLocalContent(q) || !isLive(doc.id)) return [q];
+    // Nothing of its own (a pin, a blank draft), or words the server got after all: the live note stays.
+    if (!doc.baseVersions && !(doc.localOnly && !isBlankNote(doc))) return [];
     copied.add(doc.id);
+    const live = qc.getQueryData<NoteDoc>(["note", doc.id]);
+    if (live && contentVersion(live) === contentVersion(doc)) return [];
     const queryKey = ["note", crypto.randomUUID()];
-    return { ...q, queryKey, queryHash: hashKey(queryKey), state: { ...q.state, data: { ...doc, id: queryKey[1], localOnly: true, baseVersions: undefined } } };
+    return [{ ...q, queryKey, queryHash: hashKey(queryKey), state: { ...q.state, data: { ...doc, id: queryKey[1], localOnly: true, syncPending: true, baseVersions: undefined } } }];
   });
   const carriesWords = (m: DehydratedMutation) => {
     const v = m.state.variables as { id?: string; body?: { contentText?: string; contentMd?: string } } | undefined;
     return m.mutationKey?.[0] === "notes" && !!v?.id && copied.has(v.id) && (m.mutationKey[1] === "create" || v.body?.contentText !== undefined || v.body?.contentMd !== undefined);
   };
-  return { queries: kept, mutations: mutations.filter((m) => !carriesWords(m)) };
+  // Deleted before, written again since: the new words win.
+  const undone = (m: DehydratedMutation) => hashKey(m.mutationKey ?? []) === hashKey(["notes", "delete"]) && writes.some((w) => isWriteForNote(w, (m.state.variables as { id: string }).id) && !!(w.state.variables as { content?: boolean }).content);
+  return { queries: kept, mutations: mutations.filter((m) => !carriesWords(m) && !undone(m)) };
 }
 
 /** Fields changed since the start leave an older unsent patch to the same row, which would undo them. */
@@ -170,7 +179,7 @@ export function mergeLateCache(qc: QueryClient, { timestamp, clientState: stored
 
 const LATE = Symbol("late");
 /** `promise`, or LATE once it has taken STORAGE_WAIT_MS. */
-const inTime = <T>(promise: Promise<T>) => Promise.race([promise, new Promise<typeof LATE>((resolve) => setTimeout(resolve, STORAGE_WAIT_MS, LATE))]);
+export const inTime = <T>(promise: Promise<T>) => Promise.race([promise, new Promise<typeof LATE>((resolve) => setTimeout(resolve, STORAGE_WAIT_MS, LATE))]);
 
 const DB = "keyval-store";
 const baseStore = createStore(DB, "keyval");

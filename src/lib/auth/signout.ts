@@ -1,6 +1,6 @@
 "use client";
 import type { QueryClient } from "@tanstack/react-query";
-import { deleteStorage, makePersister, stopSaving } from "@/lib/offline/queryClient";
+import { deleteStorage, inTime, makePersister, stopSaving } from "@/lib/offline/queryClient";
 import { clearRecentPeople } from "@/lib/people/recent";
 
 /**
@@ -44,7 +44,7 @@ export async function signOutEverywhere(queryClient?: QueryClient): Promise<void
   await deleteStorage();
   // 5. Runtime caches (pages, RSC payloads, map tiles…). The Serwist precache holds only the
   //    public app shell and stays, so the next sign-in still opens fast.
-  await clearRuntimeCaches().catch(() => {});
+  await inTime(clearRuntimeCaches()).catch(() => {});
   // 6. Full navigation: drops in-memory state and history entries' bfcache.
   window.location.replace("/login");
 }
