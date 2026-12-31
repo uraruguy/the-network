@@ -73,7 +73,10 @@ export class ParentPendingError extends Error {
 }
 
 /** The default for writes: three more tries, and as long as it takes for one that waits for its parent. */
-export const retryWrite = (count: number, error: unknown) => error instanceof ParentPendingError || count < 3;
+export const retryWrite = (count: number, error: unknown) => error instanceof ParentPendingError || signedOut(error) || count < 3;
+
+/** The session lapsed: the write waits (and stays on disk) until the owner has signed in again. */
+export const signedOut = (error: unknown) => error instanceof ApiError && error.status === 401;
 
 /**
  * Turns "404 unknown person" into a retryable error while that person's own writes are still

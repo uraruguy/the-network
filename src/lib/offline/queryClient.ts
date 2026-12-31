@@ -1,9 +1,9 @@
 "use client";
-import { hydrate, onlineManager, QueryClient, type Mutation, type Query } from "@tanstack/react-query";
+import { hashKey, hydrate, onlineManager, QueryClient, type DehydratedState, type Mutation, type Query } from "@tanstack/react-query";
 import type { PersistedClient, Persister, PersistQueryClientOptions } from "@tanstack/react-query-persist-client";
-import { del, get, set } from "idb-keyval";
+import { createStore, del, get, set, type UseStore } from "idb-keyval";
 import { retryWrite } from "@/lib/queries/write-order";
-import type { NoteDoc } from "@/lib/notes/cache";
+import { isWriteForNote, type NoteDoc } from "@/lib/notes/cache";
 
 // Bump when cached API shapes change incompatibly (v2: people index, note excerpts, activities).
 // Bumping drops the whole persisted cache — including writes still queued offline — so additive
@@ -118,12 +118,49 @@ export function resumeInFlight(client: PersistedClient): PersistedClient {
   return { ...client, clientState: { ...client.clientState, mutations } };
 }
 
+type DehydratedMutation = DehydratedState["mutations"][number];
+
+/** Unsent words of a note that was opened or written again since the start: as a copy of their own, so neither text replaces the other. */
+function apartFromLiveNotes(qc: QueryClient, { queries, mutations }: DehydratedState): DehydratedState {
+  const writes = qc.getMutationCache().getAll();
+  const isLive = (id: string) => writes.some((m) => isWriteForNote(m, id)) || !!qc.getQueryCache().find({ queryKey: ["note", id], exact: true })?.getObserversCount();
+  const copied = new Set<string>();
+  const kept = queries.map((q) => {
+    const doc = q.state.data as NoteDoc;
+    if (!hasLocalContent(q) || !doc.syncPending || !isLive(doc.id)) return q;
+    copied.add(doc.id);
+    const queryKey = ["note", crypto.randomUUID()];
+    return { ...q, queryKey, queryHash: hashKey(queryKey), state: { ...q.state, data: { ...doc, id: queryKey[1], localOnly: true, baseVersions: undefined } } };
+  });
+  const carriesWords = (m: DehydratedMutation) => {
+    const v = m.state.variables as { id?: string; body?: { contentText?: string; contentMd?: string } } | undefined;
+    return m.mutationKey?.[0] === "notes" && !!v?.id && copied.has(v.id) && (m.mutationKey[1] === "create" || v.body?.contentText !== undefined || v.body?.contentMd !== undefined);
+  };
+  return { queries: kept, mutations: mutations.filter((m) => !carriesWords(m)) };
+}
+
+/** Fields changed since the start leave an older unsent patch to the same row, which would undo them. */
+function withoutNewerFields(qc: QueryClient, mutations: DehydratedMutation[]): DehydratedMutation[] {
+  type Vars = { id?: string; patch?: Record<string, unknown> } | undefined;
+  const writes = qc.getMutationCache().getAll().filter((m) => m.state.status !== "error");
+  return mutations.flatMap((m) => {
+    const vars = m.state.variables as Vars;
+    if (!vars?.patch) return [m];
+    const newer = new Set(writes.filter((w) => hashKey(w.options.mutationKey ?? []) === hashKey(m.mutationKey ?? []) && (w.state.variables as Vars)?.id === vars.id).flatMap((w) => Object.keys((w.state.variables as Vars)?.patch ?? {})));
+    if (!newer.size) return [m];
+    const patch = Object.fromEntries(Object.entries(vars.patch).filter(([k]) => !newer.has(k)));
+    return Object.keys(patch).length ? [{ ...m, state: { ...m.state, variables: { ...vars, patch } } }] : [];
+  });
+}
+
 /**
  * Adds a stored cache that arrived after the app had started without it: newer data on screen
  * stays, unsent writes and notes with words the server doesn't have come back.
  */
-export function mergeLateCache(qc: QueryClient, { timestamp, clientState }: PersistedClient) {
+export function mergeLateCache(qc: QueryClient, { timestamp, clientState: stored }: PersistedClient) {
   if (Date.now() - timestamp > PERSIST_MAX_AGE) return;
+  const apart = apartFromLiveNotes(qc, stored);
+  const clientState = { ...apart, mutations: withoutNewerFields(qc, apart.mutations) };
   hydrate(qc, clientState);
   for (const { queryKey, state } of clientState.queries) {
     const live = qc.getQueryCache().find({ queryKey, exact: true });
@@ -134,6 +171,41 @@ export function mergeLateCache(qc: QueryClient, { timestamp, clientState }: Pers
 const LATE = Symbol("late");
 /** `promise`, or LATE once it has taken STORAGE_WAIT_MS. */
 const inTime = <T>(promise: Promise<T>) => Promise.race([promise, new Promise<typeof LATE>((resolve) => setTimeout(resolve, STORAGE_WAIT_MS, LATE))]);
+
+const DB = "keyval-store";
+const baseStore = createStore(DB, "keyval");
+/** Set once this window signs out: nothing is read back or written any more. */
+let leaving = false;
+/**
+ * A window signing out deletes the database. While another window kept its connection, the deletion
+ * and every later open would wait for it, in every window: let go, and reload into the sign-in page.
+ */
+const store: UseStore = (mode, run) =>
+  baseStore(mode, (s) => {
+    const { db } = s.transaction;
+    db.onversionchange = () => {
+      db.close();
+      if (!leaving) window.location.reload();
+    };
+    return run(s);
+  });
+
+/** Sign-out: stops saving for good and deletes the database, without waiting for a storage that doesn't answer. */
+export function stopSaving() {
+  leaving = true;
+}
+export async function deleteStorage(): Promise<void> {
+  await inTime(
+    new Promise<void>((resolve) => {
+      try {
+        const req = indexedDB.deleteDatabase(DB);
+        req.onsuccess = req.onerror = req.onblocked = () => resolve();
+      } catch {
+        resolve();
+      }
+    }),
+  );
+}
 
 /** Runs `fn` when the main thread is idle — after the next paint where `requestIdleCallback` is missing (Safari). */
 function whenIdle(fn: () => void, timeout: number) {
@@ -186,12 +258,14 @@ export function makePersister(onLate?: (client: PersistedClient) => void): Persi
   let lastWrite = -Infinity;
   let waitingSince = 0;
   let unread = false;
+  // One failed read (Safari drops connections of a suspended app) must not cost the stored cache, which is removed when it can't be read.
+  const read = () => get<string>(key, store).catch(() => new Promise((ok) => setTimeout(ok, 200)).then(() => get<string>(key, store)));
   const flush = async () => {
-    if (unread || !dirty || !latest) return;
+    if (leaving || unread || !dirty || !latest) return;
     dirty = false;
     lastWrite = Date.now();
     try {
-      await set(key, JSON.stringify(asLastSuccess(latest)));
+      await set(key, JSON.stringify(asLastSuccess(latest)), store);
     } catch {
       dirty = true; // e.g. storage full: the next save or flush tries again
     }
@@ -214,12 +288,12 @@ export function makePersister(onLate?: (client: PersistedClient) => void): Persi
     },
     restoreClient: async () => {
       await afterHydration();
-      const stored = get<string>(key).then((json) => (json ? resumeInFlight(JSON.parse(json) as PersistedClient) : undefined));
+      const stored = read().then((json) => (json ? resumeInFlight(JSON.parse(json) as PersistedClient) : undefined));
       const client = await inTime(stored);
       if (client !== LATE) return client;
       unread = true;
       void stored
-        .then((late) => late && onLate?.(late))
+        .then((late) => late && !leaving && onLate?.(late))
         .catch(() => {})
         .finally(() => {
           unread = false;
@@ -227,7 +301,7 @@ export function makePersister(onLate?: (client: PersistedClient) => void): Persi
         });
       return undefined;
     },
-    removeClient: async () => void (await inTime(del(key))),
+    removeClient: async () => void (await inTime(del(key, store))),
     flush,
   };
 }

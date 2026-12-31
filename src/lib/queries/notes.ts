@@ -41,7 +41,7 @@ import type { NoteInput, NotePatch, NoteUpsert } from "@/lib/schemas";
 import { withContentText } from "./compat";
 import { keys } from "./keys";
 import type { NoteDetail, NoteSearchHit, NoteSummary, RecentNoteApi } from "./types";
-import { ParentPendingError, personEntity, scopeFor, waitForParent } from "./write-order";
+import { ParentPendingError, personEntity, scopeFor, signedOut, waitForParent } from "./write-order";
 
 export type { NoteDoc } from "@/lib/notes/cache";
 
@@ -151,7 +151,7 @@ export function useNoteSearch(query: string, opts: { personId?: string; limit?: 
  * 5xx a few times; network errors keep trying (and pause while offline).
  */
 function retry(failureCount: number, error: unknown) {
-  if (error instanceof ParentPendingError) return true;
+  if (error instanceof ParentPendingError || signedOut(error)) return true;
   if (error instanceof ApiError) return error.status >= 500 && failureCount < 3;
   return true;
 }

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerChatMutations } from "@/lib/queries/chat";
 import { asLastSuccess, isReplayableWrite, makePersister, mergeLateCache, PERSIST_MAX_AGE, PERSIST_THROTTLE_MS, resumeInFlight, shouldPersistMutation, shouldPersistQuery, STORAGE_WAIT_MS } from "./queryClient";
 
-vi.mock("idb-keyval", () => ({ get: vi.fn(), set: vi.fn(async () => {}), del: vi.fn(async () => {}) }));
+vi.mock("idb-keyval", () => ({ createStore: () => vi.fn(), get: vi.fn(), set: vi.fn(async () => {}), del: vi.fn(async () => {}) }));
 
 function persisted(qc: QueryClient, key: readonly unknown[]) {
   return shouldPersistQuery(qc.getQueryCache().find({ queryKey: key, exact: true })!);
@@ -162,15 +162,22 @@ describe("makePersister", () => {
     expect(written()).toEqual([3]);
   });
 
+  it("reads once more when the first read fails, so the stored cache isn't dropped", async () => {
+    vi.mocked(get).mockRejectedValueOnce(new Error("UnknownError")).mockResolvedValueOnce(JSON.stringify(snapshot(1)));
+    const restored = Promise.resolve(makePersister().restoreClient());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await restored).toEqual(snapshot(1));
+  });
+
   it("writes again after a late read that failed", async () => {
     let fail!: (e: Error) => void;
-    vi.mocked(get).mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    vi.mocked(get).mockReturnValueOnce(new Promise((_, reject) => (fail = reject))).mockRejectedValueOnce(new Error("UnknownError"));
     const p = makePersister();
     void p.restoreClient();
     await vi.advanceTimersByTimeAsync(STORAGE_WAIT_MS + 500);
     void p.persistClient(snapshot(2));
     fail(new Error("UnknownError"));
-    await vi.advanceTimersByTimeAsync(PERSIST_THROTTLE_MS);
+    await vi.advanceTimersByTimeAsync(PERSIST_THROTTLE_MS * 2);
     expect(written()).toEqual([2]);
   });
 });
@@ -197,6 +204,42 @@ describe("mergeLateCache", () => {
     expect(qc.getQueryData(["note", "n1"])).toMatchObject({ contentText: "mine", syncPending: true });
     expect(qc.getQueryData(["note", "n2"])).toMatchObject({ contentText: "newer" });
     expect(qc.getMutationCache().getAll().map((m) => m.state.variables)).toEqual([{ id: "p1" }]);
+  });
+
+  it("gives unsynced words a note of their own when the note was written again meanwhile", () => {
+    const old = new QueryClient();
+    old.setQueryData(["note", "n1"], { id: "n1", personId: "p1", contentText: "offline words", syncPending: true, baseVersions: ["v1"] });
+    const queued = (id: string, body: object) => old.getMutationCache().build(old, { mutationKey: ["notes", "upsert"] }, { ...idle, status: "pending", isPaused: true, variables: { id, body } });
+    queued("n1", { contentText: "offline words" });
+    queued("n1", { pinned: true });
+    queued("n2", { contentText: "another note" });
+    const qc = new QueryClient();
+    qc.setQueryData(["note", "n1"], { id: "n1", contentText: "newer words" });
+    qc.getMutationCache().build(qc, { mutationKey: ["notes", "upsert"] }, { ...idle, status: "success", isPaused: false, variables: { id: "n1", body: { contentText: "newer words" } } });
+    mergeLateCache(qc, stored(old));
+    expect(qc.getQueryData(["note", "n1"])).toMatchObject({ contentText: "newer words" });
+    const copy = qc.getQueryCache().getAll().map((q) => q.state.data as { id: string }).find((d) => d.id !== "n1");
+    expect(copy).toMatchObject({ personId: "p1", contentText: "offline words", syncPending: true, localOnly: true });
+    expect(qc.getQueryData(["note", copy!.id])).toBe(copy);
+    expect(qc.getMutationCache().getAll().filter((m) => m.state.status === "pending").map((m) => m.state.variables)).toEqual([
+      { id: "n1", body: { pinned: true } },
+      { id: "n2", body: { contentText: "another note" } },
+    ]);
+  });
+
+  it("does not undo a field changed since the start with an older unsent change", () => {
+    const old = new QueryClient();
+    const queued = (id: string, patch: object) => old.getMutationCache().build(old, { mutationKey: ["people", "update"] }, { ...idle, status: "pending", isPaused: true, variables: { id, patch } });
+    queued("p1", { company: "OLD", headline: "X" });
+    queued("p1", { company: "OLDER" });
+    queued("p2", { company: "Other" });
+    const qc = new QueryClient();
+    qc.getMutationCache().build(qc, { mutationKey: ["people", "update"] }, { ...idle, status: "success", isPaused: false, variables: { id: "p1", patch: { company: "NEW" } } });
+    mergeLateCache(qc, stored(old));
+    expect(qc.getMutationCache().getAll().slice(1).map((m) => m.state.variables)).toEqual([
+      { id: "p1", patch: { headline: "X" } },
+      { id: "p2", patch: { company: "Other" } },
+    ]);
   });
 
   it("ignores a cache past its age", () => {

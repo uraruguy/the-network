@@ -1,6 +1,6 @@
 "use client";
 import type { QueryClient } from "@tanstack/react-query";
-import { makePersister } from "@/lib/offline/queryClient";
+import { deleteStorage, makePersister, stopSaving } from "@/lib/offline/queryClient";
 import { clearRecentPeople } from "@/lib/people/recent";
 
 /**
@@ -30,6 +30,7 @@ export async function signOutEverywhere(queryClient?: QueryClient): Promise<void
   clearSupabaseCookies();
   // 3. Queries in memory (cancels in-flight fetches, drops paused offline mutations) and the
   //    ids of recently opened people.
+  stopSaving();
   queryClient?.getMutationCache().clear();
   queryClient?.clear();
   clearRecentPeople();
@@ -40,7 +41,7 @@ export async function signOutEverywhere(queryClient?: QueryClient): Promise<void
   try {
     await makePersister().removeClient();
   } catch {}
-  await deleteDatabase(OFFLINE_DB);
+  await deleteStorage();
   // 5. Runtime caches (pages, RSC payloads, map tiles…). The Serwist precache holds only the
   //    public app shell and stays, so the next sign-in still opens fast.
   await clearRuntimeCaches().catch(() => {});
@@ -59,21 +60,6 @@ export function clearSupabaseCookies() {
     const name = c.split("=")[0]!.trim();
     if (name.startsWith("sb-")) document.cookie = `${name}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
   }
-}
-
-/** idb-keyval's default database, where the offline query cache lives (src/lib/offline/queryClient.ts). */
-const OFFLINE_DB = "keyval-store";
-
-/** Requests deletion of an IndexedDB database; resolves at once if open connections block it. */
-function deleteDatabase(name: string): Promise<void> {
-  return new Promise((resolve) => {
-    try {
-      const req = indexedDB.deleteDatabase(name);
-      req.onsuccess = req.onerror = req.onblocked = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
 }
 
 /** Deletes every Cache Storage entry except Serwist's precache (`serwist-precache-v2-…`). */
