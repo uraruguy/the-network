@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Plus, Search } from "lucide-react";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
+import { usePageLoaded } from "@/lib/idle";
 import { useShownPathname } from "@/lib/nav-pending";
 import { cn } from "@/lib/utils";
 import { Logo } from "./Logo";
@@ -69,9 +70,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 type NavLinkProps = { item: NavItem; on: boolean; className: string; children: ReactNode };
 
 function NavLink({ item, on, className, children }: NavLinkProps) {
+  const loaded = usePageLoaded();
   return (
     <Link
       href={item.href}
+      prefetch={loaded ? undefined : false}
       transitionTypes={TAB}
       aria-current={on ? "page" : undefined}
       onPointerEnter={item.preload}
