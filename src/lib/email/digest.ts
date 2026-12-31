@@ -23,6 +23,8 @@ export type DigestParts = {
   due: ReminderWithPerson[];
   overdue: ReminderWithPerson[];
   birthdays: Birthday[];
+  /** Something about the app itself that needs the owner. */
+  alert?: string | null;
 };
 
 const when = (inDays: number) => (inDays === 0 ? "today" : inDays === 1 ? "tomorrow" : `in ${inDays} days`);
@@ -42,11 +44,12 @@ const nameList = (rows: { person: { id: string; displayName: string } }[]) => {
   return `${people.slice(0, 3).join(", ")}${people.length > 3 ? ` +${people.length - 3}` : ""}`;
 };
 
-export function digestSubject({ approach, due, overdue, birthdays }: Pick<DigestParts, "approach" | "due" | "overdue" | "birthdays">) {
+export function digestSubject({ approach, due, overdue, birthdays, alert }: Pick<DigestParts, "approach" | "due" | "overdue" | "birthdays" | "alert">) {
   const followUps = [...overdue, ...due];
   const parts = [approach.length ? `Approach today: ${nameList(approach)}` : "", followUps.length ? `Follow up today: ${nameList(followUps)}` : ""].filter(Boolean);
   if (parts.length) return parts.join(" · ");
   if (birthdays.length) return `Birthday soon: ${birthdays[0]!.displayName}`;
+  if (alert) return alert;
   return "The Network — today";
 }
 
@@ -76,7 +79,7 @@ function approachLine({ person, message, reminderId, list }: DigestApproach, bas
 }
 
 export function digestHtml(opts: DigestParts) {
-  const { base, name, dateLabel, approach, more, due, overdue, birthdays } = opts;
+  const { base, name, dateLabel, approach, more, due, overdue, birthdays, alert } = opts;
   const button = (href: string, label: string, primary: boolean) =>
     `<a href="${href}" style="display:inline-block;font:600 13px -apple-system,sans-serif;${primary ? "color:#fff;background:#0fb5ba" : "color:#0a949a;background:#e6f8f8;margin-left:6px"};padding:8px 14px;border-radius:999px;text-decoration:none">${label}</a>`;
   const row = (r: ReminderWithPerson, late: boolean) => `
@@ -120,6 +123,7 @@ export function digestHtml(opts: DigestParts) {
       <div style="font:700 22px -apple-system,BlinkMacSystemFont,'SF Pro Display',Helvetica,Arial,sans-serif;letter-spacing:-0.02em;color:#0b2426">Good morning, ${esc(name)}</div>
       <div style="font:400 14px -apple-system,sans-serif;color:#3f5a5c;margin-top:4px">${esc(dateLabel)} · ${summaryLine(opts)}</div>
     </td></tr>
+    ${alert ? `<tr><td style="padding-top:16px;font:500 14px -apple-system,sans-serif"><a href="${base}/settings/data" style="color:#e5484d;text-decoration:none">${esc(alert)} →</a></td></tr>` : ""}
     ${section("To approach today", approach.map(approachRow).join("") + moreRow)}
     ${section("Overdue", overdue.map((r) => row(r, true)).join(""))}
     ${section(approach.length ? "To follow up today" : "Today", due.map((r) => row(r, false)).join(""))}
@@ -130,8 +134,9 @@ export function digestHtml(opts: DigestParts) {
 
 /** The plain-text part of the digest (same content, readable in any client). */
 export function digestText(opts: DigestParts): string {
-  const { base, name, dateLabel, approach, more, due, overdue, birthdays } = opts;
+  const { base, name, dateLabel, approach, more, due, overdue, birthdays, alert } = opts;
   const lines: string[] = [`Good morning, ${name}`, `${dateLabel} · ${summaryLine(opts)}`, ""];
+  if (alert) lines.push(`${alert}: ${base}/settings/data`, "");
   const item = (r: ReminderWithPerson) => {
     const who = [r.person.headline, r.person.company].filter(Boolean).join(", ");
     return [

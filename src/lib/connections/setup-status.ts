@@ -2,6 +2,7 @@ import "server-only";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { sql } from "drizzle-orm";
+import { backupStatus } from "@/lib/data/backups";
 import { db } from "@/lib/db";
 import { getAiConnectionView } from "./ai";
 import { getEmailConnectionView } from "./email";
@@ -58,7 +59,7 @@ const connectionState = (s: ConnectionStatus): SetupState => (s === "verified" ?
 
 export async function getSetupStatus(ownerId: string, env: Record<string, string | undefined> = process.env): Promise<SetupStatus> {
   const latest = latestMigrationFile();
-  const [migration, counts, cron, ai, email] = await Promise.all([
+  const [migration, counts, cron, ai, email, backup] = await Promise.all([
     one<{ version: string | null }>(sql`select max(version) as version from supabase_migrations.schema_migrations`),
     one<{ cities: boolean; owners: number; passkeys: number; recovery: number; tokens: number; grants: number }>(sql`
       select
@@ -74,6 +75,7 @@ export async function getSetupStatus(ownerId: string, env: Record<string, string
         exists (select 1 from app_settings where key = 'app_url') and exists (select 1 from app_settings where key = 'cron_secret') as target`),
     getAiConnectionView(ownerId),
     getEmailConnectionView(ownerId),
+    backupStatus(ownerId),
   ]);
 
   const items: SetupItem[] = [];
@@ -177,6 +179,15 @@ export async function getSetupStatus(ownerId: string, env: Record<string, string
             href: "/settings/digest",
           },
   );
+
+  const backupProblem = backup.error ? `Last backup failed: ${backup.error}` : backup.late ? "No backup in the last two days." : null;
+  items.push({
+    id: "backups",
+    label: "Nightly backups",
+    state: backupProblem ? "error" : backup.on ? "ok" : "todo",
+    detail: backupProblem ?? (backup.on ? "An encrypted copy is saved every night." : backup.storage ? "Turn them on and save your backup key." : "Connect a private Blob store to the Vercel project, then turn them on."),
+    href: "/settings/data",
+  });
 
   const mcp = (counts?.tokens ?? 0) + (counts?.grants ?? 0);
   items.push(

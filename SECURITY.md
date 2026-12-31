@@ -89,10 +89,22 @@ client's registered URIs needs the service-role key, which the app deliberately 
 | Variable | Purpose |
 | --- | --- |
 | `APP_SECRET` | Root key (≥ 32 chars). Per-purpose keys are derived with HKDF (`src/lib/crypto/keys.ts`): passkey cookie, WebAuthn challenges, recovery-code hashes, e-mail link signatures. Rotate by moving the old value to `APP_SECRET_PREVIOUS`. |
-| `CRON_SECRET` | Bearer token for `/api/cron/reminders` (Vercel Cron, Supabase `pg_cron`). Header only — never in a query string. |
+| `CRON_SECRET` | Bearer token for `/api/cron/*` (Vercel Cron, Supabase `pg_cron`). Header only — never in a query string. |
 | `INBOX_TOKEN` | Bearer token for the iPhone Shortcut endpoint `/api/inbox`. Never returned by any API. |
 
 Bearer secrets are compared in constant time (`src/lib/security/compare.ts`).
+
+## Backups
+
+Every night `/api/cron/backup` saves everything the owner has as one file: JSON, gzipped, encrypted
+with [age](https://age-encryption.org) to the owner's public key, in a private Vercel Blob store.
+
+- The key pair is made in the browser and only the public half is sent (`BackupGroup.tsx`). Neither
+  the server, the database nor the storage can open a backup, and nobody can if the key is lost.
+- Not included: passkeys, recovery codes, tokens, API keys, push subscriptions, the audit log and the
+  backup settings. After a restore into a new database, set those up again.
+- Someone who controls the server could still delete backups or stop new ones. Download one now and
+  then to a place Vercel can't reach.
 
 ## E-mail action links
 

@@ -5,6 +5,7 @@ import { ListRow } from "@/components/ui/ListRow";
 import { toast } from "@/components/ui/Toast";
 import { useStats } from "@/lib/queries/misc";
 import { useTaxonomy } from "@/lib/queries/taxonomy";
+import { BackupGroup } from "../BackupGroup";
 import { SectionPage } from "../SettingsShell";
 
 function download() {
@@ -28,6 +29,8 @@ export function DataSection() {
         <ListRow label="Cities" value={stats?.cities.toLocaleString("en") ?? "–"} />
         <ListRow label="Categories · activities · tags" value={taxonomy ? `${taxonomy.categories.length} · ${taxonomy.activities.length} · ${taxonomy.tags.length}` : "–"} />
       </InsetGroup>
+
+      <BackupGroup />
 
       <InsetGroup header="Export" footer="One JSON file with people, notes, reminders, categories, activities, tags and places.">
         <ListRow icon={<Download />} iconColor="var(--palette-teal)" label="Export everything" onClick={download} chevron />

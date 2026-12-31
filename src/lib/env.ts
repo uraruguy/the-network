@@ -34,6 +34,9 @@ const server = z.object({
   EMAIL_FROM: z.string().default("The Network <onboarding@resend.dev>"),
   CRON_SECRET: z.string().min(16).optional(),
   INBOX_TOKEN: z.string().min(16).optional(),
+  /** Private Vercel Blob store for the nightly backups; connecting a store to the project sets one of these. */
+  BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
+  BLOB_STORE_ID: z.string().min(1).optional(),
 });
 
 const client = z.object({

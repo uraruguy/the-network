@@ -32,3 +32,15 @@ describe("people to approach in the digest", () => {
     expect(html).toContain("4 more on Lisbon");
   });
 });
+
+describe("an alert about the app", () => {
+  it("is in the e-mail, and is its subject on a day with nothing else", () => {
+    const alert = "Your backups have stopped working";
+    expect(digestSubject(parts({ alert }))).toBe(alert);
+    expect(digestSubject(parts({ alert, approach: [approach("a", "Ana Example")] }))).toBe("Approach today: Ana");
+    for (const mail of [digestText(parts({ alert })), digestHtml(parts({ alert }))]) {
+      expect(mail).toContain(alert);
+      expect(mail).toContain("https://app.example/settings/data");
+    }
+  });
+});
