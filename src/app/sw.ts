@@ -106,7 +106,7 @@ self.addEventListener("fetch", (event) => {
   if (serwist.getPrecacheKeyForUrl(url.href)) limitPreload(event, COPY_AFTER_MS);
   else if (!isNetworkOnlyPath(url.pathname) || isSignIn(url.pathname)) limitPreload(event, GIVE_UP_MS);
 });
-limitCacheReads(self.caches);
+limitCacheReads(CacheStorage.prototype);
 limitCleanUp(serwist);
 
 serwist.addEventListeners();

@@ -29,10 +29,16 @@ export function limitCleanUp(serwist: { handleActivate: (event: ExtendableEvent)
   };
 }
 
-/** A storage that is stuck never answers. Offline there's nothing else to ask. */
-export function limitCacheReads(caches: Pick<CacheStorage, "match">, isOnline = () => navigator.onLine) {
-  const match = caches.match.bind(caches);
-  caches.match = (...args) => (isOnline() ? within(match(...args), CACHE_WAIT_MS) : match(...args));
+/**
+ * A storage that is stuck never answers. Offline there's nothing else to ask. For the prototype: Safari
+ * may drop the `caches` object itself between two uses, and what was set on it.
+ */
+export function limitCacheReads(proto: Pick<CacheStorage, "match">, isOnline = () => navigator.onLine) {
+  const { match } = proto;
+  proto.match = function (this: CacheStorage, ...args) {
+    const read = match.apply(this, args);
+    return isOnline() ? within(read, CACHE_WAIT_MS) : read;
+  };
 }
 
 /**
