@@ -1,9 +1,9 @@
-import { onlineManager, QueryClient, type Mutation } from "@tanstack/react-query";
+import { dehydrate, onlineManager, QueryClient, type Mutation } from "@tanstack/react-query";
 import type { PersistedClient } from "@tanstack/react-query-persist-client";
-import { set } from "idb-keyval";
+import { del, get, set } from "idb-keyval";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerChatMutations } from "@/lib/queries/chat";
-import { asLastSuccess, isReplayableWrite, makePersister, PERSIST_MAX_AGE, PERSIST_THROTTLE_MS, resumeInFlight, shouldPersistMutation, shouldPersistQuery } from "./queryClient";
+import { asLastSuccess, isReplayableWrite, makePersister, mergeLateCache, PERSIST_MAX_AGE, PERSIST_THROTTLE_MS, resumeInFlight, shouldPersistMutation, shouldPersistQuery, STORAGE_WAIT_MS } from "./queryClient";
 
 vi.mock("idb-keyval", () => ({ get: vi.fn(), set: vi.fn(async () => {}), del: vi.fn(async () => {}) }));
 
@@ -128,6 +128,83 @@ describe("makePersister", () => {
     await p.flush();
     await p.flush();
     expect(written()).toEqual([1, 1]);
+  });
+
+  it("starts without the stored cache when the browser's storage never answers", async () => {
+    vi.mocked(get).mockReturnValueOnce(new Promise(() => {}));
+    vi.mocked(del).mockReturnValueOnce(new Promise(() => {}));
+    const p = makePersister();
+    const restored = vi.fn();
+    void Promise.resolve(p.restoreClient()).then(restored);
+    await vi.advanceTimersByTimeAsync(STORAGE_WAIT_MS + 500);
+    expect(restored).toHaveBeenCalledWith(undefined);
+    const removed = vi.fn();
+    void Promise.resolve(p.removeClient()).then(removed);
+    await vi.advanceTimersByTimeAsync(STORAGE_WAIT_MS);
+    expect(removed).toHaveBeenCalled();
+  });
+
+  it("hands over a stored cache that arrives late, and never writes over it before that", async () => {
+    let answer!: (json: string) => void;
+    vi.mocked(get).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const onLate = vi.fn();
+    const p = makePersister(onLate);
+    void p.restoreClient();
+    await vi.advanceTimersByTimeAsync(STORAGE_WAIT_MS + 500);
+    void p.persistClient(snapshot(2));
+    await p.flush();
+    await vi.advanceTimersByTimeAsync(PERSIST_THROTTLE_MS * 2);
+    expect(set).not.toHaveBeenCalled();
+    onLate.mockImplementation(() => void p.persistClient(snapshot(3)));
+    answer(JSON.stringify(snapshot(1)));
+    await vi.advanceTimersByTimeAsync(PERSIST_THROTTLE_MS);
+    expect(onLate).toHaveBeenCalledWith(snapshot(1));
+    expect(written()).toEqual([3]);
+  });
+
+  it("writes again after a late read that failed", async () => {
+    let fail!: (e: Error) => void;
+    vi.mocked(get).mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    const p = makePersister();
+    void p.restoreClient();
+    await vi.advanceTimersByTimeAsync(STORAGE_WAIT_MS + 500);
+    void p.persistClient(snapshot(2));
+    fail(new Error("UnknownError"));
+    await vi.advanceTimersByTimeAsync(PERSIST_THROTTLE_MS);
+    expect(written()).toEqual([2]);
+  });
+});
+
+describe("mergeLateCache", () => {
+  const idle = { context: undefined, data: undefined, error: null, failureCount: 0, failureReason: null, submittedAt: 0 };
+  const stored = (qc: QueryClient, age = 0): PersistedClient => ({ timestamp: Date.now() - age, buster: "v2", clientState: dehydrate(qc) });
+
+  it("keeps newer data, adds what is missing, and brings back unsynced words and unsent writes", () => {
+    const old = new QueryClient();
+    const updatedAt = Date.now() - 60_000;
+    old.setQueryData(["people", "index"], ["old"], { updatedAt });
+    old.setQueryData(["person", "p1"], { id: "p1" }, { updatedAt });
+    old.setQueryData(["note", "n1"], { id: "n1", contentText: "mine", syncPending: true }, { updatedAt });
+    old.setQueryData(["note", "n2"], { id: "n2", contentText: "older", syncPending: true }, { updatedAt });
+    old.getMutationCache().build(old, { mutationKey: ["people", "update"] }, { ...idle, status: "pending", isPaused: true, variables: { id: "p1" } });
+    const qc = new QueryClient();
+    qc.setQueryData(["people", "index"], ["new"]);
+    qc.setQueryData(["note", "n1"], { id: "n1", contentText: "server" });
+    qc.setQueryData(["note", "n2"], { id: "n2", contentText: "newer", syncPending: true });
+    mergeLateCache(qc, stored(old));
+    expect(qc.getQueryData(["people", "index"])).toEqual(["new"]);
+    expect(qc.getQueryData(["person", "p1"])).toEqual({ id: "p1" });
+    expect(qc.getQueryData(["note", "n1"])).toMatchObject({ contentText: "mine", syncPending: true });
+    expect(qc.getQueryData(["note", "n2"])).toMatchObject({ contentText: "newer" });
+    expect(qc.getMutationCache().getAll().map((m) => m.state.variables)).toEqual([{ id: "p1" }]);
+  });
+
+  it("ignores a cache past its age", () => {
+    const old = new QueryClient();
+    old.setQueryData(["person", "p1"], { id: "p1" });
+    const qc = new QueryClient();
+    mergeLateCache(qc, stored(old, PERSIST_MAX_AGE + 1));
+    expect(qc.getQueryCache().getAll()).toEqual([]);
   });
 });
 
