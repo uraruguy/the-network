@@ -2,6 +2,9 @@
 import { useIsFetching, useIsRestoring } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState } from "react";
 
+/** A read that has begun has no limit (lib/api.ts): one that stalls must not hold up the rest of the app, its offline copy least of all. */
+export const LOADED_AT_LATEST_MS = 30_000;
+
 /**
  * True for good once everything the page asked for has arrived or failed. What is only for later
  * (other pages, closed sheets) waits for it: on a weak connection it would hold up the people.
@@ -16,6 +19,10 @@ export function usePageLoaded(): boolean {
     const t = setTimeout(() => setLoaded(true), 100);
     return () => clearTimeout(t);
   }, [restoring, loading]);
+  useEffect(() => {
+    const t = setTimeout(() => setLoaded(true), LOADED_AT_LATEST_MS);
+    return () => clearTimeout(t);
+  }, []);
   return loaded;
 }
 

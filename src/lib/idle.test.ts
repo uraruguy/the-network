@@ -3,11 +3,11 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { useOnIdle } from "./idle";
+import { LOADED_AT_LATEST_MS, useOnIdle } from "./idle";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-it.each(["arrived", "failed"])("runs once, after what the page asked for has %s", async (end) => {
+it.each(["arrived", "failed", "stalled"])("runs once, after what the page asked for has %s", async (end) => {
   vi.useFakeTimers();
   let answer!: (data: string) => void;
   let fail!: (e: Error) => void;
@@ -23,7 +23,8 @@ it.each(["arrived", "failed"])("runs once, after what the page asked for has %s"
   await pass();
   expect(fn).not.toHaveBeenCalled();
 
-  await act(async () => (end === "arrived" ? answer("people") : fail(new Error("offline"))));
+  if (end === "stalled") await act(() => vi.advanceTimersByTimeAsync(LOADED_AT_LATEST_MS));
+  else await act(async () => (end === "arrived" ? answer("people") : fail(new Error("offline"))));
   await pass();
   expect(fn).toHaveBeenCalledTimes(1);
   act(() => root.unmount());

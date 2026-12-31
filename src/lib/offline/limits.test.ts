@@ -1,6 +1,6 @@
 import { NetworkFirst, type StrategyHandler } from "serwist";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CACHE_WAIT_MS, COPY_AFTER_MS, GIVE_UP_MS, limitCacheReads, limitCleanUp, limitPreload, PageFirst } from "./limits";
+import { CACHE_WAIT_MS, COPY_AFTER_MS, directPagesOnly, GIVE_UP_MS, giveUpInTime, limitCacheReads, limitCleanUp, limitPreload, PageFirst } from "./limits";
 
 const never = <T>() => new Promise<T>(() => {});
 const answer = new Response("page");
@@ -14,7 +14,7 @@ afterEach(() => {
 describe("limitPreload", () => {
   it("lets the copy on the device take over when the network doesn't answer", async () => {
     const event = { preloadResponse: never<Response>() };
-    limitPreload(event);
+    limitPreload(event, COPY_AFTER_MS);
     const settled = vi.fn();
     void event.preloadResponse.then(settled);
     await vi.advanceTimersByTimeAsync(COPY_AFTER_MS - 1);
@@ -25,10 +25,10 @@ describe("limitPreload", () => {
 
   it("passes an answer or an error on", async () => {
     const event = { preloadResponse: Promise.resolve(answer) };
-    limitPreload(event);
+    limitPreload(event, COPY_AFTER_MS);
     expect(await event.preloadResponse).toBe(answer);
     const offline = { preloadResponse: Promise.reject(new TypeError("offline")) };
-    limitPreload(offline);
+    limitPreload(offline, COPY_AFTER_MS);
     await expect(offline.preloadResponse).rejects.toThrow("offline");
   });
 });
@@ -61,18 +61,51 @@ describe("limitCacheReads", () => {
   });
 });
 
-describe("PageFirst", () => {
-  const open = () => new PageFirst({ cacheName: "others" })._handle(new Request("https://app.test/people/1"), {} as StrategyHandler);
+describe("giveUpInTime", () => {
+  type Param = Parameters<NonNullable<typeof giveUpInTime.requestWillFetch>>[0] & Parameters<NonNullable<typeof giveUpInTime.fetchDidSucceed>>[0];
+  const start = async (init?: RequestInit) => {
+    const param = { request: new Request("https://app.test/people/1", init), response: answer, state: {} } as unknown as Param;
+    await giveUpInTime.handlerWillStart!(param);
+    return { param, signal: (await giveUpInTime.requestWillFetch!(param)).signal };
+  };
 
-  it("fails after GIVE_UP_MS without an answer, which brings up the offline page", async () => {
-    vi.spyOn(NetworkFirst.prototype, "_handle").mockReturnValue(never());
-    const failed = expect(open()).rejects.toThrow("No answer in time");
-    await vi.advanceTimersByTimeAsync(GIVE_UP_MS);
-    await failed;
+  it("ends a request without an answer, so the next one for the same page isn't held up", async () => {
+    const { signal } = await start();
+    await vi.advanceTimersByTimeAsync(GIVE_UP_MS - 1);
+    expect(signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signal.reason).toMatchObject({ name: "TimeoutError" });
   });
 
-  it("passes the answer on", async () => {
-    vi.spyOn(NetworkFirst.prototype, "_handle").mockResolvedValue(answer);
-    expect(await open()).toBe(answer);
+  it("lets an answer that has begun take its time, unless the page is gone", async () => {
+    const page = new AbortController();
+    const { param, signal } = await start({ signal: page.signal });
+    expect(await giveUpInTime.fetchDidSucceed!(param)).toBe(answer);
+    await vi.advanceTimersByTimeAsync(GIVE_UP_MS * 2);
+    expect(signal.aborted).toBe(false);
+    page.abort();
+    expect(signal.aborted).toBe(true);
+  });
+});
+
+describe("PageFirst", () => {
+  it("keeps the worker alive for an answer that comes after the copy", () => {
+    const coming = never<Response>();
+    vi.spyOn(NetworkFirst.prototype, "_getNetworkPromise").mockReturnValue(coming);
+    const waitUntil = vi.fn();
+    void new PageFirst("others")._getNetworkPromise({ request: new Request("https://app.test/people/1"), logs: [], handler: { waitUntil } as unknown as StrategyHandler });
+    expect(waitUntil).toHaveBeenCalledWith(coming);
+  });
+});
+
+describe("directPagesOnly", () => {
+  it("doesn't take a kept redirect to the sign-in page for the page", async () => {
+    type Read = Parameters<NonNullable<typeof directPagesOnly.cachedResponseWillBeUsed>>[0];
+    const read = (cachedResponse?: Response) => directPagesOnly.cachedResponseWillBeUsed!({ cachedResponse } as Read);
+    const signIn = Object.defineProperty(new Response("sign in"), "redirected", { value: true });
+    expect(await read(answer)).toBe(answer);
+    expect(await read(signIn)).toBeNull();
+    expect(await read(Response.redirect("https://app.test/login"))).toBeNull();
+    expect(await read()).toBeNull();
   });
 });

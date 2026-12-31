@@ -180,8 +180,8 @@ export function mergeLateCache(qc: QueryClient, { timestamp, clientState: stored
 }
 
 const LATE = Symbol("late");
-/** `promise`, or LATE once it has taken STORAGE_WAIT_MS. */
-export const inTime = <T>(promise: Promise<T>) => Promise.race([promise, new Promise<typeof LATE>((resolve) => setTimeout(resolve, STORAGE_WAIT_MS, LATE))]);
+/** `promise`, or LATE once it has taken `ms`. */
+export const inTime = <T>(promise: Promise<T>, ms = STORAGE_WAIT_MS) => Promise.race([promise, new Promise<typeof LATE>((resolve) => setTimeout(resolve, ms, LATE))]);
 
 const DB = "keyval-store";
 const baseStore = createStore(DB, "keyval");

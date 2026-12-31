@@ -3,6 +3,9 @@ import type { QueryClient } from "@tanstack/react-query";
 import { deleteStorage, inTime, makePersister, stopSaving } from "@/lib/offline/queryClient";
 import { clearRecentPeople } from "@/lib/people/recent";
 
+/** How long the server may take to end the session. Without an answer this device is cleared all the same. */
+export const SERVER_WAIT_MS = 8000;
+
 /**
  * Deliberate sign-out: ends the session and removes every private copy this browser holds.
  *
@@ -14,19 +17,25 @@ import { clearRecentPeople } from "@/lib/people/recent";
  * navigation so nothing private survives in memory. Each step is best effort — a failing network
  * call must never leave private data on the device.
  *
+ * Without an answer the session lives on at Supabase, but nobody holds its tokens any more: they
+ * are deleted here, and the passkey cookie that may stay only counts with them. The sign-in page
+ * says so; "Sign out other devices" ends it.
+ *
  * This is NOT what happens when a session merely lapses (see src/lib/api.ts): then caches stay,
  * so offline edits survive until the owner signs back in.
  */
 export async function signOutEverywhere(queryClient?: QueryClient): Promise<void> {
   // 1. Passkey cookie (httpOnly — only the server can clear it).
-  await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+  const cookie = fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
   // 2. Supabase session: revokes this device's refresh token and clears the auth cookies. Loaded
   //    on demand so the Supabase client (and env validation) stays out of the settings bundle;
   //    settings warm it on idle (preloadSignOut). Should it still fail to load (a deploy since
   //    this page loaded removed the chunk), the auth cookies are deleted all the same.
-  await loadSupabase()
+  const session = loadSupabase()
     .then(({ supabaseBrowser }) => supabaseBrowser().auth.signOut({ scope: "local" }))
-    .catch(() => {});
+    .then(({ error }) => !error)
+    .catch(() => false);
+  const ended = (await inTime(Promise.all([session, cookie]).then(([done]) => done), SERVER_WAIT_MS)) === true;
   clearSupabaseCookies();
   // 3. Queries in memory (cancels in-flight fetches, drops paused offline mutations) and the
   //    ids of recently opened people.
@@ -44,9 +53,11 @@ export async function signOutEverywhere(queryClient?: QueryClient): Promise<void
   await deleteStorage();
   // 5. Runtime caches (pages, RSC payloads, map tiles…). The Serwist precache holds only the
   //    public app shell and stays, so the next sign-in still opens fast.
-  await inTime(clearRuntimeCaches()).catch(() => {});
+  await inTime(Promise.allSettled([clearRuntimeCaches(), clearExpiryList()]));
   // 6. Full navigation: drops in-memory state and history entries' bfcache.
-  window.location.replace("/login");
+  //    A late answer of a request still under way may bring fresh auth cookies: gone with the page, too.
+  window.addEventListener("pagehide", clearSupabaseCookies);
+  window.location.replace(ended ? "/login" : "/login?error=signout");
 }
 
 const loadSupabase = () => import("@/lib/supabase/client");
@@ -67,4 +78,26 @@ export async function clearRuntimeCaches(): Promise<void> {
   if (typeof caches === "undefined") return;
   const names = await caches.keys();
   await Promise.all(names.filter((n) => !n.includes("precache")).map((n) => caches.delete(n)));
+}
+
+/**
+ * Empties the list of addresses the service worker keeps to know when a cached page is too old: they
+ * name the people opened and, as /people?q=…, the words searched for. Deleting the database instead
+ * would wait for the worker's connection, and creating it here would leave it without its index.
+ */
+export async function clearExpiryList(name = "serwist-expiration"): Promise<void> {
+  if (!(await indexedDB.databases()).some((d) => d.name === name)) return;
+  await new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open(name);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const stores = [...db.objectStoreNames];
+      if (!stores.length) return resolve(db.close());
+      const tx = db.transaction(stores, "readwrite");
+      for (const store of stores) tx.objectStore(store).clear();
+      tx.oncomplete = () => resolve(db.close());
+      tx.onabort = () => reject(tx.error);
+    };
+  });
 }
