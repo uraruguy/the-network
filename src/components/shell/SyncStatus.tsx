@@ -1,7 +1,8 @@
 "use client";
-import { useMutationState } from "@tanstack/react-query";
+import { useMutationState, useQueryClient, type Query } from "@tanstack/react-query";
 import { CloudOff, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { ApiError } from "@/lib/api";
 import { useOnline } from "@/lib/offline/useLoad";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +36,14 @@ export function useSyncState(): SyncState {
   return { online, waiting, syncing, message };
 }
 
+/** On screen, and its last load failed (a 4xx is an answer, not a failure). */
+const isStale = (q: Query) => q.state.status === "error" && q.getObserversCount() > 0 && !(q.state.error instanceof ApiError && q.state.error.status < 500);
+
+function useStale() {
+  const cache = useQueryClient().getQueryCache();
+  return useSyncExternalStore(useCallback((cb) => cache.subscribe(cb), [cache]), () => cache.getAll().some(isStale), () => false);
+}
+
 /** True once `flag` has stayed true for `ms`. */
 function useLingering(flag: boolean, ms: number) {
   const [lingering, setLingering] = useState(false);
@@ -51,12 +60,13 @@ function useLingering(flag: boolean, ms: number) {
 
 /**
  * Sync/connectivity status.
- * - `inline` (sidebar footer): always visible — a dot plus "Synced" or the current message.
+ * - `inline` (sidebar footer): always visible — a dot plus "Synced", "Couldn’t refresh" or the current message.
  * - `floating` (phones): a small glass capsule under the status bar, shown only when there is
  *   something to say (offline, unsynced changes, a slow sync).
  */
 export function SyncStatus({ variant = "inline", className }: { variant?: "inline" | "floating"; className?: string }) {
   const { online, waiting, message } = useSyncState();
+  const stale = useStale();
   // The floating capsule fades out with its last message and icon (then hidden from AT).
   const [last, setLast] = useState({ message, online });
   if (message && (message !== last.message || online !== last.online)) setLast({ message, online });
@@ -68,10 +78,10 @@ export function SyncStatus({ variant = "inline", className }: { variant?: "inlin
           aria-hidden
           className={cn(
             "size-2 shrink-0 rounded-full transition-colors duration-300",
-            !online ? "bg-warm-dormant" : waiting > 0 || message ? "bg-accent" : "bg-success",
+            !online || (stale && !message) ? "bg-warm-dormant" : waiting > 0 || message ? "bg-accent" : "bg-success",
           )}
         />
-        <span className="truncate">{message ?? "Synced"}</span>
+        <span className="truncate">{message ?? (stale ? "Couldn’t refresh" : "Synced")}</span>
       </div>
     );
   }

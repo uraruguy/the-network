@@ -224,24 +224,26 @@ export function GlobeView() {
         )}
       </MapHeader>
 
-      <GlobeControls
-        className={cn(
-          "absolute right-3 bottom-[calc(var(--chrome-bottom)+12px)] z-10 transition-[right,opacity] duration-300 ease-ios lg:right-6 lg:bottom-6",
-          !phone && multi && "right-[calc(360px+24px)] lg:right-[calc(360px+40px)]",
-          !phone && single && "sm:right-[calc(340px+24px)] lg:right-[calc(340px+40px)]",
-          // On phones the sheet / card owns the bottom of the screen.
-          phone && selected && "pointer-events-none opacity-0",
-        )}
-        onZoomIn={() => handle.current?.zoomBy(1)}
-        onZoomOut={() => handle.current?.zoomBy(-1)}
-        onHome={home ? () => handle.current?.flyToCity(home, { zoom: HOME_ZOOM, padding: padding() }) : null}
-        onPlanet={() => {
-          setCity(null);
-          handle.current?.resetPlanet(planetCenter(), padding());
-        }}
-        arcs={arcsOn}
-        onArcsChange={home ? setArcsOn : null}
-      />
+      {!load.failed && (
+        <GlobeControls
+          className={cn(
+            "absolute right-3 bottom-[calc(var(--chrome-bottom)+12px)] z-10 transition-[right,opacity] duration-300 ease-ios lg:right-6 lg:bottom-6",
+            !phone && multi && "right-[calc(360px+24px)] lg:right-[calc(360px+40px)]",
+            !phone && single && "sm:right-[calc(340px+24px)] lg:right-[calc(340px+40px)]",
+            // On phones the sheet / card owns the bottom of the screen.
+            phone && selected && "pointer-events-none opacity-0",
+          )}
+          onZoomIn={() => handle.current?.zoomBy(1)}
+          onZoomOut={() => handle.current?.zoomBy(-1)}
+          onHome={home ? () => handle.current?.flyToCity(home, { zoom: HOME_ZOOM, padding: padding() }) : null}
+          onPlanet={() => {
+            setCity(null);
+            handle.current?.resetPlanet(planetCenter(), padding());
+          }}
+          arcs={arcsOn}
+          onArcsChange={home ? setArcsOn : null}
+        />
+      )}
 
       <CityPanel group={multi} activities={activities} phone={phone} onClose={() => selectCity(null)} top={insets.top + 8} />
       <PersonPeek group={single} activities={activities} onClose={() => selectCity(null)} top={insets.top + 8} />

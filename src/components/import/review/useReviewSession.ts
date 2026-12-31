@@ -207,7 +207,7 @@ export function useReviewSession(source: string) {
     loading: !fresh || ((queue.data?.items.length ?? 0) > 0 && state.queue.length === 0),
     /** The list of this session couldn't be loaded (an older cached one doesn't count). */
     failed: queueLoad.failed || !!queue.error || (!fresh && queue.isPaused),
-    load: { error: queue.error, retrying: queue.isFetching, retry: () => void queue.refetch() },
+    load: { error: queue.error, retrying: queue.isFetching, retry: () => [queue, status].forEach((q) => void q.refetch()) },
     pending,
     status,
     verdict,

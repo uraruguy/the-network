@@ -57,7 +57,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <NavProgress />
       </Suspense>
       <SyncStatus variant="floating" className="lg:hidden" />
-      <p className="slow-note glass-thick specular elevation-e3">Still loading… The connection or the server is slow.</p>
+      <p className="slow-note glass-thick specular elevation-e3">Taking longer than usual…</p>
       {/* App-wide quick add: ⌘N / N, ?new=1 (People track) */}
       <QuickAddPersonHost />
       <SearchHost />
