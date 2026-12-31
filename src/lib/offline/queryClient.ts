@@ -30,7 +30,8 @@ export function makeQueryClient() {
         // Data is single-user and rarely changes under us: keep it fresh-ish but serve cache instantly.
         staleTime: 30_000,
         gcTime: PERSIST_MAX_AGE, // keep 2 weeks offline
-        retry: 1,
+        // Once more after an error, but not after GET_TIMEOUT_MS without an answer: that long a wait is enough.
+        retry: (failures, error) => failures < 1 && error.name !== "TimeoutError",
         refetchOnWindowFocus: true,
         networkMode: "offlineFirst",
       },

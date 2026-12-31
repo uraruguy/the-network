@@ -4,13 +4,23 @@ import { del, get, set } from "idb-keyval";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import { registerChatMutations } from "@/lib/queries/chat";
-import { asLastSuccess, isReplayableWrite, makePersister, mergeLateCache, PERSIST_MAX_AGE, PERSIST_THROTTLE_MS, resumeInFlight, shouldPersistMutation, shouldPersistQuery, STORAGE_WAIT_MS } from "./queryClient";
+import { asLastSuccess, isReplayableWrite, makePersister, makeQueryClient, mergeLateCache, PERSIST_MAX_AGE, PERSIST_THROTTLE_MS, resumeInFlight, shouldPersistMutation, shouldPersistQuery, STORAGE_WAIT_MS } from "./queryClient";
 
 vi.mock("idb-keyval", () => ({ createStore: () => vi.fn(), get: vi.fn(), set: vi.fn(async () => {}), del: vi.fn(async () => {}) }));
 
 function persisted(qc: QueryClient, key: readonly unknown[]) {
   return shouldPersistQuery(qc.getQueryCache().find({ queryKey: key, exact: true })!);
 }
+
+it("tries a failed load once more, but not one that got no answer in time", async () => {
+  const tries = async (error: Error) => {
+    const queryFn = vi.fn(() => Promise.reject(error));
+    await makeQueryClient().fetchQuery({ queryKey: ["x"], queryFn, retry: makeQueryClient().getDefaultOptions().queries!.retry, retryDelay: 0 }).catch(() => {});
+    return queryFn.mock.calls.length;
+  };
+  expect(await tries(new ApiError(500, "error", "Broken"))).toBe(2);
+  expect(await tries(new DOMException("The request timed out.", "TimeoutError") as Error)).toBe(1);
+});
 
 describe("shouldPersistQuery", () => {
   it("keeps the last good data when a refetch failed, and unsynced note words even without data status", async () => {
