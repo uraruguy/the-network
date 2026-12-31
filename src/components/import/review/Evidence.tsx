@@ -3,8 +3,10 @@ import { ChevronDown, FileText, Folder } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
+import { LoadError, LoadErrorLine } from "@/components/ui/LoadError";
 import { SkeletonText } from "@/components/ui/Skeleton";
 import { collapse } from "@/lib/motion";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useImportItem, useProposalDetail, type Evidence as EvidenceRow } from "@/lib/queries/import-review";
 import { cn, formatDate } from "@/lib/utils";
 import { Highlighted, SectionLabel } from "./parts";
@@ -15,6 +17,7 @@ export function EvidenceSection({ proposalId, evidence, total, terms }: { propos
   const [expanded, setExpanded] = useState(false);
   const [openItem, setOpenItem] = useState<EvidenceRow | null>(null);
   const detail = useProposalDetail(proposalId, { enabled: expanded });
+  const load = useLoad(detail);
   const rows = expanded && detail.data ? detail.data.evidence : evidence;
   const more = total - evidence.length;
 
@@ -58,7 +61,7 @@ export function EvidenceSection({ proposalId, evidence, total, terms }: { propos
           <ChevronDown size={16} strokeWidth={2.4} className={cn("transition-transform duration-200", expanded && "rotate-180")} aria-hidden />
         </button>
       )}
-      {expanded && detail.isLoading && <SkeletonText lines={2} />}
+      {expanded && (load.failed ? <LoadErrorLine what="the other notes" load={load} /> : !load.ready && <SkeletonText lines={2} />)}
       <NoteDialog item={openItem} terms={terms} onClose={() => setOpenItem(null)} />
     </section>
   );
@@ -98,6 +101,7 @@ function SnippetButton({ e, terms, onOpen }: { e: EvidenceRow; terms: string[]; 
 /** The full note, lazily loaded, with the person's name highlighted. */
 export function NoteDialog({ item, terms, onClose }: { item: { itemId: string; title: string | null; surface?: string } | null; terms: string[]; onClose: () => void }) {
   const q = useImportItem(item?.itemId ?? null);
+  const load = useLoad(q);
   const allTerms = item?.surface ? [...terms, item.surface] : terms;
   return (
     <Dialog
@@ -115,7 +119,9 @@ export function NoteDialog({ item, terms, onClose }: { item: { itemId: string; t
       }
       className="max-h-[min(85dvh,820px)]"
     >
-      {q.isLoading || !q.data ? (
+      {load.failed || load.missing ? (
+        <LoadError compact what="this note" load={load} />
+      ) : !q.data ? (
         <SkeletonText lines={6} />
       ) : (
         <div className="max-h-[60dvh] overflow-y-auto pr-1">

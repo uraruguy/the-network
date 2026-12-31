@@ -7,6 +7,7 @@ import { Avatar } from "@/components/glass/Avatar";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IconButton } from "@/components/ui/IconButton";
+import { LoadError } from "@/components/ui/LoadError";
 import { Menu } from "@/components/ui/Menu";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Skeleton, SkeletonRows, SkeletonText } from "@/components/ui/Skeleton";
@@ -52,7 +53,10 @@ export function ReviewScreen({ source }: { source: string }) {
   // the hydration render then agree.
   const cacheReady = useCacheReady();
   const counts = cacheReady ? s.status.data?.proposals : undefined;
-  const reviewCount = s.loading ? (counts?.proposed ?? 0) : s.progress.remaining;
+  const count = (n?: number) => n ?? "–";
+  const reviewCount = count(s.loading || s.failed ? counts?.proposed : s.progress.remaining);
+  const byClaude = count(counts?.autoApproved);
+  const skipped = count(counts?.rejected);
 
   return (
     <TooltipProvider>
@@ -87,8 +91,8 @@ export function ReviewScreen({ source }: { source: string }) {
         className="mb-4"
         items={[
           { value: "review", label: isPhone ? <PhoneTab count={reviewCount} label="Review" /> : `To review · ${reviewCount}`, ariaLabel: `To review, ${reviewCount}` },
-          { value: "approved", label: isPhone ? <PhoneTab count={counts?.autoApproved ?? 0} label="By Claude" /> : `Auto-approved · ${counts?.autoApproved ?? 0}`, ariaLabel: `Auto-approved, ${counts?.autoApproved ?? 0}` },
-          { value: "rejected", label: isPhone ? <PhoneTab count={counts?.rejected ?? 0} label="Skipped" /> : `Passers-by · ${counts?.rejected ?? 0}`, ariaLabel: `Passers-by, ${counts?.rejected ?? 0}` },
+          { value: "approved", label: isPhone ? <PhoneTab count={byClaude} label="By Claude" /> : `Auto-approved · ${byClaude}`, ariaLabel: `Auto-approved, ${byClaude}` },
+          { value: "rejected", label: isPhone ? <PhoneTab count={skipped} label="Skipped" /> : `Passers-by · ${skipped}`, ariaLabel: `Passers-by, ${skipped}` },
           { value: "commit", label: isPhone ? <PhoneTab label="Commit" /> : "Commit" },
         ]}
       />
@@ -103,7 +107,7 @@ export function ReviewScreen({ source }: { source: string }) {
 }
 
 /** Compact two-line segment for phones: the count over a short word. */
-function PhoneTab({ count, label }: { count?: number; label: string }) {
+function PhoneTab({ count, label }: { count?: number | string; label: string }) {
   return (
     <span className="flex flex-col items-center leading-none">
       {count !== undefined && <span className="text-subhead font-semibold tabular-nums">{count}</span>}
@@ -262,7 +266,7 @@ function ReviewTab({ session: s, source, onCommit }: { session: ReturnType<typeo
             else if (o === "reject") reject(p);
             else s.dispatch({ type: "later", now: Date.now() });
           }}
-          empty={s.loading ? <CardSkeleton /> : <DoneState source={source} decided={progress.decided} onCommit={onCommit} error={s.error} />}
+          empty={s.failed ? <LoadError what="the people to review" load={s.load} /> : s.loading ? <CardSkeleton /> : <DoneState source={source} decided={progress.decided} onCommit={onCommit} />}
         >
           {p && (
             <ProposalCard
@@ -448,9 +452,7 @@ function CardSkeleton() {
   );
 }
 
-function DoneState({ source, decided, onCommit, error }: { source: string; decided: number; onCommit: () => void; error: unknown }) {
-  if (error)
-    return <EmptyState title="Couldn’t load the review" description={error instanceof Error ? error.message : "Try again in a moment."} />;
+function DoneState({ source, decided, onCommit }: { source: string; decided: number; onCommit: () => void }) {
   return (
     <div className="space-y-4">
       <div className="surface rounded-xl">

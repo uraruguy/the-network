@@ -7,12 +7,14 @@ import { plural } from "@/components/import/review/text";
 import { Field } from "@/components/ui/Field";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { ListRow } from "@/components/ui/ListRow";
+import { LoadError } from "@/components/ui/LoadError";
 import { SaveText } from "@/components/ui/SaveText";
 import { Sheet } from "@/components/ui/Sheet";
 import { toast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api";
 import type { BackupStatus } from "@/lib/data/backups";
 import { formatRelative } from "@/lib/format";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useBackUp, useBackups } from "@/lib/queries/backups";
 
 const sentence = (s: string) => s.replace(/\.?$/, ".");
@@ -27,7 +29,9 @@ function problemOf(s: BackupStatus): string | null {
 
 /** Settings → Your data → Backups: turn them on, see the last one, run one now, change the key. */
 export function BackupGroup() {
-  const { data, isError, isPaused, isFetching, refetch } = useBackups();
+  const query = useBackups();
+  const load = useLoad(query);
+  const { data } = query;
   const backUp = useBackUp();
   const [key, setKey] = useState<{ secret: string; recipient: string; replaces: boolean } | null>(null);
   const [making, setMaking] = useState(false);
@@ -61,11 +65,7 @@ export function BackupGroup() {
   if (!data) {
     return (
       <InsetGroup header="Backups">
-        {isError || isPaused ? (
-          <ListRow label="Couldn't check your backups" description="Check your connection." accessory={<GlassButton size="sm" variant="soft" loading={isFetching} onClick={() => refetch()}>Retry</GlassButton>} />
-        ) : (
-          <ListRow icon={<ShieldCheck />} label="Checking…" />
-        )}
+        {load.failed ? <LoadError compact what="your backups" load={load} className="px-4" /> : <ListRow icon={<ShieldCheck />} label="Checking…" />}
       </InsetGroup>
     );
   }

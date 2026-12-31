@@ -6,7 +6,7 @@ import { NAV_FORWARD, TAB } from "@/components/shell/transitions";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import type { NoteKind } from "@/lib/constants";
 import { displayTitle } from "@/lib/notes/title";
-import { useQueryReady } from "@/lib/offline/useCacheReady";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useIntentPrefetch } from "@/lib/queries/intent-prefetch";
 import { useRecentNotes } from "@/lib/queries/notes";
 import { Section } from "./Section";
@@ -18,8 +18,9 @@ type RecentNote = NonNullable<ReturnType<typeof useRecentNotes>["data"]>[number]
 /** Most recently edited notes, newest first. */
 export function RecentNotes({ className }: { className?: string }) {
   const recent = useRecentNotes(6);
-  const loading = !useQueryReady(recent);
-  const notes = (loading ? undefined : recent.data) ?? [];
+  const { ready, failed } = useLoad(recent);
+  const notes = (ready ? recent.data : undefined) ?? [];
+  if (failed) return null;
 
   return (
     <Section
@@ -32,7 +33,7 @@ export function RecentNotes({ className }: { className?: string }) {
       }
       className={className}
     >
-      {loading ? (
+      {!ready ? (
         <div className="ui-skeleton-reveal" role="status" aria-label="Loading notes">
           <ListSkeleton rows={4} avatar={false} />
         </div>

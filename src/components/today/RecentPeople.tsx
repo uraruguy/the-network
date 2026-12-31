@@ -6,7 +6,7 @@ import { AvatarTransition, NAV_FORWARD } from "@/components/shell/transitions";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useNow } from "@/lib/clock";
 import { formatRelative } from "@/lib/format";
-import { useQueryReady } from "@/lib/offline/useCacheReady";
+import { useLoad } from "@/lib/offline/useLoad";
 import { recentPeople, useRecentIds } from "@/lib/people/recent";
 import { useIntentPrefetch } from "@/lib/queries/intent-prefetch";
 import { useEveryone } from "@/lib/queries/people";
@@ -20,10 +20,10 @@ const COUNT = 8;
 export function RecentPeople() {
   const index = useEveryone();
   const opened = useRecentIds();
-  const ready = useQueryReady(index);
+  const { ready, failed } = useLoad(index);
   const people = ready ? recentPeople(index.data ?? [], opened, COUNT) : [];
   const names = shortNames(people.map((p) => p.displayName));
-  if (ready && !people.length) return null;
+  if (failed || (ready && !people.length)) return null;
   return (
     <nav aria-label="Recent people" className="no-scrollbar -mx-[var(--page-px)] mt-5 flex gap-1 overflow-x-auto px-[calc(var(--page-px)-6px)] pb-1 lg:mx-0 lg:justify-center lg:overflow-visible lg:px-0">
       {ready ? people.map((p, i) => <Recent key={p.id} person={p} name={names[i]!} i={i} />) : <RecentSkeleton />}

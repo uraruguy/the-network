@@ -11,6 +11,7 @@ import { PeopleListSkeleton } from "@/components/skeletons";
 import { confirm } from "@/components/ui/confirm";
 import { PeopleTabs } from "@/components/to-meet/PeopleTabs";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { LoadError } from "@/components/ui/LoadError";
 import { IconButton, iconButtonVariants } from "@/components/ui/IconButton";
 import { toast } from "@/components/ui/Toast";
 import { activeFacetCount, hrefWithFilters, type PeopleRow } from "@/lib/filters/people-filters";
@@ -115,19 +116,10 @@ export function PeopleList() {
       <PeopleTabs value="network" />
       <FilterBar filters={filters} onChange={setFilters} people={list.all} sort={sort} onSortChange={setSort} searchRef={searchRef} searchPlaceholder="Name, company, city" />
 
-      {list.isPending ? (
+      {list.load.failed ? (
+        <LoadError what="your people" load={list.load} />
+      ) : !list.load.ready ? (
         <PeopleListSkeleton header={false} />
-      ) : list.isError && total === 0 ? (
-        <EmptyState
-          icon={<SearchX />}
-          title="Couldn’t load your people"
-          description="Check your connection and try again."
-          action={
-            <GlassButton variant="soft" loading={list.isFetching} onClick={() => list.refetch()}>
-              Try again
-            </GlassButton>
-          }
-        />
       ) : total === 0 ? (
         <EmptyState
           icon={<UserPlus />}
@@ -180,7 +172,7 @@ export function PeopleList() {
 
       <NoteHits query={query} people={list.all} />
 
-      {!select.selecting && query.length < NOTE_SEARCH_MIN && !list.isPending && (
+      {!select.selecting && query.length < NOTE_SEARCH_MIN && (list.load.ready || list.load.failed) && (
         <Link
           href="/people/deleted"
           transitionTypes={NAV_FORWARD}

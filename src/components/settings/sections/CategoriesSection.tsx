@@ -10,10 +10,12 @@ import { Field } from "@/components/ui/Field";
 import { IconTile } from "@/components/ui/IconTile";
 import { GroupFooter, InsetGroup } from "@/components/ui/InsetGroup";
 import { ListRow } from "@/components/ui/ListRow";
+import { LoadCard } from "@/components/ui/LoadError";
 import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import { nearestPalette, PALETTE, PALETTE_HEX, paletteVar } from "@/lib/constants/palette";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useCreateCategory, useDeleteCategory, useReorderCategories, useUpdateCategory } from "@/lib/queries/settings";
 import { useTaxonomy } from "@/lib/queries/taxonomy";
 import { slugify } from "@/lib/text";
@@ -27,7 +29,9 @@ type Draft = { id?: string; name: string; color: string; icon: string; count?: n
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 
 export function CategoriesSection() {
-  const { data, isPending } = useTaxonomy();
+  const query = useTaxonomy();
+  const load = useLoad(query);
+  const { data } = query;
   const reorder = useReorderCategories();
   const [draft, setDraft] = useState<Draft | null>(null);
   const cats = (data?.categories ?? []) as Row[];
@@ -45,10 +49,10 @@ export function CategoriesSection() {
         )
       }
     >
-      {isPending ? (
-        <div className="surface overflow-hidden rounded-lg">
+      {!load.ready ? (
+        <LoadCard what="your categories" load={load}>
           <SkeletonRows count={4} />
-        </div>
+        </LoadCard>
       ) : cats.length === 0 ? (
         <div className="surface rounded-lg">
           <EmptyState

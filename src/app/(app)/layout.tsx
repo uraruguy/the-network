@@ -1,6 +1,7 @@
 import { SerwistProvider } from "@serwist/next/react";
 import { AppShell } from "@/components/shell/AppShell";
 import { DevServiceWorkerCleanup } from "@/components/shell/DevServiceWorkerCleanup";
+import { RegisterServiceWorker } from "@/components/shell/RegisterServiceWorker";
 import { serviceWorkerEnabled } from "@/lib/offline/sw-dev";
 
 /**
@@ -18,8 +19,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     // No reload on `online`: it would close open sheets and editors. Queries and queued writes
     // resume by themselves; only /~offline reloads (lib/offline/reconnect.ts).
-    <SerwistProvider swUrl="/sw.js" reloadOnOnline={false} disable={!swOn}>
-      {!swOn && <DevServiceWorkerCleanup />}
+    <SerwistProvider swUrl="/sw.js" register={false} reloadOnOnline={false} disable={!swOn}>
+      {swOn ? <RegisterServiceWorker /> : <DevServiceWorkerCleanup />}
       <AppShell>{children}</AppShell>
     </SerwistProvider>
   );

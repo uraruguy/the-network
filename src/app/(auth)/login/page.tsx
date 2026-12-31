@@ -9,6 +9,7 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 
 const NOTICES: Record<string, string> = {
   auth: "That sign-in link was invalid or has expired.",
+  signout: "You’re signed out on this device, but the server didn’t confirm it. To be sure, sign in and choose “Sign out other devices” in Settings → Security.",
   reset: "That reset link has expired or was opened in a different browser. Request a new one below.",
 };
 

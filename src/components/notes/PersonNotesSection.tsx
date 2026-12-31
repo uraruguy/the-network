@@ -2,7 +2,9 @@
 import { useEffect, useEffectEvent, useId, useState } from "react";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { NotesSkeleton } from "@/components/skeletons/PersonSkeleton";
+import { LoadError, LoadErrorLine } from "@/components/ui/LoadError";
 import { useCacheReady } from "@/lib/offline/useCacheReady";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useNewNote } from "@/lib/queries/notes";
 import { usePersonDetail, usePersonNotes } from "@/lib/queries/people";
 import type { NoteSummary } from "@/lib/queries/types";
@@ -28,11 +30,12 @@ export function PersonNotesSection({ personId, personName, full = false }: Perso
   const cacheReady = useCacheReady();
   const detail = usePersonDetail(personId);
   const person = cacheReady ? detail.data : undefined;
-  const isPending = !cacheReady || detail.isPending;
+  const load = useLoad(detail);
   const [expanded, setExpanded] = useState(full);
   // The person page carries the newest 50 (pinned first); older ones are paged in from here.
   const [older, setOlder] = useState(false);
   const all = usePersonNotes(older ? personId : null, { pageSize: PAGE_SIZE });
+  const olderLoad = useLoad(all);
   const newNote = useNewNote();
   usePreloadNoteEditorOnIdle();
 
@@ -70,12 +73,15 @@ export function PersonNotesSection({ personId, personName, full = false }: Perso
         {total > 0 && <span className="text-subhead font-medium text-fg-3 tabular-nums">{total}</span>}
       </h2>
       <QuickNoteComposer personId={personId} personName={personName} />
-      {!person && isPending ? (
+      {load.failed ? (
+        <LoadError compact what="notes" load={load} />
+      ) : !load.ready ? (
         <NotesSkeleton />
       ) : (
         // Keyed: switching to the full list shows it at once instead of unfolding every row.
         notes.length > 0 && <NotesList key={expanded ? "all" : "recent"} notes={notes} personId={personId} personName={personName} limit={expanded ? undefined : collapsed ? PREVIEW : PREVIEW + 2} />
       )}
+      {older && olderLoad.failed && <LoadErrorLine what="older notes" load={olderLoad} className="text-center" />}
       {more && (
         <GlassButton variant="plain" size="sm" className="mx-auto flex" loading={older && all.isFetching} onClick={showMore}>
           {collapsed ? `Show all ${total.toLocaleString("en")}` : "Show older"}

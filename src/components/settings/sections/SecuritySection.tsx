@@ -11,6 +11,7 @@ import { Field } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { ListRow } from "@/components/ui/ListRow";
+import { LoadCard } from "@/components/ui/LoadError";
 import { Menu } from "@/components/ui/Menu";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { Sheet } from "@/components/ui/Sheet";
@@ -28,6 +29,7 @@ import {
   type PasskeyEnvironment,
 } from "@/lib/auth/mfa-client";
 import { formatDate } from "@/lib/format";
+import { useLoad } from "@/lib/offline/useLoad";
 import { PASSWORD_MIN_LENGTH, passwordProblem } from "@/lib/security/password";
 import type { PasskeyInfo, SecurityOverview } from "@/lib/security/types";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -41,7 +43,9 @@ const passkeyLabel = (p: PasskeyInfo) => p.name ?? "Passkey";
  */
 export function SecuritySection() {
   const qc = useQueryClient();
-  const { data, isPending, isError, isFetching, refetch } = useSecurityOverview();
+  const query = useSecurityOverview();
+  const load = useLoad(query);
+  const { data } = query;
   const [env, setEnv] = useState<PasskeyEnvironment | null>(null);
   const [adding, setAdding] = useState(false);
   /** What is running after its confirmation: a passkey's removal (by id), new codes, or signing out the others. */
@@ -137,18 +141,11 @@ export function SecuritySection() {
     else toast.success("Other devices signed out");
   }
 
-  if (isPending) {
+  if (!data) {
     return (
-      <InsetGroup header="Passkeys">
+      <LoadCard what="your security settings" load={load}>
         <SkeletonRows count={2} avatar={false} className="px-4 py-2" />
-      </InsetGroup>
-    );
-  }
-  if (isError || !data) {
-    return (
-      <InsetGroup header="Security">
-        <ListRow label="Couldn't load security settings" description="Check your connection." accessory={<GlassButton size="sm" variant="soft" loading={isFetching} onClick={() => refetch()}>Retry</GlassButton>} />
-      </InsetGroup>
+      </LoadCard>
     );
   }
 

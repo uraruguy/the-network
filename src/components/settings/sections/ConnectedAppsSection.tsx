@@ -1,6 +1,6 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Check, Copy, KeyRound, Plus, TriangleAlert } from "lucide-react";
+import { Bot, Check, Copy, KeyRound, Plus } from "lucide-react";
 import { useState } from "react";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { GlassInput } from "@/components/glass/GlassInput";
@@ -9,11 +9,13 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Field } from "@/components/ui/Field";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { ListRow } from "@/components/ui/ListRow";
+import { LoadCard } from "@/components/ui/LoadError";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
+import { useLoad } from "@/lib/offline/useLoad";
 
 /**
  * Settings → Connected apps: connect AI apps to the network over MCP.
@@ -64,7 +66,9 @@ function Used({ at }: { at: string | null }) {
 
 export function ConnectedAppsSection() {
   const qc = useQueryClient();
-  const { data, isPending, isError } = useConnectedApps();
+  const query = useConnectedApps();
+  const load = useLoad(query);
+  const { data } = query;
   const [creating, setCreating] = useState(false);
 
   const revokeToken = useMutation({
@@ -86,100 +90,107 @@ export function ConnectedAppsSection() {
 
   return (
     <>
-      <InsetGroup header="Server URL" footer="Paste this into the app you're connecting.">
-        <ListRow
-          label={<span className="font-mono text-footnote">{mcpUrl || "…"}</span>}
-          accessory={
-            <GlassButton variant="plain" size="sm" disabled={!mcpUrl} onClick={() => copy(mcpUrl, "URL copied")}>
-              <Copy size={14} /> Copy
-            </GlassButton>
-          }
-        />
-      </InsetGroup>
-
-      <InsetGroup
-        header="Apps signed in with your account"
-        footer="Apps you approved when they asked to connect (e.g. a claude.ai connector). Disconnecting stops them immediately."
-      >
-        {isPending ? (
-          <SkeletonRows count={1} avatar={false} />
-        ) : !data?.grants.length ? (
-          <ListRow icon={<Bot />} label="No apps connected yet" description="Add the server URL as a connector in claude.ai or ChatGPT." />
-        ) : (
-          data.grants.map((g) => (
+      {load.failed ? (
+        <LoadCard what="your connected apps" load={load}>
+          {null}
+        </LoadCard>
+      ) : (
+        <>
+          <InsetGroup header="Server URL" footer="Paste this into the app you're connecting.">
             <ListRow
-              key={g.clientId}
-              icon={<Bot />}
-              label={g.clientName ?? "OAuth app"}
-              description={
-                <>
-                  {accessLabel(g.scopes)} · connected <RelativeTime date={g.grantedAt} /> · <Used at={g.lastUsedAt} />
-                </>
-              }
+              label={<span className="font-mono text-footnote">{mcpUrl || "…"}</span>}
               accessory={
-                <GlassButton
-                  variant="danger"
-                  size="sm"
-                  loading={revokeGrant.isPending && revokeGrant.variables === g.clientId}
-                  onClick={async () => {
-                    if (await confirm({ title: `Disconnect ${g.clientName ?? "this app"}?`, message: "It loses access right away. You can connect it again later.", confirmLabel: "Disconnect", destructive: true }))
-                      revokeGrant.mutate(g.clientId);
-                  }}
-                >
-                  Disconnect
+                <GlassButton variant="plain" size="sm" disabled={!mcpUrl} onClick={() => copy(mcpUrl, "URL copied")}>
+                  <Copy size={14} /> Copy
                 </GlassButton>
               }
             />
-          ))
-        )}
-      </InsetGroup>
+          </InsetGroup>
 
-      <InsetGroup
-        header="Personal access tokens"
-        headerAction={
-          <button type="button" onClick={() => setCreating(true)} className="pressable hit-44 inline-flex items-center gap-1 rounded-xs font-medium text-accent-text">
-            <Plus size={14} strokeWidth={2.6} /> New token
-          </button>
-        }
-        footer="For apps that take a token instead of signing in, like Claude Code and Cursor. Treat tokens like passwords."
-      >
-        {isPending ? (
-          <SkeletonRows count={2} avatar={false} />
-        ) : isError ? (
-          <ListRow icon={<TriangleAlert />} label="Couldn't load tokens" destructive />
-        ) : !data?.tokens.length ? (
-          <ListRow icon={<KeyRound />} label="No tokens" description="Create one to connect Claude Code or Cursor." onClick={() => setCreating(true)} chevron />
-        ) : (
-          data.tokens.map((t) => (
-            <ListRow
-              key={t.id}
-              icon={<KeyRound />}
-              label={t.name}
-              description={
-                <>
-                  <span className="font-mono">{t.tokenPrefix}…</span> · {accessLabel(t.scopes)} · <Used at={t.lastUsedAt} />
-                </>
-              }
-              accessory={
-                <GlassButton
-                  variant="danger"
-                  size="sm"
-                  loading={revokeToken.isPending && revokeToken.variables === t.id}
-                  onClick={async () => {
-                    if (await confirm({ title: `Revoke “${t.name}”?`, message: "Apps using this token lose access immediately.", confirmLabel: "Revoke", destructive: true }))
-                      revokeToken.mutate(t.id);
-                  }}
-                >
-                  Revoke
-                </GlassButton>
-              }
-            />
-          ))
-        )}
-      </InsetGroup>
+          <InsetGroup
+            header="Apps signed in with your account"
+            footer="Apps you approved when they asked to connect (e.g. a claude.ai connector). Disconnecting stops them immediately."
+          >
+            {!load.ready ? (
+              <SkeletonRows count={1} avatar={false} />
+            ) : !data?.grants.length ? (
+              <ListRow icon={<Bot />} label="No apps connected yet" description="Add the server URL as a connector in claude.ai or ChatGPT." />
+            ) : (
+              data.grants.map((g) => (
+                <ListRow
+                  key={g.clientId}
+                  icon={<Bot />}
+                  label={g.clientName ?? "OAuth app"}
+                  description={
+                    <>
+                      {accessLabel(g.scopes)} · connected <RelativeTime date={g.grantedAt} /> · <Used at={g.lastUsedAt} />
+                    </>
+                  }
+                  accessory={
+                    <GlassButton
+                      variant="danger"
+                      size="sm"
+                      loading={revokeGrant.isPending && revokeGrant.variables === g.clientId}
+                      onClick={async () => {
+                        if (await confirm({ title: `Disconnect ${g.clientName ?? "this app"}?`, message: "It loses access right away. You can connect it again later.", confirmLabel: "Disconnect", destructive: true }))
+                          revokeGrant.mutate(g.clientId);
+                      }}
+                    >
+                      Disconnect
+                    </GlassButton>
+                  }
+                />
+              ))
+            )}
+          </InsetGroup>
 
-      <HowToConnect mcpUrl={mcpUrl} />
+          <InsetGroup
+            header="Personal access tokens"
+            headerAction={
+              <button type="button" onClick={() => setCreating(true)} className="pressable hit-44 inline-flex items-center gap-1 rounded-xs font-medium text-accent-text">
+                <Plus size={14} strokeWidth={2.6} /> New token
+              </button>
+            }
+            footer="For apps that take a token instead of signing in, like Claude Code and Cursor. Treat tokens like passwords."
+          >
+            {!load.ready ? (
+              <SkeletonRows count={2} avatar={false} />
+            ) : !data?.tokens.length ? (
+              <ListRow icon={<KeyRound />} label="No tokens" description="Create one to connect Claude Code or Cursor." onClick={() => setCreating(true)} chevron />
+            ) : (
+              data.tokens.map((t) => (
+                <ListRow
+                  key={t.id}
+                  icon={<KeyRound />}
+                  label={t.name}
+                  description={
+                    <>
+                      <span className="font-mono">{t.tokenPrefix}…</span> · {accessLabel(t.scopes)} · <Used at={t.lastUsedAt} />
+                    </>
+                  }
+                  accessory={
+                    <GlassButton
+                      variant="danger"
+                      size="sm"
+                      loading={revokeToken.isPending && revokeToken.variables === t.id}
+                      onClick={async () => {
+                        if (await confirm({ title: `Revoke “${t.name}”?`, message: "Apps using this token lose access immediately.", confirmLabel: "Revoke", destructive: true }))
+                          revokeToken.mutate(t.id);
+                      }}
+                    >
+                      Revoke
+                    </GlassButton>
+                  }
+                />
+              ))
+            )}
+          </InsetGroup>
 
+          <HowToConnect mcpUrl={mcpUrl} />
+        </>
+      )}
+
+      {/* Stays through a failed list: it may be showing a new token, which is shown only once. */}
       <CreateTokenDialog open={creating} onOpenChange={setCreating} mcpUrl={mcpUrl} onCreated={() => qc.invalidateQueries({ queryKey: KEY })} />
     </>
   );

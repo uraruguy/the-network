@@ -5,7 +5,7 @@ import { Avatar } from "@/components/glass/Avatar";
 import { ListSkeleton } from "@/components/skeletons/parts";
 import { NAV_FORWARD, TAB } from "@/components/shell/transitions";
 import { useNow } from "@/lib/clock";
-import { useQueryReady } from "@/lib/offline/useCacheReady";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useIntentPrefetch } from "@/lib/queries/intent-prefetch";
 import { usePeopleIndex } from "@/lib/queries/people";
 import type { PersonIndexRow } from "@/lib/queries/types";
@@ -22,10 +22,10 @@ const COUNT = 5;
 export function Reconnect() {
   const now = useNow();
   const index = usePeopleIndex();
-  const ready = useQueryReady(index);
+  const { ready, failed } = useLoad(index);
   const data = ready ? index.data : undefined;
   const people = useMemo(() => (data ? reconnectCandidates(data, now, COUNT) : []), [data, now]);
-  if (ready && !people.length) return null;
+  if (failed || (ready && !people.length)) return null;
 
   return (
     <Section

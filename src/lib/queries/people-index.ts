@@ -8,7 +8,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { filterPeople, isEmpty, warmSearch, type PeopleFilters } from "@/lib/filters/people-filters";
 import { rankByName, sortPeople, type SortKey } from "@/lib/filters/sort";
-import { useCacheReady } from "@/lib/offline/useCacheReady";
+import { useLoad } from "@/lib/offline/useLoad";
 import { keys } from "./keys";
 import { useEveryone, usePeopleIndex } from "./people";
 import type { NoteSearchHit, PersonIndexRow } from "./types";
@@ -40,8 +40,8 @@ export function useEveryoneList(filters: PeopleFilters, sort: SortKey) {
 
 function useFilteredList(index: ReturnType<typeof usePeopleIndex>, filters: PeopleFilters, sort: SortKey) {
   // Cached rows only once they may render (see useCacheReady): server HTML and hydration agree.
-  const ready = useCacheReady();
-  const all = (ready ? index.data : undefined) ?? NO_PEOPLE;
+  const load = useLoad(index);
+  const all = (load.ready ? index.data : undefined) ?? NO_PEOPLE;
   const deferredFilters = useDeferredValue(filters);
   const deferredSort = useDeferredValue(sort);
   useEffect(() => warmSearch(all), [all]);
@@ -58,11 +58,7 @@ function useFilteredList(index: ReturnType<typeof usePeopleIndex>, filters: Peop
     filtered: !isEmpty(deferredFilters),
     /** The visible rows still reflect older filters/sort. */
     isStale: deferredFilters !== filters || deferredSort !== sort,
-    /** Nothing to show yet (cache restoring or first fetch). */
-    isPending: !ready || index.isPending,
-    isError: index.isError,
-    isFetching: index.isFetching,
-    refetch: index.refetch,
+    load,
   };
 }
 

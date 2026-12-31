@@ -45,7 +45,7 @@ type Account = { displayName: string | null; email: string };
 /** Blank (but as tall) until the profile is here, so no placeholder name flashes by. */
 const accountName = (profile?: Account) => (profile ? profile.displayName || "Your name" : "\u00a0");
 
-function AccountAvatar({ profile, size }: { profile?: Account; size: number }) {
+export function AccountAvatar({ profile, size }: { profile?: Account; size: number }) {
   return profile ? <Avatar name={profile.displayName || profile.email} size={size} /> : <span className="shrink-0 rounded-full bg-fill-1" style={{ width: size, height: size }} />;
 }
 

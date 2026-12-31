@@ -6,7 +6,7 @@ import { keys } from "./keys";
 import { registerNoteMutations, saveNote } from "./notes";
 import { personWrites, registerPeopleMutations } from "./people";
 import type { PersonDetailApi } from "./types";
-import { ParentPendingError, pickScope, queuedWrites, waitForParent, writeEntity } from "./write-order";
+import { ParentPendingError, pickScope, queuedWrites, retryWrite, waitForParent, writeEntity } from "./write-order";
 
 describe("writeEntity", () => {
   it("names the entity from the key root and the variables' id (or a bare id)", () => {
@@ -21,6 +21,14 @@ describe("writeEntity", () => {
     expect(writeEntity(["tags", "merge"], { id: "t1" })).toBeNull();
     expect(writeEntity(["activities", "reorder"], ["a1", "a2"])).toBeNull();
     expect(writeEntity(undefined, { id: "x" })).toBeNull();
+  });
+});
+
+describe("retryWrite", () => {
+  it("keeps a write while the owner is signed out, and gives up on other errors", () => {
+    expect(retryWrite(50, new ApiError(401, "unauthenticated", "Not signed in"))).toBe(true);
+    expect(retryWrite(2, new ApiError(500, "error", "Broken"))).toBe(true);
+    expect(retryWrite(3, new ApiError(500, "error", "Broken"))).toBe(false);
   });
 });
 

@@ -9,9 +9,11 @@ import { Dialog, DialogClose } from "@/components/ui/Dialog";
 import { Field } from "@/components/ui/Field";
 import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonRows } from "@/components/ui/Skeleton";
+import { LoadError } from "@/components/ui/LoadError";
 import { Switch } from "@/components/ui/Switch";
 import { Kbd } from "@/components/ui/Kbd";
 import type { CATEGORY_SLUGS, ProfileProposal } from "@/lib/import/contracts";
+import { useLoad } from "@/lib/offline/useLoad";
 import { searchMergeTargets, useProposalDetail, type MergeTarget, type Proposal } from "@/lib/queries/import-review";
 import { cn, formatDate } from "@/lib/utils";
 import { CategoryChips, Highlighted } from "./parts";
@@ -95,6 +97,7 @@ export function MergeDialog({ open, onOpenChange, source, proposal, onPick }: { 
 /** S: tick the mentions that belong to someone else → they become a new (approved) proposal. */
 export function SplitDialog({ open, onOpenChange, proposal, onSplit }: { open: boolean; onOpenChange: (o: boolean) => void; proposal: Proposal | null; onSplit: (mentionIds: string[], displayName: string) => Promise<unknown> | void }) {
   const detail = useProposalDetail(proposal?.id ?? null, { enabled: open });
+  const load = useLoad(detail);
   const [picked, setPicked] = useState<string[]>([]);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -146,7 +149,9 @@ export function SplitDialog({ open, onOpenChange, proposal, onSplit }: { open: b
         }}
       >
         <div className="max-h-[40dvh] space-y-1.5 overflow-y-auto pr-1">
-          {detail.isLoading ? (
+          {load.failed || load.missing ? (
+            <LoadError compact what="the notes" load={load} />
+          ) : !load.ready ? (
             <SkeletonRows count={3} avatar={false} />
           ) : (
             rows.map((e) => {

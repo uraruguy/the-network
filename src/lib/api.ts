@@ -59,6 +59,9 @@ export type GetOptions = {
  */
 export const GET_TIMEOUT_MS = 15_000;
 
+/** A read that got no answer within GET_TIMEOUT_MS: that long a wait is enough, so it isn't tried again by itself. */
+export const timedOut = (error: unknown) => error instanceof Error && error.name === "TimeoutError";
+
 /**
  * A signal that follows `signal` and aborts with a TimeoutError after `ms` — until `started()` is
  * called (once the response headers are in).

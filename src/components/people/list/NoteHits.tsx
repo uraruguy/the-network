@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Avatar } from "@/components/glass/Avatar";
 import { NAV_FORWARD } from "@/components/shell/transitions";
 import { Snippet } from "@/components/ui/Highlight";
+import { LoadErrorLine } from "@/components/ui/LoadError";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { Spinner } from "@/components/ui/Spinner";
 import type { PeopleRow } from "@/lib/filters/people-filters";
@@ -16,7 +17,7 @@ const COLLAPSED = 5;
 
 /** Notes mentioning the search, under the people. Nothing renders until a typing pause has sent the search. */
 export function NoteHits({ query, people }: { query: string; people: readonly PeopleRow[] }) {
-  const { query: searched, hits, isUpdating, isError } = usePeopleNoteSearch(query);
+  const { query: searched, hits, isUpdating, isError, error, refetch } = usePeopleNoteSearch(query);
   const [expanded, setExpanded] = useState(false);
   if (query.trim().length < NOTE_SEARCH_MIN || searched.length < NOTE_SEARCH_MIN) return null;
   const shown = expanded ? hits : hits.slice(0, COLLAPSED);
@@ -36,7 +37,12 @@ export function NoteHits({ query, people }: { query: string; people: readonly Pe
           ))}
         </ul>
       ) : (
-        !isUpdating && <p className="px-1 text-subhead text-fg-3">{isError ? "Note search is unavailable offline." : `No notes mention “${searched}”.`}</p>
+        !isUpdating &&
+        (isError ? (
+          <LoadErrorLine what="notes" load={{ error, retrying: false, retry: () => void refetch() }} className="px-1" />
+        ) : (
+          <p className="px-1 text-subhead text-fg-3">{`No notes mention “${searched}”.`}</p>
+        ))
       )}
       {hits.length > COLLAPSED && (
         <button type="button" onClick={() => setExpanded((e) => !e)} className="pressable hit-44 mt-1.5 h-8 rounded-full px-3 text-footnote font-medium text-accent-text hover:bg-accent-soft">

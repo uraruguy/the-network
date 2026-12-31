@@ -1,8 +1,9 @@
 /// <reference lib="esnext" />
 /// <reference lib="webworker" />
-import { defaultCache } from "@serwist/next/worker";
+import { defaultCache, PAGES_CACHE_NAME } from "@serwist/next/worker";
 import type { PrecacheEntry, RuntimeCaching, SerwistGlobalConfig } from "serwist";
 import { CacheFirst, CacheableResponsePlugin, ExpirationPlugin, NetworkOnly, Serwist, StaleWhileRevalidate } from "serwist";
+import { COPY_AFTER_MS, GIVE_UP_MS, giveUpInTime, limitCacheReads, limitCleanUp, limitPreload, PageFirst } from "@/lib/offline/limits";
 import { directResponsesOnly } from "@/lib/offline/precache";
 
 declare global {
@@ -18,14 +19,20 @@ declare const self: ServiceWorkerGlobalScope;
  * auth callbacks, OAuth, signed e-mail links and the sign-in pages (per-request CSP nonces).
  */
 const NETWORK_ONLY_PREFIXES = ["/api/", "/auth/", "/oauth/", "/r/"];
-const isNetworkOnlyPath = (pathname: string) =>
-  NETWORK_ONLY_PREFIXES.some((p) => pathname.startsWith(p)) || pathname === "/login" || pathname.startsWith("/login/");
+const isSignIn = (pathname: string) => pathname === "/login" || pathname.startsWith("/login/");
+const isNetworkOnlyPath = (pathname: string) => NETWORK_ONLY_PREFIXES.some((p) => pathname.startsWith(p)) || isSignIn(pathname);
 
 const MAP_TILES_ORIGIN = "https://tiles.openfreemap.org";
 const DAY = 24 * 60 * 60;
 
+const pageFirst = (cacheName: string) => new PageFirst(cacheName, [new ExpirationPlugin({ maxEntries: 32, maxAgeSeconds: DAY })]);
+
 /** Our rules run first; Serwist's Next.js defaults (static assets, pages) handle the rest. */
 const runtimeCaching: RuntimeCaching[] = [
+  // The sign-in page is never stored: without an answer the offline page with its "Try again".
+  { matcher: ({ request, url, sameOrigin }) => sameOrigin && request.mode === "navigate" && isSignIn(url.pathname), handler: new NetworkOnly({ plugins: [giveUpInTime] }) },
+  // Only leads to Today (src/app/page.tsx), also offline.
+  { matcher: ({ request, url, sameOrigin }) => sameOrigin && request.mode === "navigate" && url.pathname === "/", handler: async () => Response.redirect("/today") },
   {
     matcher: ({ url, sameOrigin }) => sameOrigin && isNetworkOnlyPath(url.pathname),
     handler: new NetworkOnly(),
@@ -62,6 +69,11 @@ const runtimeCaching: RuntimeCaching[] = [
       plugins: [new CacheableResponsePlugin({ statuses: [200] }), new ExpirationPlugin({ maxEntries: 4 })],
     }),
   },
+  // Serwist's own rules for pages, which wait without a limit: documents that aren't precached (a person, a note), and what the router loads on a tap.
+  // Also the document SerwistProvider asks for (a message) when the address changes without a page load.
+  { matcher: ({ request, event, sameOrigin }) => sameOrigin && (request.mode === "navigate" || event.type === "message"), handler: pageFirst("others") },
+  { matcher: ({ request, sameOrigin }) => sameOrigin && request.headers.get("RSC") === "1" && request.headers.get("Next-Router-Prefetch") === "1", handler: pageFirst(PAGES_CACHE_NAME.rscPrefetch) },
+  { matcher: ({ request, sameOrigin }) => sameOrigin && request.headers.get("RSC") === "1", handler: pageFirst(PAGES_CACHE_NAME.rsc) },
   ...defaultCache,
 ];
 
@@ -84,5 +96,17 @@ const serwist = new Serwist({
     ],
   },
 });
+
+// An opening page never waits for good: not for the network, the storage or a worker that is taking over.
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode !== "navigate") return;
+  const url = new URL(event.request.url);
+  url.hash = "";
+  // Links that work only once (/auth, /r) and downloads take as long as they need.
+  if (serwist.getPrecacheKeyForUrl(url.href)) limitPreload(event, COPY_AFTER_MS);
+  else if (!isNetworkOnlyPath(url.pathname) || isSignIn(url.pathname)) limitPreload(event, GIVE_UP_MS);
+});
+limitCacheReads(CacheStorage.prototype);
+limitCleanUp(serwist);
 
 serwist.addEventListeners();

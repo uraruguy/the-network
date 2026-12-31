@@ -1,13 +1,19 @@
 "use client";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { RemovedPerson } from "@/components/people/RemovedPerson";
 import { useReadyData } from "@/lib/offline/useCacheReady";
+import { useLoad } from "@/lib/offline/useLoad";
 import { usePersonDetail } from "@/lib/queries/people";
 import { PersonNotesSection } from "./PersonNotesSection";
 
 /** /people/[id]/notes — a person's notes on their own page. */
 export function PersonNotesPage({ personId }: { personId: string }) {
-  const person = useReadyData(usePersonDetail(personId));
+  const router = useRouter();
+  const detail = usePersonDetail(personId);
+  const { missing } = useLoad(detail);
+  const person = useReadyData(detail);
   const name = person?.displayName ?? "";
   return (
     <div className="mx-auto max-w-[720px] space-y-4 pb-8">
@@ -19,7 +25,7 @@ export function PersonNotesPage({ personId }: { personId: string }) {
         <ChevronLeft size={26} strokeWidth={2.2} aria-hidden />
         {name || "Back"}
       </Link>
-      <PersonNotesSection personId={personId} personName={name} full />
+      {missing ? <RemovedPerson id={personId} onRestored={() => void detail.refetch()} onAll={() => router.push("/people")} /> : <PersonNotesSection personId={personId} personName={name} full />}
     </div>
   );
 }

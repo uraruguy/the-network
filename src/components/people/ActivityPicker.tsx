@@ -5,10 +5,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { GlassInput } from "@/components/glass/GlassInput";
 import { Field } from "@/components/ui/Field";
+import { LoadErrorLine } from "@/components/ui/LoadError";
 import { ResponsivePopover } from "@/components/ui/ResponsivePopover";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import { ToggleChip } from "@/components/ui/ToggleChip";
+import { useLoad } from "@/lib/offline/useLoad";
 import { keys } from "@/lib/queries/keys";
 import { useActivities, useCreateActivity } from "@/lib/queries/taxonomy";
 import type { ActivityRow } from "@/lib/queries/types";
@@ -40,7 +42,9 @@ type Props = {
  */
 export function ActivityPicker({ value, onChange, id, className }: Props) {
   const qc = useQueryClient();
-  const { data: activities, isPending } = useActivities();
+  const query = useActivities();
+  const load = useLoad(query);
+  const activities = query.data;
   const create = useCreateActivity();
   const [open, setOpen] = useState(false);
   const latest = useRef(value);
@@ -83,7 +87,9 @@ export function ActivityPicker({ value, onChange, id, className }: Props) {
 
   return (
     <div id={id} role="group" aria-label="Do together" className={cn("flex flex-wrap gap-2", className)}>
-      {isPending && !activities
+      {load.failed ? (
+        <LoadErrorLine what="your activities" load={load} className="basis-full" />
+      ) : !load.ready
         ? Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-8 rounded-full" style={{ width: 76 + ((i * 29) % 44) }} />)
         : activities?.map((a) => (
             <ToggleChip key={a.id} pressed={value.includes(a.id)} onPressedChange={(on) => toggle(a.id, on)} icon={a.emoji ? <Emoji>{a.emoji}</Emoji> : undefined}>

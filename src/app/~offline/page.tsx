@@ -1,6 +1,7 @@
 import { CloudOff } from "lucide-react";
 import { LinkButton } from "@/components/shell/LinkButton";
 import { StatusCard } from "@/components/shell/StatusCard";
+import { OfflineTitle } from "./OfflineTitle";
 import { RetryButton } from "./RetryButton";
 
 export const metadata = { title: "Offline" };
@@ -16,7 +17,7 @@ export default function Offline() {
       <StatusCard
         tone="neutral"
         icon={<CloudOff strokeWidth={2} />}
-        title="You're offline"
+        title={<OfflineTitle />}
         actions={
           <>
             {/* Full navigation on purpose: the service worker serves the cached app for it. */}

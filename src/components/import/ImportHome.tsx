@@ -5,10 +5,12 @@ import { useCallback, useRef, useState, type ReactNode } from "react";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { IconTile } from "@/components/ui/IconTile";
+import { LoadError } from "@/components/ui/LoadError";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import { useReadyData } from "@/lib/offline/useCacheReady";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useImportStatus, useIngestExport, type ImportStatus, type IngestResult } from "@/lib/queries/import-review";
 import { cn } from "@/lib/utils";
 import { QuickImportSheet } from "./QuickImportSheet";
@@ -73,7 +75,15 @@ function SourceCard({ icon, tint, title, description, action, children, classNam
 
 function AppleNotesCard() {
   // Cached status only once it may render (see useCacheReady): server HTML and hydration agree.
-  const data = useReadyData(useImportStatus("apple-notes"));
+  const status = useImportStatus("apple-notes");
+  const load = useLoad(status);
+  const data = useReadyData(status);
+  if (load.failed)
+    return (
+      <section className="surface rounded-lg px-4">
+        <LoadError compact what="the Apple Notes import" load={load} />
+      </section>
+    );
   if (!data)
     return (
       <section className="surface space-y-3 rounded-lg p-4 sm:p-5">

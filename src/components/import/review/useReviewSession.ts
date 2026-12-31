@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { toast } from "@/components/ui/Toast";
 import type { ProfileProposal } from "@/lib/import/contracts";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useDecideProposal, useImportStatus, useReviewQueue, type DecideVars, type Proposal } from "@/lib/queries/import-review";
 import { currentId, decisionOf, initialReviewState, reviewProgress, reviewReducer, type Verdict } from "./state";
 
@@ -39,6 +40,7 @@ function mergePatch(a: ProposalPatch | undefined, b: ProposalPatch): ProposalPat
  */
 export function useReviewSession(source: string) {
   const queue = useReviewQueue(source);
+  const queueLoad = useLoad(queue);
   const status = useImportStatus(source);
   const decide = useDecideProposal(source);
   const [state, dispatch] = useReducer(reviewReducer, undefined, () => initialReviewState([], Date.now()));
@@ -177,13 +179,13 @@ export function useReviewSession(source: string) {
     [flushEdit, run, decide, queue],
   );
 
-  // Keep a few undecided cards ahead: refetch the first page when the queue runs low.
+  // Keep a few undecided cards ahead: refetch the first page when the queue runs low (after a failure: "Try again").
   const undecided = useMemo(() => state.queue.filter((id) => !decisionOf(state, id)).length, [state]);
   const serverOpen = status.data?.proposals.proposed ?? 0;
-  const { refetch, isFetching } = queue;
+  const { refetch, isFetching, isError } = queue;
   useEffect(() => {
-    if (pending === 0 && !isFetching && undecided < 4 && serverOpen > undecided) void refetch();
-  }, [pending, isFetching, undecided, serverOpen, refetch]);
+    if (pending === 0 && !isFetching && !isError && undecided < 4 && serverOpen > undecided) void refetch();
+  }, [pending, isFetching, isError, undecided, serverOpen, refetch]);
 
   // Session total, frozen while decisions are in flight so the counter never flickers.
   const decidedCount = useMemo(() => new Set(state.log.map((l) => l.id)).size, [state.log]);
@@ -203,7 +205,9 @@ export function useReviewSession(source: string) {
     progress: reviewProgress(state, total),
     // Until the first server page is in the session queue (avoids a flash of the "done" state).
     loading: !fresh || ((queue.data?.items.length ?? 0) > 0 && state.queue.length === 0),
-    error: queue.error,
+    /** The list of this session couldn't be loaded (an older cached one doesn't count). */
+    failed: queueLoad.failed || !!queue.error || (!fresh && queue.isPaused),
+    load: { error: queue.error, retrying: queue.isFetching, retry: () => [queue, status].forEach((q) => void q.refetch()) },
     pending,
     status,
     verdict,

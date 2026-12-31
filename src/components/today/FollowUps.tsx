@@ -13,7 +13,7 @@ import { toast } from "@/components/ui/Toast";
 import { useNow } from "@/lib/clock";
 import { formatRelative, formatShortDate } from "@/lib/format";
 import { duration, ease, spring, useMotionSafe } from "@/lib/motion";
-import { useQueryReady } from "@/lib/offline/useCacheReady";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useIntentPrefetch } from "@/lib/queries/intent-prefetch";
 import { keys } from "@/lib/queries/keys";
 import { useReminders, useReminderWrites, type DoneNote, type DoneReceipt, type ReminderSnapshot, type ReminderWithPerson } from "@/lib/queries/reminders";
@@ -33,7 +33,7 @@ export function FollowUps() {
   // Every open follow-up under one stable key, split by day on the client: a cold start on a
   // new day (offline too) still has yesterday's cached list to show.
   const reminders = useReminders();
-  const ready = useQueryReady(reminders);
+  const { ready, failed } = useLoad(reminders);
   const data = ready ? reminders.data : undefined;
   // Optimistic, offline-safe writes serialised per reminder (done -> undo stay in order).
   const writes = useReminderWrites();
@@ -117,6 +117,7 @@ export function FollowUps() {
     setConfirming(null);
   };
 
+  if (failed) return null;
   const loading = !ready;
   const { due, week } = splitReminders((data ?? []).filter((r) => r.person.stage !== "to_meet"), now);
 

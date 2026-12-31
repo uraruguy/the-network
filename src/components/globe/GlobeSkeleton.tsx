@@ -9,6 +9,7 @@ export function GlobeSkeleton({ className, caption }: { className?: string; capt
     <div
       className={cn("pointer-events-none absolute inset-0 grid place-items-center pb-[var(--chrome-bottom)]", className)}
       role="status"
+      data-loading={caption ? undefined : ""}
       aria-label={caption ?? "Loading the globe"}
     >
       <div className="col-start-1 row-start-1 size-[min(68vmin,560px)] animate-pulse rounded-full bg-[radial-gradient(circle_at_38%_34%,var(--accent-100),var(--accent-200)_55%,var(--accent-300))] opacity-50 shadow-e3 motion-reduce:animate-none dark:bg-[radial-gradient(circle_at_38%_34%,var(--accent-800),var(--accent-900)_55%,var(--accent-950))]" />

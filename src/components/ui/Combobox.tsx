@@ -64,6 +64,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<readonly T[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const seq = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Typed or moved through the open list. Until then its highlight is only a default, not a choice. */
@@ -83,12 +84,21 @@ export function Combobox<T>(props: ComboboxProps<T>) {
         if (out instanceof Promise) {
           setLoading(true);
           out
-            .then((r) => ticket === seq.current && setResults(r))
-            .catch(() => ticket === seq.current && setResults([]))
+            .then((r) => {
+              if (ticket !== seq.current) return;
+              setResults(r);
+              setFailed(false);
+            })
+            .catch(() => {
+              if (ticket !== seq.current) return;
+              setResults([]);
+              setFailed(true);
+            })
             .finally(() => ticket === seq.current && setLoading(false));
         } else {
           setResults(out);
           setLoading(false);
+          setFailed(false);
         }
       };
       if (debounceMs > 0 && q) {
@@ -244,7 +254,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
         <BaseCombobox.Positioner className="ui-positioner" align="start" sideOffset={6} collisionPadding={aboveKeyboard()}>
           <BaseCombobox.Popup aria-busy={loading || undefined} className={cn(popupSurface, "w-[var(--anchor-width)] max-w-[var(--available-width)]")}>
             <BaseCombobox.Empty className="px-3 py-5 text-center text-subhead text-fg-3 empty:hidden">
-              {loading ? "Searching…" : emptyText}
+              {loading ? "Searching…" : failed ? "Couldn’t search. Check your connection." : emptyText}
             </BaseCombobox.Empty>
             <BaseCombobox.List className={popupScroll}>
               {(item: T | CreateItem) =>

@@ -3,15 +3,19 @@ import { MessageCircle, Trash2 } from "lucide-react";
 import { confirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IconButton } from "@/components/ui/IconButton";
+import { LoadError } from "@/components/ui/LoadError";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonRows } from "@/components/ui/Skeleton";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useChatThreads, useDeleteChatThread, type ChatThread } from "@/lib/queries/chat";
 import { cn } from "@/lib/utils";
 
 /** Past conversations: open one, or delete it. */
 export function ThreadsSheet({ open, onOpenChange, activeId, onOpen }: { open: boolean; onOpenChange: (open: boolean) => void; activeId: string | null; onOpen: (id: string) => void }) {
-  const { data: threads, isPending } = useChatThreads({ enabled: open });
+  const query = useChatThreads({ enabled: open });
+  const threads = query.data;
+  const load = useLoad(query);
   const remove = useDeleteChatThread();
 
   const del = async (t: ChatThread) => {
@@ -20,7 +24,9 @@ export function ThreadsSheet({ open, onOpenChange, activeId, onOpen }: { open: b
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Conversations" size="large" width={480} bodyClassName="px-2 sm:px-3">
-      {isPending ? (
+      {load.failed ? (
+        <LoadError what="your conversations" load={load} />
+      ) : !load.ready ? (
         <SkeletonRows count={6} avatar={false} />
       ) : !threads?.length ? (
         <EmptyState icon={<MessageCircle />} title="No conversations yet" description="Your chats with the assistant show up here." />

@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { fromISODate, toISODate } from "@/components/ui/date/presets";
 import { useNow } from "@/lib/clock";
 import { planApproaches, type Approach } from "@/lib/lists/plan";
-import { useQueryReady } from "@/lib/offline/useCacheReady";
+import { useLoad } from "@/lib/offline/useLoad";
 import { keys } from "./keys";
 import { useLists } from "./lists";
 import { deleteNote } from "./notes";
@@ -23,12 +23,13 @@ export function useApproachPlan() {
   const listsQuery = useLists();
   // The follow-ups behind "their date came": already cached by Home, and what "Approached" completes.
   const reminders = useReminders();
-  const ready = [useQueryReady(everyone), useQueryReady(listsQuery), useQueryReady(reminders)].every(Boolean);
+  const load = useLoad(everyone, listsQuery, reminders);
+  const { ready } = load;
   const today = toDay(new Date(useNow()));
   const people = ready ? (everyone.data ?? NONE) : NONE;
   const lists = ready ? (listsQuery.data ?? NONE) : NONE;
   const plan = useMemo(() => planApproaches(people, lists, today, toDay), [people, lists, today]);
-  return { plan, people, lists, today, ready };
+  return { plan, people, lists, today, load };
 }
 
 type Who = Pick<PersonIndexRow, "id" | "meetReason">;

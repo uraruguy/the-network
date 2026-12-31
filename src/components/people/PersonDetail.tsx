@@ -12,10 +12,12 @@ import { useApproachActions } from "@/components/to-meet/useApproachActions";
 import { PersonBodySkeleton, PersonSkeleton } from "@/components/skeletons/PersonSkeleton";
 import { confirm } from "@/components/ui/confirm";
 import { IconButton } from "@/components/ui/IconButton";
+import { LoadError } from "@/components/ui/LoadError";
 import type { MenuItem } from "@/components/ui/Menu";
 import { toast } from "@/components/ui/Toast";
 import { useOnIdle } from "@/lib/idle";
 import { useCacheReady } from "@/lib/offline/useCacheReady";
+import { useLoad } from "@/lib/offline/useLoad";
 import { cameBack } from "@/lib/navigation";
 import { listReturnHref } from "@/lib/people/list-memory";
 import { useRecordVisit } from "@/lib/people/recent";
@@ -55,7 +57,9 @@ export function PersonDetail({ id }: { id: string }) {
   const writes = usePersonWrites();
   const startNote = useNewNote();
   useRecordVisit(id);
-  const { person, preview, notFound } = usePersonProfile(id);
+  const profile = usePersonProfile(id);
+  const { person, preview } = profile;
+  const load = useLoad(profile);
   const { data: categories } = useCategories();
   // Opening someone shows the hero at once and their notes and details a moment later, so the tap
   // never waits for the whole page. Going back needs the full height for the scroll position.
@@ -82,15 +86,19 @@ export function PersonDetail({ id }: { id: string }) {
   const head: Head | undefined = cacheReady ? (person ?? preview) : undefined;
   const back = () => (window.history.length > 1 ? router.back() : router.push("/people"));
 
-  if (!head) {
-    if (!cacheReady || !notFound) return <PersonSkeleton />;
+  if (load.missing || (!head && load.failed)) {
     return (
       <div>
         <ProfileBar onBack={back} />
-        <RemovedPerson id={id} onRestored={() => router.replace(`/people/${id}`, { scroll: false })} onAll={() => router.push(listReturnHref())} />
+        {load.missing ? (
+          <RemovedPerson id={id} onRestored={() => router.replace(`/people/${id}`, { scroll: false })} onAll={() => router.push(listReturnHref())} />
+        ) : (
+          <LoadError what="this person" load={load} />
+        )}
       </div>
     );
   }
+  if (!head) return <PersonSkeleton />;
 
   const name = head.displayName;
   const links = person && contactLinks(person);
@@ -165,6 +173,8 @@ export function PersonDetail({ id }: { id: string }) {
             </div>
             <Details person={person} links={links!} onEdit={edit} />
           </>
+        ) : load.failed ? (
+          <LoadError compact what="notes and details" load={load} />
         ) : (
           <PersonBodySkeleton followUp={!!head.nextFollowupAt} />
         )}

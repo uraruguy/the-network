@@ -4,7 +4,7 @@ import { set } from "idb-keyval";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { makePersister, PERSIST_MAX_WAIT_MS, PERSIST_PAUSE_MS } from "./queryClient";
 
-vi.mock("idb-keyval", () => ({ get: vi.fn(), set: vi.fn(async () => {}), del: vi.fn(async () => {}) }));
+vi.mock("idb-keyval", () => ({ createStore: () => vi.fn(), get: vi.fn(), set: vi.fn(async () => {}), del: vi.fn(async () => {}) }));
 
 const snapshot = (n: number, mutations: unknown[] = []) => ({ timestamp: n, buster: "", clientState: { queries: [], mutations } }) as unknown as PersistedClient;
 const key = () => window.dispatchEvent(new Event("keydown"));

@@ -2,10 +2,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { firstName } from "@/components/people/first-name";
+import { LoadError } from "@/components/ui/LoadError";
 import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonText } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import type { Recurrence } from "@/lib/constants";
+import { useLoad } from "@/lib/offline/useLoad";
 import { useProfile } from "@/lib/queries/misc";
 import { findCachedReminder, useReminders, useReminderWrites, type AnyReminder } from "@/lib/queries/reminders";
 import { FollowUpChooser, type FollowUpValue } from "./FollowUpChooser";
@@ -47,6 +49,7 @@ export function FollowUpSheet({ open, onOpenChange, personId, personName, noteId
   // Editing a reminder that isn't cached yet (cold start): fetch this person's open reminders.
   const cached = editing && open ? findCachedReminder(qc, reminderId, personId) : undefined;
   const fallback = useReminders({ personId }, { enabled: editing && open && !cached });
+  const load = useLoad(fallback);
   const source = cached ?? (editing ? fallback.data?.find((r) => r.id === reminderId) : undefined);
 
   const blank = (): FollowUpValue => ({ date: null, time: null, repeat: NO_REPEAT, message: defaultMessage ?? "" });
@@ -88,7 +91,13 @@ export function FollowUpSheet({ open, onOpenChange, personId, personName, noteId
       width={480}
     >
       {editing && !source ? (
-        <SkeletonText lines={6} className="py-4" />
+        load.failed ? (
+          <LoadError compact what="this follow-up" load={load} />
+        ) : load.ready ? (
+          <p className="py-8 text-center text-subhead text-fg-2">This follow-up isn’t open any more.</p>
+        ) : (
+          <SkeletonText lines={6} className="py-4" />
+        )
       ) : (
         <FollowUpChooser value={value} onChange={setValue} digestHour={profile?.digestHour} messagePlaceholder={`What to talk to ${first} about? (optional)`} className="pt-2" />
       )}
